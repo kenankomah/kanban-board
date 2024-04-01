@@ -13,10 +13,15 @@ const config: Config = {
         pageBackground: "#f2f2f2",
       },
       backgroundImage: {
-        "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
-        "gradient-conic":
-          "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",
+        logo: "url('/assets/logo-dark.svg')",
+        "logo-mobile": "url('/assets/logo-mobile.svg')",
       },
+    },
+    screens: {
+      mobile: "375px",
+      tablet: "768px",
+      laptop: "1024px",
+      desktop: "1440px",
     },
   },
   plugins: [],

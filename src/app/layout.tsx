@@ -2,15 +2,11 @@
 "use client";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
-import { createContext, useState, useContext, useEffect } from "react";
-import Header from "./components/header";
-import Sidebar from "./components/sidebar";
+import { createContext, useState } from "react";
 import data from "./data.json";
-
 import "./globals.css";
 
 export const ProjectsData = createContext({} as any);
-
 const inter = Inter({ subsets: ["latin"] });
 
 const metadata: Metadata = {
@@ -24,7 +20,6 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const [projects, setProjects] = useState(data);
-
   return (
     <ProjectsData.Provider value={{ projects, setProjects }}>
       <html lang="en">

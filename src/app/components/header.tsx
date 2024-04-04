@@ -3,7 +3,7 @@ import { ProjectsData } from "../layout";
 
 function Header() {
   const { projects, setProjects } = useContext(ProjectsData);
-  console.log("project name", projects[0].name);
+  console.log("project name", projects.boards[0].name);
   const handleAddTask = () => {
     const newTask = {
       title: "New Task",
@@ -36,14 +36,14 @@ function Header() {
     // setProjects
 
     const updatedProjects = projects;
-    updatedProjects[0].name = "Platform creation";
+    updatedProjects.boards[0].name = "Platform creation";
 
     // setProjects((old: any) => ({ ...old, ...updatedProjects }));
     setProjects({ ...projects, ...updatedProjects });
 
     console.log("updated projects", updatedProjects === projects);
 
-    console.log("project name", projects[0].name);
+    console.log("project name", projects.boards[0].name);
 
     // setProjects({
     //   ...projects,
@@ -54,18 +54,18 @@ function Header() {
     // });
   };
   return (
-    <div className="space-between tablet:grid-cols-[190px_2fr_1fr] grid grid-cols-[60px_2fr_1fr] bg-white">
-      <div className="tablet:bg-[url('/assets/logo-dark.svg')] tablet:px-4 tablet:border-[#e5e7eb] border-r border-transparent bg-[url('/assets/logo-mobile.svg')] bg-center bg-no-repeat"></div>
-      <h1 className="bold tablet:px-4 flex items-center px-0 font-bold">
-        {projects[0].name}
+    <div className="space-between grid grid-cols-[60px_2fr_1fr] bg-white tablet:grid-cols-[190px_2fr_1fr]">
+      <div className="border-r border-transparent bg-[url('/assets/logo-mobile.svg')] bg-center bg-no-repeat tablet:border-[#e5e7eb] tablet:bg-[url('/assets/logo-dark.svg')] tablet:px-4"></div>
+      <h1 className="bold flex items-center px-0 font-bold tablet:px-4">
+        {projects.boards[0].name}
       </h1>
 
       <div className="flex justify-self-end p-4">
         <button
           onClick={handleAddTask}
-          className="mobile:h-8 mobile:w-12 tablet:h-12 tablet:w-[164px]  mx-3 w-12 rounded-full bg-mainPurple text-white disabled:cursor-not-allowed disabled:opacity-25"
+          className="mx-3 w-12 rounded-full bg-mainPurple  text-white disabled:cursor-not-allowed disabled:opacity-25 mobile:h-8 mobile:w-12 tablet:h-12 tablet:w-[164px]"
         >
-          +<span className="tablet:inline-block hidden">Add New Task</span>
+          +<span className="hidden tablet:inline-block">Add New Task</span>
         </button>
         <div className="flex cursor-pointer flex-col justify-center px-1 ">
           <div className="my-[0.8px] h-1 w-1 rounded-full bg-[#828fa3]"></div>

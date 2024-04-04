@@ -9,9 +9,9 @@ function Sidebar() {
     <div>
       <nav>
         <ul>
-          <li> {projects[0].name}</li>
-          <li>Market Plan</li>
-          <li>Roadmap</li>
+          {projects.boards.map((project: any) => (
+            <li key={project.name}>{project.name}</li>
+          ))}
         </ul>
       </nav>
     </div>

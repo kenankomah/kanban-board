@@ -2,12 +2,14 @@
 import Image from "next/image";
 import Header from "./components/header";
 import Sidebar from "./components/sidebar";
+import Columns from "./components/columns";
 
 export default function Home() {
   return (
     <main className="">
       <Header />
       <Sidebar />
+      <Columns />
     </main>
   );
 }

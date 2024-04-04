@@ -2,7 +2,7 @@ import { useContext } from "react";
 import { ProjectsData } from "../layout";
 
 function Header() {
-  const { projects, setProjects } = useContext(ProjectsData);
+  const { projects, setProjects, boardIndex } = useContext(ProjectsData);
   console.log("project name", projects.boards[0].name);
   const handleAddTask = () => {
     const newTask = {
@@ -39,11 +39,11 @@ function Header() {
     updatedProjects.boards[0].name = "Platform creation";
 
     // setProjects((old: any) => ({ ...old, ...updatedProjects }));
-    setProjects({ ...projects, ...updatedProjects });
+    // setProjects({ ...projects, ...updatedProjects });
 
-    console.log("updated projects", updatedProjects === projects);
+    // console.log("updated projects", updatedProjects === projects);
 
-    console.log("project name", projects.boards[0].name);
+    // console.log("project name", projects.boards[0].name);
 
     // setProjects({
     //   ...projects,
@@ -57,7 +57,7 @@ function Header() {
     <div className="space-between grid grid-cols-[60px_2fr_1fr] bg-white tablet:grid-cols-[190px_2fr_1fr]">
       <div className="border-r border-transparent bg-[url('/assets/logo-mobile.svg')] bg-center bg-no-repeat tablet:border-[#e5e7eb] tablet:bg-[url('/assets/logo-dark.svg')] tablet:px-4"></div>
       <h1 className="bold flex items-center px-0 font-bold tablet:px-4">
-        {projects.boards[0].name}
+        {projects.boards[boardIndex].name}
       </h1>
 
       <div className="flex justify-self-end p-4">

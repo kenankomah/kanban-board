@@ -20,8 +20,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const [projects, setProjects] = useState(data);
+  const [boardIndex, setBoardIndex] = useState(0);
   return (
-    <ProjectsData.Provider value={{ projects, setProjects }}>
+    <ProjectsData.Provider
+      value={{ projects, setProjects, boardIndex, setBoardIndex }}
+    >
       <html lang="en">
         <body className={inter.className + " bg-pageBackground"}>
           {children}

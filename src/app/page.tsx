@@ -6,10 +6,12 @@ import Columns from "./components/columns";
 
 export default function Home() {
   return (
-    <main className="">
-      <Header />
+    <main className="] flex h-screen">
       <Sidebar />
-      <Columns />
+      <div className="flex-grow">
+        <Header />
+        <Columns />
+      </div>
     </main>
   );
 }

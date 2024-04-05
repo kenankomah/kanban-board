@@ -3,7 +3,7 @@ import { ProjectsData } from "../layout";
 
 function Header() {
   const { projects, setProjects, boardIndex } = useContext(ProjectsData);
-  console.log("project name", projects.boards[0].name);
+
   const handleAddTask = () => {
     const newTask = {
       title: "New Task",
@@ -54,11 +54,14 @@ function Header() {
     // });
   };
   return (
-    <div className="space-between grid grid-cols-[60px_2fr_1fr] bg-white tablet:grid-cols-[190px_2fr_1fr]">
-      <div className="border-r border-transparent bg-[url('/assets/logo-mobile.svg')] bg-center bg-no-repeat tablet:border-[#e5e7eb] tablet:bg-[url('/assets/logo-dark.svg')] tablet:px-4"></div>
-      <h1 className="bold flex items-center px-0 font-bold tablet:px-4">
-        {projects.boards[boardIndex].name}
-      </h1>
+    <div className="flex justify-between border border-x-0 border-[#e5e7eb] bg-white tablet:grid-cols-[190px_1fr]">
+      <div className="hidden border-r border-transparent  bg-center bg-no-repeat tablet:border-[#e5e7eb] tablet:bg-[url('/assets/logo-dark.svg')] tablet:px-4"></div>
+      <div className="flex items-center">
+        <div className="flex h-[25px] w-[50px] bg-[url('/assets/logo-mobile.svg')] bg-center bg-no-repeat tablet:hidden"></div>
+        <h1 className="bold flex items-center px-0 font-bold tablet:px-4">
+          {projects.boards[boardIndex].name}
+        </h1>
+      </div>
 
       <div className="flex justify-self-end p-4">
         <button

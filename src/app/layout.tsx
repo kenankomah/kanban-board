@@ -26,7 +26,7 @@ export default function RootLayout({
       value={{ projects, setProjects, boardIndex, setBoardIndex }}
     >
       <html lang="en">
-        <body className={inter.className + " bg-pageBackground"}>
+        <body className={inter.className + " h-full bg-pageBackground"}>
           {children}
         </body>
       </html>

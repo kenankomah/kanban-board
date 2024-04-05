@@ -31,7 +31,8 @@ function Sidebar() {
   const numberOfBoards = projects.boards.length;
 
   return (
-    <div className=" w-[300px]">
+    <div className="hidden h-full w-[300px] border border-[#e5e7eb] bg-white tablet:block">
+      <div className="h-[80px] bg-[url('/assets/logo-mobile.svg')] bg-[left_1.5rem_top_1.5rem] bg-no-repeat tablet:border-[#e5e7eb] tablet:bg-[url('/assets/logo-dark.svg')]"></div>
       <p>ALL BOARDS ({numberOfBoards})</p>
       <nav>
         <ul>
@@ -40,7 +41,7 @@ function Sidebar() {
               onClick={() => {
                 selectBoard(index);
               }}
-              key={project.name}
+              key={project.name + index}
               className={`cursor-pointer ${selectedBoardStyling(index)}`}
             >
               {project.name}

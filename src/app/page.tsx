@@ -6,7 +6,7 @@ import Columns from "./components/columns";
 
 export default function Home() {
   return (
-    <main className="] flex h-screen">
+    <main className="flex h-screen">
       <Sidebar />
       <div className="flex-grow">
         <Header />

@@ -61,11 +61,11 @@ function Header() {
     <div className="flex justify-between border border-x-0 border-[#e5e7eb] bg-white tablet:grid-cols-[190px_1fr]">
       <div className="flex">
         <div
-          className={`hidden w-[200px] border-r  border-transparent bg-center bg-no-repeat tablet:block tablet:border-[#e5e7eb] tablet:bg-[url('/assets/logo-dark.svg')] tablet:px-4 ${showLogoOnHeader}`}
+          className={`hidden w-[200px] border-r  border-transparent bg-[left_31px_top_27px] bg-no-repeat tablet:block tablet:border-[#e5e7eb] tablet:bg-[url('/assets/logo-dark.svg')] tablet:px-4 ${showLogoOnHeader}`}
         ></div>
         <div className="flex items-center">
           <div className="flex h-[25px] w-[50px] bg-[url('/assets/logo-mobile.svg')] bg-center bg-no-repeat tablet:hidden"></div>
-          <h1 className="bold flex items-center px-0 font-bold tablet:px-4">
+          <h1 className="bold flex items-center px-0 font-bold tablet:px-4 tablet:text-[24px]">
             {projects.boards[boardIndex].name}
           </h1>
         </div>

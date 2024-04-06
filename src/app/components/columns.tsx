@@ -9,11 +9,11 @@ function Columns() {
 
   return (
     <div>
-      <h1>
+      <div>
         {columns.map((column) => {
           return <p key={column.name}>{column.name}</p>;
         })}
-      </h1>
+      </div>
     </div>
   );
 }

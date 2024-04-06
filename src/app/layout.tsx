@@ -21,9 +21,17 @@ export default function RootLayout({
 }>) {
   const [projects, setProjects] = useState(data);
   const [boardIndex, setBoardIndex] = useState(0);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
   return (
     <ProjectsData.Provider
-      value={{ projects, setProjects, boardIndex, setBoardIndex }}
+      value={{
+        projects,
+        setProjects,
+        boardIndex,
+        setBoardIndex,
+        sidebarHidden,
+        setSidebarHidden,
+      }}
     >
       <html lang="en">
         <body className={inter.className + " h-full bg-pageBackground"}>

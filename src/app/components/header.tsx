@@ -2,7 +2,8 @@ import { useContext } from "react";
 import { ProjectsData } from "../layout";
 
 function Header() {
-  const { projects, setProjects, boardIndex } = useContext(ProjectsData);
+  const { projects, setProjects, boardIndex, sidebarHidden } =
+    useContext(ProjectsData);
 
   const handleAddTask = () => {
     const newTask = {
@@ -53,14 +54,21 @@ function Header() {
     //   })),
     // });
   };
+
+  const showLogoOnHeader = sidebarHidden ? "tablet:block" : "tablet:hidden";
+
   return (
     <div className="flex justify-between border border-x-0 border-[#e5e7eb] bg-white tablet:grid-cols-[190px_1fr]">
-      <div className="hidden border-r border-transparent  bg-center bg-no-repeat tablet:border-[#e5e7eb] tablet:bg-[url('/assets/logo-dark.svg')] tablet:px-4"></div>
-      <div className="flex items-center">
-        <div className="flex h-[25px] w-[50px] bg-[url('/assets/logo-mobile.svg')] bg-center bg-no-repeat tablet:hidden"></div>
-        <h1 className="bold flex items-center px-0 font-bold tablet:px-4">
-          {projects.boards[boardIndex].name}
-        </h1>
+      <div className="flex">
+        <div
+          className={`hidden w-[200px] border-r  border-transparent bg-center bg-no-repeat tablet:block tablet:border-[#e5e7eb] tablet:bg-[url('/assets/logo-dark.svg')] tablet:px-4 ${showLogoOnHeader}`}
+        ></div>
+        <div className="flex items-center">
+          <div className="flex h-[25px] w-[50px] bg-[url('/assets/logo-mobile.svg')] bg-center bg-no-repeat tablet:hidden"></div>
+          <h1 className="bold flex items-center px-0 font-bold tablet:px-4">
+            {projects.boards[boardIndex].name}
+          </h1>
+        </div>
       </div>
 
       <div className="flex justify-self-end p-4">

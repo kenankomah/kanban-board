@@ -1,8 +1,8 @@
 "use client";
 
-import Header from "./components/header";
-import Sidebar from "./components/sidebar";
-import Columns from "./components/columns";
+import Header from "./components/header/header";
+import Sidebar from "./components/sidebar/sidebar";
+import Columns from "./components/columns/columns";
 
 export default function Home() {
   return (

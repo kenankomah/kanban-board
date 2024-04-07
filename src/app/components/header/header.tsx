@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { ProjectsData } from "../layout";
+import { ProjectsData } from "../../layout";
 
 function Header() {
   const { projects, setProjects, boardIndex, sidebarHidden } =

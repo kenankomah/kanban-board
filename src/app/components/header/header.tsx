@@ -65,7 +65,7 @@ function Header() {
         ></div>
         <div className="flex items-center">
           <div className="flex h-[25px] w-[50px] bg-[url('/assets/logo-mobile.svg')] bg-center bg-no-repeat tablet:hidden"></div>
-          <h1 className="bold flex items-center px-0 font-bold tablet:px-4 tablet:text-[24px]">
+          <h1 className="bold flex items-center px-0 font-bold tablet:px-[30px] tablet:text-[24px]">
             {projects.boards[boardIndex].name}
           </h1>
         </div>

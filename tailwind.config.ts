@@ -11,6 +11,7 @@ const config: Config = {
       colors: {
         mainPurple: "#635fc7",
         pageBackground: "#f2f2f2",
+        greyText: "#828fa3",
       },
       backgroundImage: {
         logo: "url('/assets/logo-dark.svg')",

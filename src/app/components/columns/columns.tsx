@@ -10,8 +10,8 @@ function Columns() {
 
   return (
     <div className="ml-4 mt-6 flex">
-      {columns.map((column) => {
-        return <Column key={column.name} column={column} />;
+      {columns.map((column, index: number) => {
+        return <Column key={column.name} column={column} index={index} />;
       })}
     </div>
   );

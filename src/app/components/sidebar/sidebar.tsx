@@ -50,7 +50,7 @@ function Sidebar() {
   return (
     <>
       {!sidebarHidden ? (
-        <div className="hidden h-full w-[300px] min-w-[300px] flex-col justify-between border border-[#e5e7eb] bg-white font-bold text-[#828fa3] tablet:flex">
+        <div className="text-greyText hidden h-full w-[300px] min-w-[300px] flex-col justify-between border border-[#e5e7eb] bg-white font-bold tablet:flex">
           <div className="bg-white">
             <div className="h-[80px] bg-[url('/assets/logo-mobile.svg')] bg-[left_30px_top_27px] bg-no-repeat tablet:border-[#e5e7eb] tablet:bg-[url('/assets/logo-dark.svg')]"></div>
             <p className="mt-4 flex h-12 w-full items-center px-7">

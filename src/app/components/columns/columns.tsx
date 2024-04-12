@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import { ProjectsData } from "../../layout";
 import Column from "./column";
+import { ColumnType } from "../../types";
 
 function Columns() {
   const { projects, setProjects, boardIndex, setBoardIndex } =
@@ -10,7 +11,7 @@ function Columns() {
 
   return (
     <div className="ml-4 mt-6 flex">
-      {columns.map((column, index: number) => {
+      {columns.map((column: ColumnType, index: number) => {
         return <Column key={column.name} column={column} index={index} />;
       })}
     </div>

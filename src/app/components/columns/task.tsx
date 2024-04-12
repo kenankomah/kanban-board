@@ -11,12 +11,12 @@ function Task({ task }) {
 
   return (
     <div
-      className="my-6 cursor-pointer rounded-lg bg-white p-4 font-bold text-greyText drop-shadow-md transition-all duration-200 ease-in-out hover:bg-[#f7f8fa] hover:shadow-lg"
+      className="hover:text-m my-6 cursor-pointer rounded-lg bg-white p-4 font-bold  drop-shadow-md transition-all duration-200 ease-in-out hover:text-mainPurple hover:shadow-lg"
       key={task.title}
     >
-      <p className="text-[15px] text-black">{task.title}</p>
+      <p className="text-[15px]">{task.title}</p>
       <div className="flex items-center justify-between">
-        <p className="mt-1 text-xs">{`${completedSubtasks} of ${totalSubtasks} subtasks`}</p>
+        <p className="mt-1 text-xs text-greyText">{`${completedSubtasks} of ${totalSubtasks} subtasks`}</p>
       </div>
     </div>
   );

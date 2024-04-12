@@ -24,18 +24,13 @@ function BoardList() {
 
   const selectedBoardStyling = (index: number) => {
     if (index === boardIndex) {
-      return "bg-mainPurple rounded-r-full text-white";
+      return "bg-mainPurple rounded-r-full text-white hover:text-white hover:bg-mainPurple selected-board";
     }
     return "";
   };
 
-  const boardIconColor = (index: number) => {
-    if (index === boardIndex) {
-      return "#ffffff";
-    }
-  };
   return (
-    <nav className="pr-6">
+    <div className="pr-6">
       <ul>
         {projects.boards.map((project: any, index: number) => (
           <li
@@ -43,21 +38,21 @@ function BoardList() {
               selectBoard(index);
             }}
             key={project.name + index}
-            className={`cursor-pointer ${selectedBoardStyling(index)} flex h-12 w-full items-center px-7`}
+            className={`group cursor-pointer ${selectedBoardStyling(index)} flex h-12 w-full items-center px-7 hover:rounded-r-full hover:bg-[#e4ebfa] hover:text-mainPurple`}
           >
-            <BoardIcon color={boardIconColor(index)} />
+            <BoardIcon />
             <p className="px-3">{project.name}</p>
           </li>
         ))}
         <li
           onClick={addBoard}
-          className="flex h-12 w-full cursor-pointer items-center px-7"
+          className="create-board flex h-12 w-full cursor-pointer items-center px-7"
         >
-          <BoardIcon color="#635fc7" />
+          <BoardIcon />
           <p className="px-3 text-mainPurple">+ Create New Board</p>
         </li>
       </ul>
-    </nav>
+    </div>
   );
 }
 

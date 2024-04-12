@@ -2,6 +2,7 @@ import { useContext, useState } from "react";
 import { ProjectsData } from "../../layout";
 import BoardIcon from "./boardIcon";
 import BoardList from "./boardList";
+import HideSidebarIcon from "./hideSidebarIcon";
 
 function Sidebar() {
   const { projects, sidebarHidden, setSidebarHidden } =
@@ -16,7 +17,7 @@ function Sidebar() {
   return (
     <>
       {!sidebarHidden ? (
-        <div className="hidden h-full w-[300px] min-w-[300px] flex-col justify-between border border-[#e5e7eb] bg-white font-bold text-greyText tablet:flex">
+        <div className="hidden h-full w-[300px] min-w-[300px] flex-col justify-between border border-[#e5e7eb] bg-white pb-10 font-medium text-greyText tablet:flex">
           <div className="bg-white">
             <div className="h-[80px] bg-[url('/assets/logo-mobile.svg')] bg-[left_30px_top_27px] bg-no-repeat tablet:border-[#e5e7eb] tablet:bg-[url('/assets/logo-dark.svg')]"></div>
             <p className="mt-4 flex h-12 w-full items-center px-7">
@@ -24,9 +25,12 @@ function Sidebar() {
             </p>
             <BoardList />
           </div>
-          <div className="bg-white px-5 py-5 pb-10" onClick={toggleSidebar}>
-            <div className="mx-2 cursor-pointer bg-[url('/assets/icon-hide-sidebar.svg')] bg-left bg-no-repeat">
-              <p className="inline px-8">Hide Sidebar</p>
+          <div
+            className="h-12 bg-white py-5 pb-10 pr-6"
+            onClick={toggleSidebar}
+          >
+            <div className="group fixed bottom-7 flex h-12 cursor-pointer items-center rounded-r-full bg-no-repeat pl-6 pr-6 hover:bg-[#e4ebfa] hover:text-mainPurple">
+              <HideSidebarIcon /> <p className="inline px-3">Hide Sidebar</p>
             </div>
           </div>
         </div>

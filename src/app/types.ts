@@ -21,5 +21,5 @@ export interface TaskType {
 
 export interface SubtaskType {
   title: string;
-  completed: boolean;
+  isCompleted: boolean;
 }

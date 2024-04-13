@@ -29,7 +29,7 @@ function Sidebar() {
             className="h-12 bg-white py-5 pb-10 pr-6"
             onClick={toggleSidebar}
           >
-            <div className="group fixed bottom-7 flex h-12 cursor-pointer items-center rounded-r-full bg-no-repeat pl-6 pr-6 hover:bg-[#e4ebfa] hover:text-mainPurple">
+            <div className="group fixed bottom-7  flex h-12 w-[273px] cursor-pointer items-center rounded-r-full bg-no-repeat pl-6 pr-6 hover:bg-onHover hover:text-mainPurple">
               <HideSidebarIcon /> <p className="inline px-3">Hide Sidebar</p>
             </div>
           </div>
@@ -37,7 +37,7 @@ function Sidebar() {
       ) : (
         <div
           onClick={toggleSidebar}
-          className="fixed bottom-7 h-12 w-14 cursor-pointer rounded-r-full bg-mainPurple bg-[url('/assets/icon-show-sidebar.svg')] bg-[length:17px_12px] bg-[17px_18px] bg-no-repeat"
+          className="fixed bottom-7 h-12 w-14 cursor-pointer rounded-r-full bg-mainPurple bg-[url('/assets/icon-show-sidebar.svg')] bg-[length:17px_12px] bg-[17px_18px] bg-no-repeat hover:bg-mainPurpleHover"
         ></div>
       )}
     </>

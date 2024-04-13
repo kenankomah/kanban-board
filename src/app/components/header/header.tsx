@@ -74,7 +74,7 @@ function Header() {
       <div className="flex justify-self-end p-4">
         <button
           onClick={handleAddTask}
-          className="mx-3 w-12 rounded-full bg-mainPurple  text-white disabled:cursor-not-allowed disabled:opacity-25 mobile:h-8 mobile:w-12 tablet:h-12 tablet:w-[164px]"
+          className="hover:bg-mainPurpleHover mx-3 w-12 rounded-full bg-mainPurple  text-white disabled:cursor-not-allowed disabled:opacity-25 mobile:h-8 mobile:w-12 tablet:h-12 tablet:w-[164px]"
         >
           +<span className="hidden tablet:inline-block">Add New Task</span>
         </button>

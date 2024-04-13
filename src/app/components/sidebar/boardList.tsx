@@ -24,7 +24,7 @@ function BoardList() {
 
   const selectedBoardStyling = (index: number) => {
     if (index === boardIndex) {
-      return "bg-mainPurple rounded-r-full text-white hover:text-white hover:bg-mainPurple selected-board";
+      return "bg-mainPurple rounded-r-full text-white hover:text-white hover:!bg-mainPurple selected-board";
     }
     return "";
   };
@@ -38,7 +38,7 @@ function BoardList() {
               selectBoard(index);
             }}
             key={project.name + index}
-            className={`group cursor-pointer ${selectedBoardStyling(index)} flex h-12 w-full items-center px-7 hover:rounded-r-full hover:bg-[#e4ebfa] hover:text-mainPurple`}
+            className={`group cursor-pointer ${selectedBoardStyling(index)} flex h-12 items-center px-7 hover:rounded-r-full hover:bg-onHover hover:text-mainPurple`}
           >
             <BoardIcon />
             <p className="px-3">{project.name}</p>
@@ -46,7 +46,7 @@ function BoardList() {
         ))}
         <li
           onClick={addBoard}
-          className="create-board flex h-12 w-full cursor-pointer items-center px-7"
+          className="create-board flex h-12 w-full cursor-pointer items-center px-7 hover:rounded-r-full hover:bg-onHover"
         >
           <BoardIcon />
           <p className="px-3 text-mainPurple">+ Create New Board</p>

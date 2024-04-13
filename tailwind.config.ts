@@ -1,3 +1,4 @@
+import { on } from "events";
 import type { Config } from "tailwindcss";
 
 const config: Config = {
@@ -10,8 +11,10 @@ const config: Config = {
     extend: {
       colors: {
         mainPurple: "#635fc7",
-        pageBackground: "#f2f2f2",
+        mainPurpleHover: "#aba4ff",
+        pageBackground: "#f4f7fd",
         greyText: "#828fa3",
+        onHover: "#e4ebfa",
       },
       backgroundImage: {
         logo: "url('/assets/logo-dark.svg')",

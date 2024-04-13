@@ -1,9 +1,14 @@
 import React from "react";
+import { TaskType } from "../../types";
+import { SubtaskType } from "../../types";
 
-function Task({ task }) {
-  const completedSubtasks = task.subtasks.reduce((acc, subtask) => {
-    return acc + (subtask.isCompleted ? 1 : 0);
-  }, 0);
+function Task({ task }: { task: TaskType }) {
+  const completedSubtasks = task.subtasks.reduce(
+    (acc: number, subtask: SubtaskType) => {
+      return acc + (subtask.isCompleted ? 1 : 0);
+    },
+    0,
+  );
 
   const totalSubtasks = task.subtasks.length;
 

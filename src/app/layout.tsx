@@ -2,7 +2,7 @@
 "use client";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
-import { createContext, useState } from "react";
+import { createContext, useEffect, useState } from "react";
 import data from "./data.json";
 import "./globals.css";
 
@@ -22,6 +22,12 @@ export default function RootLayout({
   const [projects, setProjects] = useState(data);
   const [boardIndex, setBoardIndex] = useState(0);
   const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // useEffect(() => {
+  //   setShowModal(isModalOpen);
+  // }, [isModalOpen]);
+
   return (
     <ProjectsData.Provider
       value={{
@@ -31,6 +37,8 @@ export default function RootLayout({
         setBoardIndex,
         sidebarHidden,
         setSidebarHidden,
+        isModalOpen,
+        setIsModalOpen,
       }}
     >
       <html lang="en">

@@ -26,7 +26,7 @@ function Column({
         ></div>
         <p className="text-[15px] font-medium uppercase text-greyText">{`${column.name} (${column.tasks.length})`}</p>
       </div>
-      <div>
+      <div className="pb-20">
         {column.tasks.map((task, index) => {
           return (
             <Task

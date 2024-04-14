@@ -35,7 +35,11 @@ export default function RootLayout({
       }}
     >
       <html lang="en">
-        <body className={inter.className + " h-full bg-pageBackground"}>
+        <body
+          className={
+            inter.className + " h-full overflow-hidden bg-pageBackground"
+          }
+        >
           {children}
         </body>
       </html>

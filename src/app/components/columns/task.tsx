@@ -44,7 +44,7 @@ function Task({ task, id }: { task: TaskType; id: string }) {
       )}
       <div
         onClick={openModal}
-        className="hover:text-m my-6 cursor-pointer rounded-lg bg-white p-4 font-bold  drop-shadow-md transition-all duration-200 ease-in-out hover:text-mainPurple hover:shadow-lg"
+        className="hover:text-m my-6 cursor-pointer rounded-lg bg-white p-4 font-bold drop-shadow-md  transition-all duration-500 ease-in-out last:mb-20 hover:text-mainPurple hover:shadow-lg"
         key={task.title}
         id={id}
       >

@@ -17,7 +17,7 @@ function Columns() {
   const columns = projects.boards[boardIndex].columns;
 
   return (
-    <div className="ml-4 mt-6 flex">
+    <div className="ml-4 mt-6 flex h-screen overflow-auto">
       {columns.map((column: ColumnType, index: number) => {
         return <Column key={column.name} column={column} columnIndex={index} />;
       })}

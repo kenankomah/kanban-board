@@ -22,11 +22,6 @@ export default function RootLayout({
   const [projects, setProjects] = useState(data);
   const [boardIndex, setBoardIndex] = useState(0);
   const [sidebarHidden, setSidebarHidden] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-
-  // useEffect(() => {
-  //   setShowModal(isModalOpen);
-  // }, [isModalOpen]);
 
   return (
     <ProjectsData.Provider
@@ -37,8 +32,6 @@ export default function RootLayout({
         setBoardIndex,
         sidebarHidden,
         setSidebarHidden,
-        isModalOpen,
-        setIsModalOpen,
       }}
     >
       <html lang="en">

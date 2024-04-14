@@ -2,7 +2,13 @@ import React from "react";
 import Task from "./task";
 import { ColumnType } from "../../types";
 
-function Column({ column, index }: { column: ColumnType; index: number }) {
+function Column({
+  column,
+  columnIndex,
+}: {
+  column: ColumnType;
+  columnIndex: number;
+}) {
   const columnColorArray = [
     "bg-[#49c4e5]",
     "bg-[#6471f2]",
@@ -10,7 +16,8 @@ function Column({ column, index }: { column: ColumnType; index: number }) {
     "bg-[#ffa500]",
   ];
 
-  const columnColor = columnColorArray[index % columnColorArray.length];
+  const columnColor = columnColorArray[columnIndex % columnColorArray.length];
+
   return (
     <div className="mx-3 w-[280px] ">
       <div className="flex items-center">
@@ -20,8 +27,14 @@ function Column({ column, index }: { column: ColumnType; index: number }) {
         <p className="text-[15px] font-medium uppercase text-greyText">{`${column.name} (${column.tasks.length})`}</p>
       </div>
       <div>
-        {column.tasks.map((task) => {
-          return <Task key={task.title} task={task} />;
+        {column.tasks.map((task, index) => {
+          return (
+            <Task
+              key={task.title + index}
+              task={task}
+              id={`${columnIndex}${index}`}
+            />
+          );
         })}
       </div>
     </div>

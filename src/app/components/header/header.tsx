@@ -1,11 +1,13 @@
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import { ProjectsData } from "../../layout";
+import Modal from "../modal";
 
 function Header() {
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const { projects, setProjects, boardIndex, sidebarHidden } =
     useContext(ProjectsData);
 
-  const handleAddTask = () => {
+  const addTask = () => {
     const newTask = {
       title: "New Task",
       description: "",
@@ -13,44 +15,19 @@ function Header() {
       subtasks: [],
     };
 
+    const updatedProjects = { ...projects };
+    const tasks = updatedProjects.boards[boardIndex].columns[0].tasks;
+    tasks.push(newTask);
+    setProjects(updatedProjects);
+
     // setProjects({
     //   ...projects,
     //   boards: projects.boards.map((board: any) => ({
     //     ...board,
-    //     columns: board.columns.map((column: any) => ({
-    //       ...column,
-    //       tasks: column.tasks.concat(newTask),
-    //     })),
-    //   })),
-    // });
-
-    // const updatedProjects = {
-    //   ...projects,
-    //   boards: projects.boards.map((board: any) => ({
-    //     ...board,
-    //     columns: board.columns.map((column: any) => ({
-    //       ...column,
-    //       tasks: column.tasks.concat(newTask),
-    //     })),
-    //   })),
-    // };
-    // setProjects
-
-    const updatedProjects = projects;
-    updatedProjects.boards[0].name = "Platform creation";
-
-    // setProjects((old: any) => ({ ...old, ...updatedProjects }));
-    // setProjects({ ...projects, ...updatedProjects });
-
-    // console.log("updated projects", updatedProjects === projects);
-
-    // console.log("project name", projects.boards[0].name);
-
-    // setProjects({
-    //   ...projects,
-    //   boards: projects.boards.map((board: any, i: number) => ({
-    //     ...board,
-    //     name: "Platform creation",
+    //     columns: board.columns.map((column: any, index: number) => {
+    //       if (index !== 0) return column;
+    //       return { ...column, tasks: column.tasks.concat(newTask) };
+    //     }),
     //   })),
     // });
   };
@@ -59,6 +36,11 @@ function Header() {
 
   return (
     <div className="flex justify-between border border-x-0 border-[#e5e7eb] bg-white tablet:grid-cols-[190px_1fr]">
+      <Modal isModalOpen={isModalOpen} setIsModalOpen={setIsModalOpen}>
+        <div className="relative h-[100px] w-[100px] bg-slate-50 ">
+          <button onClick={addTask}>Add Task</button>
+        </div>
+      </Modal>
       <div className="flex">
         <div
           className={`hidden w-[215px] border-r border-transparent bg-[left_31px_top_27px] bg-no-repeat tablet:block tablet:border-[#e5e7eb] tablet:bg-[url('/assets/logo-dark.svg')] tablet:px-4 ${showLogoOnHeader}`}
@@ -73,8 +55,8 @@ function Header() {
 
       <div className="flex justify-self-end p-4">
         <button
-          onClick={handleAddTask}
-          className="hover:bg-mainPurpleHover mx-3 w-12 rounded-full bg-mainPurple  text-white disabled:cursor-not-allowed disabled:opacity-25 mobile:h-8 mobile:w-12 tablet:h-12 tablet:w-[164px]"
+          onClick={() => setIsModalOpen(true)}
+          className="mx-3 w-12 rounded-full bg-mainPurple text-white  hover:bg-mainPurpleHover disabled:cursor-not-allowed disabled:opacity-25 mobile:h-8 mobile:w-12 tablet:h-12 tablet:w-[164px]"
         >
           +<span className="hidden tablet:inline-block">Add New Task</span>
         </button>

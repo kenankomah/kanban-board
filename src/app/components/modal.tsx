@@ -3,11 +3,12 @@ import React, { use, useEffect, useState } from "react";
 export default function Modal({
   children,
   isModalOpen,
+  setIsModalOpen,
 }: {
   children: React.ReactNode;
   isModalOpen: boolean;
+  setIsModalOpen: Function;
 }) {
-  console.log("isModalOpen modal comp", isModalOpen);
   const [showModal, setShowModal] = useState(isModalOpen);
 
   useEffect(() => {
@@ -15,11 +16,10 @@ export default function Modal({
   }, [isModalOpen]);
 
   const closeModal = () => {
-    console.log("close modal clicked");
     setShowModal(false);
+    setIsModalOpen(false);
   };
 
-  console.log("showModal", showModal);
   if (!showModal) {
     return null;
   }

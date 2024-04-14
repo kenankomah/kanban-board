@@ -6,9 +6,9 @@ function BoardList() {
   const { projects, setProjects, boardIndex, setBoardIndex } =
     useContext(ProjectsData);
 
-  const selectBoard = (index: number) => {
-    setBoardIndex(index);
-  };
+  // const selectBoard = (index: number) => {
+  //   setBoardIndex(index);
+  // };
 
   const addBoard = () => {
     const newBoard = {
@@ -35,7 +35,8 @@ function BoardList() {
         {projects.boards.map((project: any, index: number) => (
           <li
             onClick={() => {
-              selectBoard(index);
+              // selectBoard(index);
+              setBoardIndex(index);
             }}
             key={project.name + index}
             className={`group cursor-pointer ${selectedBoardStyling(index)} flex h-12 items-center px-7 hover:rounded-r-full hover:bg-onHover hover:text-mainPurple`}

@@ -30,8 +30,8 @@ function BoardList() {
   };
 
   return (
-    <div className="pr-6">
-      <ul>
+    <div className="">
+      <ul className="h-[680px] overflow-auto">
         {projects.boards.map((project: any, index: number) => (
           <li
             onClick={() => {
@@ -39,7 +39,7 @@ function BoardList() {
               setBoardIndex(index);
             }}
             key={project.name + index}
-            className={`group cursor-pointer ${selectedBoardStyling(index)} flex h-12 items-center px-7 hover:rounded-r-full hover:bg-onHover hover:text-mainPurple`}
+            className={`group cursor-pointer ${selectedBoardStyling(index)} flex h-12 w-[275px] items-center px-7 hover:rounded-r-full hover:bg-onHover hover:text-mainPurple`}
           >
             <BoardIcon />
             <p className="px-3">{project.name}</p>
@@ -47,7 +47,7 @@ function BoardList() {
         ))}
         <li
           onClick={addBoard}
-          className="create-board flex h-12 w-full cursor-pointer items-center px-7 hover:rounded-r-full hover:bg-onHover"
+          className="create-board flex h-12 w-[275px] cursor-pointer items-center px-7 hover:rounded-r-full hover:bg-onHover"
         >
           <BoardIcon />
           <p className="px-3 text-mainPurple">+ Create New Board</p>

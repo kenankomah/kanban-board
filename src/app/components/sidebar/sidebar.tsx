@@ -37,7 +37,7 @@ function Sidebar() {
       ) : (
         <div
           onClick={toggleSidebar}
-          className="fixed bottom-7 h-12 w-14 cursor-pointer rounded-r-full bg-mainPurple bg-[url('/assets/icon-show-sidebar.svg')] bg-[length:17px_12px] bg-[17px_18px] bg-no-repeat hover:bg-mainPurpleHover"
+          className="fixed bottom-7 z-10 h-12 w-14 cursor-pointer rounded-r-full bg-mainPurple bg-[url('/assets/icon-show-sidebar.svg')] bg-[length:17px_12px] bg-[17px_18px] bg-no-repeat hover:bg-mainPurpleHover"
         ></div>
       )}
     </>

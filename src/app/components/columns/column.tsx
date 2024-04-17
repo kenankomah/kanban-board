@@ -19,14 +19,14 @@ function Column({
   const columnColor = columnColorArray[columnIndex % columnColorArray.length];
 
   return (
-    <div className="mx-3 w-[280px] ">
+    <div className="mx-3 w-[280px] min-w-[280px]">
       <div className="flex items-center">
         <div
           className={`${columnColor} mr-3 h-[15px] w-[15px] rounded-full`}
         ></div>
         <p className="text-[15px] font-medium uppercase text-greyText">{`${column.name} (${column.tasks.length})`}</p>
       </div>
-      <div className="pb-20">
+      <div className="pb-1">
         {column.tasks.map((task, index) => {
           return (
             <Task

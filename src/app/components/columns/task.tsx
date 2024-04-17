@@ -5,7 +5,7 @@ import { ProjectsData } from "../../layout";
 import Modal from "../modal";
 
 function Task({ task, id }: { task: TaskType; id: string }) {
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [openModal, setOpenModal] = useState(false);
   const { projects, boardIndex } = useContext(ProjectsData);
 
   const [selectedTask, setSelectedTask] = useState<TaskType | null>(null);
@@ -18,7 +18,7 @@ function Task({ task, id }: { task: TaskType; id: string }) {
     0,
   );
 
-  function openModal(event: React.MouseEvent<HTMLDivElement>) {
+  function showModal(event: React.MouseEvent<HTMLDivElement>) {
     const taskId = (event.target as HTMLDivElement).id;
     setSelectedTaskId(taskId);
     const columnsId = Number(taskId[0]);
@@ -28,22 +28,22 @@ function Task({ task, id }: { task: TaskType; id: string }) {
       projects.boards[boardIndex].columns[columnsId].tasks[tasksId],
     );
 
-    setIsModalOpen(true);
+    setOpenModal(true);
   }
 
   const totalSubtasks = task.subtasks.length;
 
   return (
     <>
-      {selectedTaskId === id && isModalOpen && (
-        <Modal isModalOpen={isModalOpen} setIsModalOpen={setIsModalOpen}>
+      {selectedTaskId === id && openModal && (
+        <Modal show={openModal} setIsModalOpen={setOpenModal}>
           <div className="relative h-[100px] w-[100px] bg-slate-50 ">
             <p className=""> {selectedTask?.title}</p>
           </div>
         </Modal>
       )}
       <div
-        onClick={openModal}
+        onClick={showModal}
         className="hover:text-m my-6 cursor-pointer rounded-lg bg-white p-4 font-bold drop-shadow-md  transition-all duration-500 ease-in-out last:mb-20 hover:text-mainPurple hover:shadow-lg"
         key={task.title}
         id={id}

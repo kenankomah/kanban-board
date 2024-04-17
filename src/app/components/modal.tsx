@@ -2,18 +2,18 @@ import React, { use, useEffect, useState } from "react";
 
 export default function Modal({
   children,
-  isModalOpen,
+  show,
   setIsModalOpen,
 }: {
   children: React.ReactNode;
-  isModalOpen: boolean;
+  show: boolean;
   setIsModalOpen: Function;
 }) {
-  const [showModal, setShowModal] = useState(isModalOpen);
+  const [showModal, setShowModal] = useState(show);
 
   useEffect(() => {
-    setShowModal(isModalOpen);
-  }, [isModalOpen]);
+    setShowModal(show);
+  }, [show]);
 
   const closeModal = () => {
     setShowModal(false);

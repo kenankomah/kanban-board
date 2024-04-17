@@ -10,9 +10,10 @@
   fill: white;
 }
 
-/* width */
+/* width and Height */
 ::-webkit-scrollbar {
   width: 12px;
+  height: 12px;
 }
 
 /* Track */

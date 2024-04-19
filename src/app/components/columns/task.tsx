@@ -19,10 +19,11 @@ function Task({ task, id }: { task: TaskType; id: string }) {
   );
 
   function showModal(event: React.MouseEvent<HTMLDivElement>) {
-    const taskId = (event.target as HTMLDivElement).id;
-    setSelectedTaskId(taskId);
-    const columnsId = Number(taskId[0]);
-    const tasksId = Number(taskId[1]);
+    const taskId = (event.currentTarget as HTMLDivElement).dataset.id;
+
+    setSelectedTaskId(taskId as string);
+    const columnsId = Number(taskId && taskId[0]);
+    const tasksId = Number(taskId && taskId[1]);
 
     setSelectedTask(
       projects.boards[boardIndex].columns[columnsId].tasks[tasksId],
@@ -46,16 +47,11 @@ function Task({ task, id }: { task: TaskType; id: string }) {
         onClick={showModal}
         className="hover:text-m my-6 cursor-pointer rounded-lg bg-white p-4 font-bold drop-shadow-md  transition-all duration-500 ease-in-out last:mb-20 hover:text-mainPurple hover:shadow-lg"
         key={task.title}
-        id={id}
+        data-id={id}
       >
-        <p id={id} className="text-[15px]">
-          {task.title}
-        </p>
-        <div className="flex items-center justify-between" id={id}>
-          <p
-            className="mt-1 text-xs text-greyText"
-            id={id}
-          >{`${completedSubtasks} of ${totalSubtasks} subtasks`}</p>
+        <p className="text-[15px]">{task.title}</p>
+        <div className="flex items-center justify-between">
+          <p className="mt-1 text-xs text-greyText">{`${completedSubtasks} of ${totalSubtasks} subtasks`}</p>
         </div>
       </div>
     </>

@@ -1,4 +1,4 @@
-import React, { use, useEffect, useState } from "react";
+import React, { MouseEventHandler, useEffect, useState } from "react";
 
 export default function Modal({
   children,
@@ -15,7 +15,11 @@ export default function Modal({
     setShowModal(show);
   }, [show]);
 
-  const closeModal = () => {
+  const closeModal = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) {
+      return;
+    }
+
     setShowModal(false);
     setIsModalOpen(false);
   };

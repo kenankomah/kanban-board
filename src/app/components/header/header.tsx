@@ -1,45 +1,19 @@
 import { useContext, useState } from "react";
 import { ProjectsData } from "../../layout";
 import Modal from "../modal";
+import AddTasks from "./addTasks";
 
 function Header() {
   const [openModal, setOpenModal] = useState(false);
   const { projects, setProjects, boardIndex, sidebarHidden } =
     useContext(ProjectsData);
 
-  const addTask = () => {
-    const newTask = {
-      title: "New Task",
-      description: "",
-      status: "Todo",
-      subtasks: [],
-    };
-
-    const updatedProjects = { ...projects };
-    const tasks = updatedProjects.boards[boardIndex].columns[2].tasks;
-    tasks.push(newTask);
-    setProjects(updatedProjects);
-
-    // setProjects({
-    //   ...projects,
-    //   boards: projects.boards.map((board: any) => ({
-    //     ...board,
-    //     columns: board.columns.map((column: any, index: number) => {
-    //       if (index !== 0) return column;
-    //       return { ...column, tasks: column.tasks.concat(newTask) };
-    //     }),
-    //   })),
-    // });
-  };
-
   const showLogoOnHeader = sidebarHidden ? "tablet:block" : "tablet:hidden";
 
   return (
     <div className="flex h-[100px] justify-between border border-x-0 border-[#e5e7eb] bg-white">
       <Modal show={openModal} setIsModalOpen={setOpenModal}>
-        <div className="relative h-[100px] w-[100px] bg-slate-50 ">
-          <button onClick={addTask}>Add Task</button>
-        </div>
+        <AddTasks />
       </Modal>
       <div className="flex">
         <div

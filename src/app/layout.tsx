@@ -3,6 +3,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { createContext, useEffect, useState } from "react";
+import type { ProjectsType } from "../app/types";
 import data from "./data1.json";
 // import data from "./data.json";
 import "./globals.css";
@@ -20,7 +21,7 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [projects, setProjects] = useState(data);
+  const [projects, setProjects] = useState(data as ProjectsType);
   const [boardIndex, setBoardIndex] = useState(0);
   const [sidebarHidden, setSidebarHidden] = useState(false);
 

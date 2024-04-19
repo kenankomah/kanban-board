@@ -12,12 +12,31 @@ function Columns() {
     setBoardIndex,
     isModalOpen,
     setIsModalOpen,
+    sidebarHidden,
   } = useContext(ProjectsData);
 
   const columns = projects.boards[boardIndex].columns;
 
+  const hiddenSidebarStyles = sidebarHidden
+    ? "tablet:w-[calc(100vw-20px)]"
+    : "tablet:w-[calc(100vw-320px)]";
+
+  // const addColumn = () => {
+  //   const newColumn = {
+  //     name: "New Column",
+  //     tasks: [],
+  //   };
+
+  //   const updatedProjects = { ...projects };
+  //   const columns = updatedProjects.boards[boardIndex].columns;
+  //   columns.push(newColumn);
+  //   setProjects(updatedProjects);
+  // }
+
   return (
-    <div className="ml-4 mt-6 flex h-[100vh] w-[95vw] overflow-auto tablet:h-[calc(100vh-128px)] tablet:w-[calc(100vw-320px)]">
+    <div
+      className={`ml-4 mt-6 flex h-[100vh] w-[95vw] overflow-auto tablet:h-[calc(100vh-128px)] ${hiddenSidebarStyles}`}
+    >
       {columns.map((column: ColumnType, index: number) => {
         return <Column key={column.name} column={column} columnIndex={index} />;
       })}

@@ -15,10 +15,12 @@ const config: Config = {
         pageBackground: "#f4f7fd",
         greyText: "#828fa3",
         onHover: "#e4ebfa",
+        modalButton: "rgba(99, 95, 199, 0.1)",
       },
       backgroundImage: {
         logo: "url('/assets/logo-dark.svg')",
         "logo-mobile": "url('/assets/logo-mobile.svg')",
+        chevron: "url('/assets/icon-chevron-down.svg')",
       },
     },
     screens: {

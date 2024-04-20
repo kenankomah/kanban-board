@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { createContext, useEffect, useState } from "react";
 import type { ProjectsType } from "../app/types";
-import data from "./data1.json";
+import data from "./data.json";
 // import data from "./data.json";
 import "./globals.css";
 

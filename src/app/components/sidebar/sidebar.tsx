@@ -13,7 +13,7 @@ function Sidebar() {
   };
 
   const numberOfBoards = projects.boards.length;
-  const sidebarHiddenStyle = sidebarHidden ? "hidden" : "flex";
+  const sidebarHiddenStyle = sidebarHidden ? "hidden" : "block";
   const toggleButtonStyle = sidebarHidden ? "block" : "hidden";
 
   return (

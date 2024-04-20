@@ -16,12 +16,10 @@ export default function Modal({
   }, [show]);
 
   const closeModal = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target !== e.currentTarget) {
-      return;
+    if (e.target === e.currentTarget) {
+      setShowModal(false);
+      setIsModalOpen(false);
     }
-
-    setShowModal(false);
-    setIsModalOpen(false);
   };
 
   if (!showModal) {

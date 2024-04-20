@@ -81,6 +81,7 @@ function AddTasks() {
 
   const chevronStyles = {
     backgroundSize: "12px",
+    backgroundPositionY: "1.8px",
   };
 
   return (
@@ -122,7 +123,9 @@ function AddTasks() {
             {selectedColumn || columns[0]?.name}{" "}
           </p>
           <div
-            className={"bg-chevron " + chevronClass}
+            className={
+              "bg-chevron no-repeat bg-[left_1px_top_1px]" + chevronClass
+            }
             style={chevronStyles}
           ></div>
         </button>

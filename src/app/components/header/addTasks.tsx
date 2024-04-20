@@ -16,7 +16,19 @@ function AddTasks() {
 
   useEffect(() => {
     document.querySelector("#modal-content")?.addEventListener("click", (e) => {
-      setIsMenuOpen(false);
+      const target = e.target as HTMLDivElement;
+
+      document.querySelector("html")?.addEventListener("click", (e) => {
+        const target = e.target as HTMLElement;
+        if (
+          target?.classList.contains("dropdown-content") ||
+          target?.classList.contains("dropdown-button") ||
+          target?.classList.contains("chevron_container") ||
+          target?.classList.contains("selectedColumn")
+        )
+          return;
+        setIsMenuOpen(false);
+      });
     });
   }, []);
 
@@ -38,28 +50,30 @@ function AddTasks() {
   };
 
   function menuSate(e: React.MouseEvent<HTMLDivElement>) {
-    setIsMenuOpen(true);
+    setIsMenuOpen(!isMenuOpen);
 
     const columnIndex = (e.target as HTMLDivElement).dataset.index;
     setSelectedColumnIndex(Number(columnIndex));
 
     const target = e.target as HTMLDivElement;
-    if (target.nodeName === "P") {
+    if (target.nodeName === "LI") {
       const textContent = target.textContent as string;
       setSelectedColumn(textContent);
       setIsMenuOpen(false);
     }
+
+    console.log("nodeName", target.nodeName, target.nodeName === "BUTTON");
   }
 
   const dropdownClassBase =
-    "bg-white rounded text-black absolute w-full z-10 drop-shadow-md top-16 dark:bg-headerDark dark:text-white";
+    "dropdown-content bg-white rounded text-black absolute w-full z-10 drop-shadow-md top-16 dark:bg-headerDark dark:text-white";
 
   const menuClass = isMenuOpen
     ? dropdownClassBase
     : `${dropdownClassBase} hidden`;
 
   const chevronClassBase =
-    "bg-no-repeat relative h-2.5 transition duration-100 w-3";
+    "chevron_container bg-no-repeat relative h-2.5 transition duration-100 w-3";
 
   const chevronClass = isMenuOpen
     ? `${chevronClassBase} rotate-180`
@@ -103,21 +117,27 @@ function AddTasks() {
 
       <p className="mb-2">Status</p>
       <div onClick={menuSate} className="relative inline-block w-full text-sm">
-        <button className=" relative flex h-10 w-full cursor-pointer items-center justify-between rounded border border-slate-300 bg-white px-5 py-3 text-left text-black   dark:text-white">
-          <p>{selectedColumn || columns[0]?.name}</p>
+        <button className="dropdown-button relative flex h-10 w-full cursor-pointer items-center justify-between rounded border border-slate-300 bg-white px-5 py-3 text-left text-black   dark:text-white">
+          <p className="selectedColumn">
+            {selectedColumn || columns[0]?.name}{" "}
+          </p>
           <div
             className={"bg-chevron " + chevronClass}
             style={chevronStyles}
           ></div>
         </button>
 
-        <div className={menuClass}>
+        <ul className={menuClass}>
           {columns.map((column, index) => (
-            <p key={column?.name} data-index={index} className="cursor-pointer">
+            <li
+              key={column?.name}
+              data-index={index}
+              className="cursor-pointer"
+            >
               {column?.name}
-            </p>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
       <button
         className="mt-8 h-10 w-full rounded-full bg-mainPurple text-white hover:bg-mainPurpleHover"

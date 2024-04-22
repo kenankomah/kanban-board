@@ -18,8 +18,8 @@ function Task({ task, id }: { task: TaskType; id: string }) {
     0,
   );
 
-  function showModal(event: React.MouseEvent<HTMLDivElement>) {
-    const taskId = (event.currentTarget as HTMLDivElement).dataset.id;
+  function showModal(e: React.MouseEvent<HTMLDivElement>) {
+    const taskId = (e.currentTarget as HTMLDivElement).dataset.id;
 
     setSelectedTaskId(taskId as string);
     const columnsId = Number(taskId && taskId[0]);

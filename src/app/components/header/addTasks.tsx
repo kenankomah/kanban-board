@@ -1,8 +1,35 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, {
+  MouseEventHandler,
+  MouseEvent,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { ProjectsData } from "../../layout";
-import { ProjectsType } from "../../types";
+import { ProjectsType, SubtaskType } from "../../types";
 
-function AddTasks() {
+function Subtask({
+  deleteSubTask,
+}: {
+  deleteSubTask: MouseEventHandler<HTMLDivElement>;
+}) {
+  return (
+    <div
+      onClick={deleteSubTask}
+      className="mt-2 flex items-center justify-between"
+    >
+      <input
+        className="subtask mb-0 mt-1 h-10 w-[calc(100%-30px)] border border-slate-300 p-3"
+        placeholder={"e.g Make coffee"}
+      />
+      <div className="close flex h-10 cursor-pointer items-center justify-center">
+        <div className="close h-4 w-4 bg-[url('/assets/icon-cross.svg')] bg-center bg-no-repeat"></div>
+      </div>
+    </div>
+  );
+}
+
+function AddTasks({ show }: { show: Function }) {
   const {
     projects,
     setProjects,
@@ -14,32 +41,52 @@ function AddTasks() {
   const [selectedColumn, setSelectedColumn] = useState("");
   const [selectedColumnIndex, setSelectedColumnIndex] = useState<number>(0);
 
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDescription, setTaskDescription] = useState("");
+
+  const [subtasks, setSubtasks] = useState<string[]>([]);
+
   useEffect(() => {
     document.querySelector("#modal-content")?.addEventListener("click", (e) => {
-      const target = e.target as HTMLDivElement;
-
-      document.querySelector("html")?.addEventListener("click", (e) => {
-        const target = e.target as HTMLElement;
-        if (
-          target?.classList.contains("dropdown-content") ||
-          target?.classList.contains("dropdown-button") ||
-          target?.classList.contains("chevron_container") ||
-          target?.classList.contains("selectedColumn")
-        )
-          return;
-        setIsMenuOpen(false);
-      });
+      const target = e.target as HTMLElement;
+      if (
+        target?.classList.contains("dropdown-content") ||
+        target?.classList.contains("dropdown-button") ||
+        target?.classList.contains("chevron_container") ||
+        target?.classList.contains("selectedColumn")
+      )
+        return;
+      setIsMenuOpen(false);
     });
   }, []);
 
   const columns = projects.boards[boardIndex].columns;
 
+  function getSubtasks() {
+    const subtasksList = Array.from(
+      document.querySelectorAll(":not(.hidden) > .subtask"),
+    );
+    return subtasksList.map((subtask) => {
+      return {
+        title: (subtask as HTMLInputElement).value,
+        isCompleted: false,
+      };
+    });
+  }
+
   const addTask = () => {
+    const subtasksList = getSubtasks().filter(
+      (subtask) => subtask.title !== "",
+    );
+
+    const defaultColumn = columns[0]?.name;
+    const column = selectedColumn.length ? selectedColumn : defaultColumn;
+
     const newTask = {
-      title: "New Task",
-      description: "",
-      status: "Todo",
-      subtasks: [],
+      title: taskTitle,
+      description: taskDescription,
+      status: column,
+      subtasks: subtasksList,
     };
 
     const updatedProjects = { ...projects };
@@ -47,9 +94,10 @@ function AddTasks() {
       updatedProjects.boards[boardIndex].columns[selectedColumnIndex].tasks;
     tasks.push(newTask);
     setProjects(updatedProjects);
+    show(false);
   };
 
-  function menuSate(e: React.MouseEvent<HTMLDivElement>) {
+  function menuSate(e: MouseEvent<HTMLDivElement>) {
     setIsMenuOpen(!isMenuOpen);
 
     const columnIndex = (e.target as HTMLDivElement).dataset.index;
@@ -61,8 +109,6 @@ function AddTasks() {
       setSelectedColumn(textContent);
       setIsMenuOpen(false);
     }
-
-    console.log("nodeName", target.nodeName, target.nodeName === "BUTTON");
   }
 
   const dropdownClassBase =
@@ -84,6 +130,19 @@ function AddTasks() {
     backgroundPositionY: "1.8px",
   };
 
+  const addSubTask = () => {
+    setSubtasks([...subtasks, ""]);
+  };
+
+  const deleteSubTask = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLDivElement;
+
+    if (target.classList.contains("close")) {
+      const currentTarget = e.currentTarget as HTMLDivElement;
+      currentTarget.classList.add("hidden");
+    }
+  };
+
   return (
     <div
       className="relative h-[700px] w-[480px] cursor-auto bg-slate-50 p-7"
@@ -95,36 +154,36 @@ function AddTasks() {
         name="title"
         className="mb-5 mt-2 h-10 w-full border border-slate-300 p-3"
         placeholder="e.g Take coffee break"
+        onChange={(e) => setTaskTitle(e.target.value)}
       />
 
       <p>Description</p>
       <textarea
         placeholder="e.g It's always good to take a break. Tis 15 minute break will recharge the batteries a little."
         className="mt-2 h-[112px] max-h-[112px] w-full border border-slate-300 p-3"
+        onChange={(e) => setTaskDescription(e.target.value)}
       ></textarea>
       <p className="mt-4">Subtasks</p>
-      <input
-        className="mb-2 mt-2 h-10 w-full border border-slate-300 p-3"
-        placeholder="e.g Make coffee"
-      />
-      <input
-        className="mb-4 mt-2 h-10 w-full border border-slate-300 p-3"
-        placeholder="e.g Drink coffee and smile"
-      />
+      <div className="max-h-[120px] overflow-auto" id="subtasks">
+        {subtasks?.map((subtask, index) => (
+          <Subtask deleteSubTask={deleteSubTask} key={index} />
+        ))}
+      </div>
 
-      <button className="bg-modalButton mb-5 h-10 w-full rounded-full font-medium text-mainPurple">
+      <button
+        onClick={addSubTask}
+        className="bg-modalButton hover:bg-modalButtonHover mb-5 mt-3 h-10 w-full rounded-full font-medium text-mainPurple"
+      >
         +Add New Subtask
       </button>
 
       <p className="mb-2">Status</p>
       <div onClick={menuSate} className="relative inline-block w-full text-sm">
         <button className="dropdown-button relative flex h-10 w-full cursor-pointer items-center justify-between rounded border border-slate-300 bg-white px-5 py-3 text-left text-black   dark:text-white">
-          <p className="selectedColumn">
-            {selectedColumn || columns[0]?.name}{" "}
-          </p>
+          <p className="selectedColumn">{selectedColumn || columns[0]?.name}</p>
           <div
             className={
-              "bg-chevron no-repeat bg-[left_1px_top_1px]" + chevronClass
+              "bg-chevron no-repeat bg-[left_1px_top_1px] " + chevronClass
             }
             style={chevronStyles}
           ></div>

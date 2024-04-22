@@ -16,6 +16,7 @@ const config: Config = {
         greyText: "#828fa3",
         onHover: "#e4ebfa",
         modalButton: "rgba(99, 95, 199, 0.1)",
+        modalButtonHover: "rgba(99, 95, 199, 0.25)",
       },
       backgroundImage: {
         logo: "url('/assets/logo-dark.svg')",

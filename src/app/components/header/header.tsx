@@ -13,7 +13,7 @@ function Header() {
   return (
     <div className="flex h-[100px] justify-between border border-x-0 border-[#e5e7eb] bg-white">
       <Modal show={openModal} setIsModalOpen={setOpenModal}>
-        <AddTasks />
+        <AddTasks show={setOpenModal} />
       </Modal>
       <div className="flex">
         <div

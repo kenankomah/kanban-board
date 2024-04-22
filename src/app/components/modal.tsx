@@ -9,20 +9,13 @@ export default function Modal({
   show: boolean;
   setIsModalOpen: Function;
 }) {
-  const [showModal, setShowModal] = useState(show);
-
-  useEffect(() => {
-    setShowModal(show);
-  }, [show]);
-
   const closeModal = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) {
-      setShowModal(false);
       setIsModalOpen(false);
     }
   };
 
-  if (!showModal) {
+  if (!show) {
     return null;
   }
 

@@ -23,7 +23,7 @@ function Subtask({
         placeholder={"e.g Make coffee"}
       />
       <div className="close flex h-10 cursor-pointer items-center justify-center">
-        <div className="close h-4 w-4 bg-[url('/assets/icon-cross.svg')] bg-center bg-no-repeat"></div>
+        <div className="close h-4 w-4 bg-[url('/assets/icon-cross.svg')] bg-no-repeat"></div>
       </div>
     </div>
   );

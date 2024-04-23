@@ -1,4 +1,10 @@
-import React, { MouseEventHandler, useEffect, useState } from "react";
+function hideScroll(show: boolean) {
+  if (document.querySelector("#columns-container")) {
+    (
+      document.querySelector("#columns-container") as HTMLDivElement
+    ).style.overflow = show ? "hidden" : "auto";
+  }
+}
 
 export default function Modal({
   children,
@@ -14,6 +20,8 @@ export default function Modal({
       setIsModalOpen(false);
     }
   };
+
+  hideScroll(show);
 
   if (!show) {
     return null;

@@ -36,13 +36,12 @@ function Task({ task, id }: { task: TaskType; id: string }) {
 
   return (
     <>
-      {selectedTaskId === id && openModal && (
-        <Modal show={openModal} setIsModalOpen={setOpenModal}>
-          <div className="relative h-[100px] w-[100px] bg-slate-50 ">
-            <p className=""> {selectedTask?.title}</p>
-          </div>
-        </Modal>
-      )}
+      <Modal show={openModal} setIsModalOpen={setOpenModal}>
+        <div className="relative h-[100px] w-[100px] bg-slate-50 ">
+          <p className=""> {selectedTask?.title}</p>
+        </div>
+      </Modal>
+
       <div
         onClick={showModal}
         className="hover:text-m my-6 cursor-pointer rounded-lg bg-white p-4 font-bold drop-shadow-md  transition-all duration-500 ease-in-out last:mb-20 hover:text-mainPurple hover:shadow-lg"

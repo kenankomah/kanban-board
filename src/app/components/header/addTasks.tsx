@@ -5,40 +5,46 @@ import React, {
   useEffect,
   useState,
   useRef,
-  use,
-  ChangeEventHandler,
 } from "react";
 import { ProjectsData } from "../../layout";
 import { ProjectsType, SubtaskType } from "../../types";
 
 function Subtask({
   deleteSubTask,
-  subtaskError,
 }: {
   deleteSubTask: MouseEventHandler<HTMLDivElement>;
-  subtaskError: boolean;
 }) {
-  // const [borderColour, setBorderColour] = useState("border-slate-300");
+  const errorMessage = useRef<HTMLParagraphElement>(null);
 
   const isFieldEmpty = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.currentTarget.value === "") {
-      e.currentTarget.classList.add("border-red-500");
+    const input = e.currentTarget;
+    if (input.value === "") {
+      input.classList.add("border-red-500");
+      input.classList.add("focus:outline-red-500");
+      errorMessage.current?.classList.remove("hidden");
     } else {
-      e.currentTarget.classList.remove("border-red-500");
+      input.classList.remove("border-red-500");
+      input.classList.remove("focus:outline-red-500");
+      errorMessage.current?.classList.add("hidden");
     }
-
-    // console.log("borderStyle: ", borderStyle);
   };
+
   return (
     <div
       onClick={deleteSubTask}
-      className="mt-2 flex items-center justify-between"
+      className="relative mt-2 flex items-center justify-between"
     >
       <input
-        className={`subtask mb-0 mt-1 h-10 w-[calc(100%-30px)] border p-3`}
+        className={`subtask z-10 mb-0 mt-1 h-10 w-[calc(100%-30px)] border border-slate-300 bg-transparent p-3`}
         placeholder={"e.g Make coffee"}
         onChange={isFieldEmpty}
       />
+      <p
+        ref={errorMessage}
+        className={`errorMessage absolute right-10 hidden text-red-500`}
+      >
+        Can&apos;t be empty
+      </p>
       <div className="close flex h-10 cursor-pointer items-center justify-center">
         <div className="close h-4 w-4 bg-[url('/assets/icon-cross.svg')] bg-no-repeat"></div>
       </div>
@@ -47,44 +53,50 @@ function Subtask({
 }
 function Subtasks() {
   const [subtasks, setSubtasks] = useState<string[]>([]);
-  const [subtaskError, setSubtaskError] = useState(false);
+  const tasksContainer = useRef<HTMLDivElement>(null);
+
+  const subtasksList = () => {
+    return Array.from(
+      tasksContainer.current?.querySelectorAll(":not(.hidden) > .subtask") ||
+        [],
+    );
+  };
 
   function highlightEmptyField() {
-    const subtasksList = Array.from(
-      document.querySelectorAll(":not(.hidden) > .subtask"),
-    );
-
-    subtasksList.forEach((subtask) => {
+    subtasksList().forEach((subtask, index) => {
       const input = subtask as HTMLInputElement;
       if (input.value === "") {
         input.classList.add("border-red-500");
+        input.classList.add("focus:outline-red-500");
+        tasksContainer.current
+          ?.querySelectorAll(":not(.hidden) > .errorMessage")
+          [index]?.classList.remove("hidden");
       } else {
         input.classList.remove("border-red-500");
+        input.classList.remove("focus:outline-red-500");
+        tasksContainer.current
+          ?.querySelectorAll(":not(.hidden) > .errorMessage")
+          [index]?.classList.add("hidden");
       }
     });
-    // const borderStyle =
-    //   e.currentTarget.value === "" ? "border-red-500" : "border-slate-300";
-    // e.currentTarget.classList.add(borderStyle);
   }
 
   function anyFieldEmpty() {
-    const subtasksList = Array.from(
-      document.querySelectorAll(":not(.hidden) > .subtask"),
-    );
-    return subtasksList.some((subtask) => {
+    return subtasksList().some((subtask) => {
       return (subtask as HTMLInputElement).value === "";
     });
   }
 
-  // useEffect(() => {
-  //   setSubtaskError(inputRef.current?.value === "");
-  //   console.log("subtasks: ", subtasks);
-  // }, [subtasks]);
-
-  // const inputRef = useRef<HTMLInputElement>(null);
-
   const addSubTask = () => {
-    // setSubtaskError(inputRef.current?.value === "");
+    const numberOfSubtasks = document.querySelectorAll(".subtask").length;
+    setTimeout(() => {
+      if (numberOfSubtasks) {
+        document
+          .querySelectorAll(".subtask")
+          [numberOfSubtasks - 1].scrollIntoView();
+      }
+    }, 0);
+
     highlightEmptyField();
     if (!anyFieldEmpty()) {
       setSubtasks([...subtasks, ""]);
@@ -101,47 +113,16 @@ function Subtasks() {
     }
   };
 
-  // const inputBorderColour =
-  //   inputRef.current?.value === "" ? "border-red-500" : "border-slate-300";
-
-  // const inputBorderColour = subtaskError
-  //   ? "border-red-500"
-  //   : "border-slate-300";
-
-  // const isFieldEmpty = (e: React.ChangeEvent<HTMLInputElement>) => {
-  //   // console.log("e: ", e.currentTarget.value);
-  //   const borderStyle =
-  //     e.currentTarget.value === "" ? "border-red-500" : "border-slate-300";
-  //   e.currentTarget.classList.add(borderStyle);
-  //   setSubtaskError(e.currentTarget.value === "");
-  // };
   return (
     <>
       <p className="mt-4">Subtasks</p>
-      <div className="max-h-[120px] overflow-auto" id="subtasks">
+      <div
+        ref={tasksContainer}
+        className="max-h-[120px] overflow-auto"
+        id="subtasks"
+      >
         {subtasks?.map((subtask, index) => (
-          <Subtask
-            key={index}
-            deleteSubTask={deleteSubTask}
-            subtaskError={subtaskError}
-          />
-          // isFieldEmpty={isFieldEmpty}
-          // inputRef={inputRef}
-          // <div
-          //   onClick={deleteSubTask}
-          //   className="mt-2 flex items-center justify-between"
-          //   key={index}
-          // >
-          //   <input
-          //     className={`subtask mb-0 mt-1 h-10 w-[calc(100%-30px)] border p-3`}
-          //     placeholder={"e.g Make coffee"}
-          //     onChange={isFieldEmpty}
-          //     ref={inputRef}
-          //   />
-          //   <div className="close flex h-10 cursor-pointer items-center justify-center">
-          //     <div className="close h-4 w-4 bg-[url('/assets/icon-cross.svg')] bg-no-repeat"></div>
-          //   </div>
-          // </div>
+          <Subtask key={index} deleteSubTask={deleteSubTask} />
         ))}
       </div>
 
@@ -169,8 +150,10 @@ function AddTasks({ show }: { show: Function }) {
   const [taskTitle, setTaskTitle] = useState("");
   const [taskDescription, setTaskDescription] = useState("");
 
+  const modalContent = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
-    document.querySelector("#modal-content")?.addEventListener("click", (e) => {
+    modalContent.current?.addEventListener("click", (e) => {
       const target = e.target as HTMLElement;
       if (
         target?.classList.contains("dropdown-content") ||
@@ -187,8 +170,9 @@ function AddTasks({ show }: { show: Function }) {
 
   function getSubtasks() {
     const subtasksList = Array.from(
-      document.querySelectorAll(":not(.hidden) > .subtask"),
+      modalContent.current?.querySelectorAll(":not(.hidden) > .subtask") || [],
     );
+
     return subtasksList.map((subtask) => {
       return {
         title: (subtask as HTMLInputElement).value,
@@ -257,6 +241,7 @@ function AddTasks({ show }: { show: Function }) {
     <div
       className="relative h-[700px] w-[480px] cursor-auto bg-slate-50 p-7"
       id="modal-content"
+      ref={modalContent}
     >
       <h2 className="font-bold">Add New Task</h2>
       <p className="mt-3">Task Title</p>

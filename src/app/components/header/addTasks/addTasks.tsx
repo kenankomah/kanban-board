@@ -138,11 +138,11 @@ function AddTasks({ show }: { show: Function }) {
       id="modal-content"
       ref={modalContent}
     >
-      <h2 className="font-bold">Add New Task</h2>
-      <p className="mt-3">Task Title</p>
+      <h2 className="text-modal-header font-bold">Add New Task</h2>
+      <p className="text-medium-text mt-3 font-medium text-greyText">Title</p>
       <input
         name="title"
-        className="transparent mb-5 mt-2 h-10 w-full border border-slate-300 p-3"
+        className="transparent placeholder:text-placeholder placeholder:text-medium-text mb-5 mt-2 h-10 w-full border border-slate-300 p-3"
         placeholder="e.g Take coffee break"
         onChange={(e) => {
           setTaskTitle(e.target.value);
@@ -152,19 +152,21 @@ function AddTasks({ show }: { show: Function }) {
       />
       <p
         ref={errorMessage}
-        className={`titleError absolute right-10 top-[103px] hidden text-red-500`}
+        className={`titleError text-medium-text absolute right-10 top-[107px] hidden text-red-500`}
       >
         Can&apos;t be empty
       </p>
 
-      <p>Description (optional)</p>
+      <p className="text-medium-text font-medium text-greyText">
+        Description (optional)
+      </p>
       <textarea
         placeholder="e.g It's always good to take a break. Tis 15 minute break will recharge the batteries a little."
-        className="mt-2 h-[112px] max-h-[112px] w-full border border-slate-300 p-3"
+        className="text-medium-text placeholder:text-placeholder mt-2 h-[112px] max-h-[112px] w-full border border-slate-300 p-3"
         onChange={(e) => setTaskDescription(e.target.value)}
       ></textarea>
       <Subtasks />
-      <p className="mb-2">Status</p>
+      <p className="text-medium-text mb-2 font-medium text-greyText">Status</p>
       <div onClick={menuSate} className="relative inline-block w-full text-sm">
         <button className="dropdown-button relative flex h-10 w-full cursor-pointer items-center justify-between rounded border border-slate-300 bg-white px-5 py-3 text-left text-black   dark:text-white">
           <p className="selectedColumn">{selectedColumn || columns[0]?.name}</p>

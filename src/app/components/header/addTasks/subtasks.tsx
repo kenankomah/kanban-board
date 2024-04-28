@@ -34,7 +34,9 @@ function Subtasks() {
 
   return (
     <>
-      <p className="mt-4">Subtasks</p>
+      <p className="medium-text text-medium-text mt-4 font-medium text-greyText">
+        Subtasks
+      </p>
       <div
         ref={tasksContainer}
         className="max-h-[120px] overflow-auto"

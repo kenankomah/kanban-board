@@ -17,11 +17,16 @@ const config: Config = {
         onHover: "#e4ebfa",
         modalButton: "rgba(99, 95, 199, 0.1)",
         modalButtonHover: "rgba(99, 95, 199, 0.25)",
+        placeholder: "#afbccd",
       },
       backgroundImage: {
         logo: "url('/assets/logo-dark.svg')",
         "logo-mobile": "url('/assets/logo-mobile.svg')",
         chevron: "url('/assets/icon-chevron-down.svg')",
+      },
+      fontSize: {
+        "modal-header": "1.25rem",
+        "medium-text": "0.8125rem",
       },
     },
     screens: {

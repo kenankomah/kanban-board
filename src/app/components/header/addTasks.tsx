@@ -16,7 +16,7 @@ const subtasksList = (tasksContainer: RefObject<HTMLDivElement>) => {
     tasksContainer.current?.querySelectorAll(":not(.hidden) > .subtask") || [],
   );
 };
-
+//change name of input to something different to tasksContainer///////////////////////////////////////////////////////////
 function highlightEmptyField(tasksContainer: RefObject<HTMLDivElement>) {
   subtasksList(tasksContainer).forEach((subtask, index) => {
     const input = subtask as HTMLInputElement;
@@ -189,7 +189,9 @@ function AddTasks({ show }: { show: Function }) {
   const addTask = () => {
     const isTitleEmpty = taskTitle === "";
     const content = modalContent.current;
+    //change name of function from anyFieldEmpty to checkIfSubtasksEmpty/////////////////////////////////////////////////////////////////
     if (!anyFieldEmpty(modalContent) && !isTitleEmpty) {
+      console.log("test");
       const subtasksList = getSubtasks().filter(
         (subtask) => subtask.title !== "",
       );
@@ -213,11 +215,18 @@ function AddTasks({ show }: { show: Function }) {
       content?.querySelector("#taskTitle")?.classList.remove("!border-red-500");
     } else {
       highlightEmptyField(modalContent);
+      //console.log("isTitleEmpty", isTitleEmpty);
       if (isTitleEmpty) {
-        content?.querySelector(".errorMessage")?.classList.remove("hidden");
+        console.log("isTitleEmpty", isTitleEmpty);
+        content
+          ?.querySelector("#taskTitle + .titleError")
+          ?.classList.remove("hidden");
 
         content?.querySelector("#taskTitle")?.classList.add("!border-red-500");
       }
+      // content
+      //   ?.querySelector("#subtasks .errorMessage")
+      //   ?.classList.remove("hidden");
     }
   };
 
@@ -274,7 +283,7 @@ function AddTasks({ show }: { show: Function }) {
       />
       <p
         ref={errorMessage}
-        className={`errorMessage absolute right-10 top-[103px] hidden text-red-500`}
+        className={`titleError absolute right-10 top-[103px] hidden text-red-500`}
       >
         Can&apos;t be empty
       </p>

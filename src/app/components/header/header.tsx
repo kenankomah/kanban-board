@@ -1,7 +1,7 @@
 import { useContext, useState } from "react";
 import { ProjectsData } from "../../layout";
 import Modal from "../modal";
-import AddTasks from "./addTasks";
+import AddTasks from "./addTasks/addTasks";
 
 function Header() {
   const [openModal, setOpenModal] = useState(false);

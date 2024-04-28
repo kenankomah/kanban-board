@@ -6,6 +6,7 @@ import React, {
   useState,
   useRef,
   RefObject,
+  ChangeEvent,
 } from "react";
 import { ProjectsData } from "../../layout";
 import { ProjectsType, SubtaskType } from "../../types";
@@ -41,25 +42,28 @@ function anyFieldEmpty(tasksContainer: RefObject<HTMLDivElement>) {
   });
 }
 
+const isFieldEmpty = (
+  e: ChangeEvent<HTMLInputElement>,
+  errorMessage: RefObject<HTMLParagraphElement>,
+) => {
+  const input = e.currentTarget;
+  if (input.value === "") {
+    input.classList.add("!border-red-500");
+    input.classList.add("focus:outline-red-500");
+    errorMessage.current?.classList.remove("hidden");
+  } else {
+    input.classList.remove("!border-red-500");
+    input.classList.remove("focus:outline-red-500");
+    errorMessage.current?.classList.add("hidden");
+  }
+};
+
 function Subtask({
   deleteSubTask,
 }: {
   deleteSubTask: MouseEventHandler<HTMLDivElement>;
 }) {
   const errorMessage = useRef<HTMLParagraphElement>(null);
-
-  const isFieldEmpty = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const input = e.currentTarget;
-    if (input.value === "") {
-      input.classList.add("!border-red-500");
-      input.classList.add("focus:outline-red-500");
-      errorMessage.current?.classList.remove("hidden");
-    } else {
-      input.classList.remove("!border-red-500");
-      input.classList.remove("focus:outline-red-500");
-      errorMessage.current?.classList.add("hidden");
-    }
-  };
 
   return (
     <div
@@ -69,7 +73,7 @@ function Subtask({
       <input
         className={`subtask z-10 mb-0 mt-1 h-10 w-[calc(100%-30px)] border border-slate-300 bg-transparent p-3`}
         placeholder={"e.g Make coffee"}
-        onChange={isFieldEmpty}
+        onChange={(e) => isFieldEmpty(e, errorMessage)}
       />
       <p
         ref={errorMessage}
@@ -151,6 +155,7 @@ function AddTasks({ show }: { show: Function }) {
   const [taskDescription, setTaskDescription] = useState("");
 
   const modalContent = useRef<HTMLDivElement>(null);
+  const errorMessage = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     modalContent.current?.addEventListener("click", (e) => {
@@ -182,7 +187,9 @@ function AddTasks({ show }: { show: Function }) {
   }
 
   const addTask = () => {
-    if (!anyFieldEmpty(modalContent)) {
+    const isTitleEmpty = taskTitle === "";
+    const content = modalContent.current;
+    if (!anyFieldEmpty(modalContent) && !isTitleEmpty) {
       const subtasksList = getSubtasks().filter(
         (subtask) => subtask.title !== "",
       );
@@ -203,8 +210,14 @@ function AddTasks({ show }: { show: Function }) {
       tasks.push(newTask);
       setProjects(updatedProjects);
       show(false);
+      content?.querySelector("#taskTitle")?.classList.remove("!border-red-500");
     } else {
       highlightEmptyField(modalContent);
+      if (isTitleEmpty) {
+        content?.querySelector(".errorMessage")?.classList.remove("hidden");
+
+        content?.querySelector("#taskTitle")?.classList.add("!border-red-500");
+      }
     }
   };
 
@@ -251,12 +264,22 @@ function AddTasks({ show }: { show: Function }) {
       <p className="mt-3">Task Title</p>
       <input
         name="title"
-        className="mb-5 mt-2 h-10 w-full border border-slate-300 p-3"
+        className="transparent mb-5 mt-2 h-10 w-full border border-slate-300 p-3"
         placeholder="e.g Take coffee break"
-        onChange={(e) => setTaskTitle(e.target.value)}
+        onChange={(e) => {
+          setTaskTitle(e.target.value);
+          isFieldEmpty(e, errorMessage);
+        }}
+        id="taskTitle"
       />
+      <p
+        ref={errorMessage}
+        className={`errorMessage absolute right-10 top-[103px] hidden text-red-500`}
+      >
+        Can&apos;t be empty
+      </p>
 
-      <p>Description</p>
+      <p>Description (optional)</p>
       <textarea
         placeholder="e.g It's always good to take a break. Tis 15 minute break will recharge the batteries a little."
         className="mt-2 h-[112px] max-h-[112px] w-full border border-slate-300 p-3"

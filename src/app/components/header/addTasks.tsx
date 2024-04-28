@@ -5,9 +5,41 @@ import React, {
   useEffect,
   useState,
   useRef,
+  RefObject,
 } from "react";
 import { ProjectsData } from "../../layout";
 import { ProjectsType, SubtaskType } from "../../types";
+
+const subtasksList = (tasksContainer: RefObject<HTMLDivElement>) => {
+  return Array.from(
+    tasksContainer.current?.querySelectorAll(":not(.hidden) > .subtask") || [],
+  );
+};
+
+function highlightEmptyField(tasksContainer: RefObject<HTMLDivElement>) {
+  subtasksList(tasksContainer).forEach((subtask, index) => {
+    const input = subtask as HTMLInputElement;
+    if (input.value === "") {
+      input.classList.add("!border-red-500");
+      input.classList.add("focus:outline-red-500");
+      tasksContainer.current
+        ?.querySelectorAll(":not(.hidden) > .errorMessage")
+        [index]?.classList.remove("hidden");
+    } else {
+      input.classList.remove("!border-red-500");
+      input.classList.remove("focus:outline-red-500");
+      tasksContainer.current
+        ?.querySelectorAll(":not(.hidden) > .errorMessage")
+        [index]?.classList.add("hidden");
+    }
+  });
+}
+
+function anyFieldEmpty(tasksContainer: RefObject<HTMLDivElement>) {
+  return subtasksList(tasksContainer).some((subtask) => {
+    return (subtask as HTMLInputElement).value === "";
+  });
+}
 
 function Subtask({
   deleteSubTask,
@@ -19,11 +51,11 @@ function Subtask({
   const isFieldEmpty = (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.currentTarget;
     if (input.value === "") {
-      input.classList.add("border-red-500");
+      input.classList.add("!border-red-500");
       input.classList.add("focus:outline-red-500");
       errorMessage.current?.classList.remove("hidden");
     } else {
-      input.classList.remove("border-red-500");
+      input.classList.remove("!border-red-500");
       input.classList.remove("focus:outline-red-500");
       errorMessage.current?.classList.add("hidden");
     }
@@ -55,38 +87,6 @@ function Subtasks() {
   const [subtasks, setSubtasks] = useState<string[]>([]);
   const tasksContainer = useRef<HTMLDivElement>(null);
 
-  const subtasksList = () => {
-    return Array.from(
-      tasksContainer.current?.querySelectorAll(":not(.hidden) > .subtask") ||
-        [],
-    );
-  };
-
-  function highlightEmptyField() {
-    subtasksList().forEach((subtask, index) => {
-      const input = subtask as HTMLInputElement;
-      if (input.value === "") {
-        input.classList.add("border-red-500");
-        input.classList.add("focus:outline-red-500");
-        tasksContainer.current
-          ?.querySelectorAll(":not(.hidden) > .errorMessage")
-          [index]?.classList.remove("hidden");
-      } else {
-        input.classList.remove("border-red-500");
-        input.classList.remove("focus:outline-red-500");
-        tasksContainer.current
-          ?.querySelectorAll(":not(.hidden) > .errorMessage")
-          [index]?.classList.add("hidden");
-      }
-    });
-  }
-
-  function anyFieldEmpty() {
-    return subtasksList().some((subtask) => {
-      return (subtask as HTMLInputElement).value === "";
-    });
-  }
-
   const addSubTask = () => {
     const numberOfSubtasks = document.querySelectorAll(".subtask").length;
     setTimeout(() => {
@@ -97,14 +97,14 @@ function Subtasks() {
       }
     }, 0);
 
-    highlightEmptyField();
-    if (!anyFieldEmpty()) {
+    highlightEmptyField(tasksContainer);
+    if (!anyFieldEmpty(tasksContainer)) {
       setSubtasks([...subtasks, ""]);
       return;
     }
   };
 
-  const deleteSubTask = (e: React.MouseEvent<HTMLDivElement>) => {
+  const removeSubTask = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLDivElement;
 
     if (target.classList.contains("close")) {
@@ -122,7 +122,7 @@ function Subtasks() {
         id="subtasks"
       >
         {subtasks?.map((subtask, index) => (
-          <Subtask key={index} deleteSubTask={deleteSubTask} />
+          <Subtask key={index} deleteSubTask={removeSubTask} />
         ))}
       </div>
 
@@ -182,26 +182,30 @@ function AddTasks({ show }: { show: Function }) {
   }
 
   const addTask = () => {
-    const subtasksList = getSubtasks().filter(
-      (subtask) => subtask.title !== "",
-    );
+    if (!anyFieldEmpty(modalContent)) {
+      const subtasksList = getSubtasks().filter(
+        (subtask) => subtask.title !== "",
+      );
 
-    const defaultColumn = columns[0]?.name;
-    const column = selectedColumn.length ? selectedColumn : defaultColumn;
+      const defaultColumn = columns[0]?.name;
+      const column = selectedColumn.length ? selectedColumn : defaultColumn;
 
-    const newTask = {
-      title: taskTitle,
-      description: taskDescription,
-      status: column,
-      subtasks: subtasksList,
-    };
+      const newTask = {
+        title: taskTitle,
+        description: taskDescription,
+        status: column,
+        subtasks: subtasksList,
+      };
 
-    const updatedProjects = { ...projects };
-    const tasks =
-      updatedProjects.boards[boardIndex].columns[selectedColumnIndex].tasks;
-    tasks.push(newTask);
-    setProjects(updatedProjects);
-    show(false);
+      const updatedProjects = { ...projects };
+      const tasks =
+        updatedProjects.boards[boardIndex].columns[selectedColumnIndex].tasks;
+      tasks.push(newTask);
+      setProjects(updatedProjects);
+      show(false);
+    } else {
+      highlightEmptyField(modalContent);
+    }
   };
 
   function menuSate(e: MouseEvent<HTMLDivElement>) {

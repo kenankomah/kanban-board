@@ -114,7 +114,7 @@ function AddTasks({ show }: { show: Function }) {
   }
 
   const dropdownClassBase =
-    "dropdown-content bg-white rounded text-black absolute w-full z-10 drop-shadow-md top-16 dark:bg-headerDark dark:text-white";
+    "dropdown-content bg-white rounded text-greyText absolute w-full z-10 top-12 dark:bg-headerDark py-3";
 
   const menuClass = isMenuOpen
     ? dropdownClassBase
@@ -134,7 +134,7 @@ function AddTasks({ show }: { show: Function }) {
 
   return (
     <div
-      className="relative h-[700px] w-[480px] cursor-auto bg-slate-50 p-7"
+      className="relative h-[700px] w-[480px] cursor-auto rounded-[5px] bg-slate-50 p-7"
       id="modal-content"
       ref={modalContent}
     >
@@ -178,12 +178,12 @@ function AddTasks({ show }: { show: Function }) {
           ></div>
         </button>
 
-        <ul className={menuClass}>
+        <ul className={`${menuClass} bg-[#f1f3f9]`}>
           {columns.map((column, index) => (
             <li
               key={column?.name}
               data-index={index}
-              className="cursor-pointer"
+              className="cursor-pointer p-2 pl-3 hover:bg-onHover"
             >
               {column?.name}
             </li>

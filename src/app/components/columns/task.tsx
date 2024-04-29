@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { TaskType } from "../../types";
 import { SubtaskType } from "../../types";
 import Modal from "../modal";
+import TaskDetails from "./taskDetails";
 
 function Task({ task }: { task: TaskType }) {
   const [openModal, setOpenModal] = useState(false);
@@ -18,9 +19,7 @@ function Task({ task }: { task: TaskType }) {
   return (
     <>
       <Modal show={openModal} setIsModalOpen={setOpenModal}>
-        <div className="relative h-[100px] w-[100px] bg-slate-50 ">
-          <p className=""> {task.title}</p>
-        </div>
+        <TaskDetails task={task} />
       </Modal>
 
       <div

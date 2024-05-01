@@ -95,6 +95,9 @@ function AddTasks({ show }: { show: Function }) {
           ?.classList.remove("hidden");
 
         content?.querySelector("#taskTitle")?.classList.add("!border-red-500");
+        content
+          ?.querySelector("#taskTitle")
+          ?.classList.add("focus:outline-red-500");
       }
     }
   };
@@ -142,7 +145,7 @@ function AddTasks({ show }: { show: Function }) {
       <p className="text-medium-text mt-3 font-medium text-greyText">Title</p>
       <input
         name="title"
-        className="transparent placeholder:text-placeholder placeholder:text-medium-text mb-5 mt-2 h-10 w-full border border-slate-300 p-3"
+        className="placeholder:text-placeholder placeholder:text-medium-text relative z-10 mb-5 mt-2 h-10 w-full border border-slate-300 bg-transparent p-3"
         placeholder="e.g Take coffee break"
         onChange={(e) => {
           setTaskTitle(e.target.value);

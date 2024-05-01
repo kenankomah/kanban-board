@@ -116,24 +116,13 @@ function AddTasks({ show }: { show: Function }) {
     }
   }
 
-  const dropdownClassBase =
-    "dropdown-content bg-white rounded text-greyText absolute w-full z-10 top-12 dark:bg-headerDark py-3";
-
-  const menuClass = isMenuOpen
-    ? dropdownClassBase
-    : `${dropdownClassBase} hidden`;
-
+  const menuClass = isMenuOpen ? "dropdown-content" : "dropdown-content hidden";
   const chevronClassBase =
     "chevron_container bg-no-repeat relative h-2.5 transition duration-100 w-3";
 
   const chevronClass = isMenuOpen
     ? `${chevronClassBase} rotate-180`
     : chevronClassBase;
-
-  const chevronStyles = {
-    backgroundSize: "12px",
-    backgroundPositionY: "1.8px",
-  };
 
   return (
     <div
@@ -175,18 +164,21 @@ function AddTasks({ show }: { show: Function }) {
           <p className="selectedColumn">{selectedColumn || columns[0]?.name}</p>
           <div
             className={
-              "no-repeat bg-chevron bg-[left_1px_top_1px] " + chevronClass
+              "no-repeat bg-chevron bg-[length:12px] bg-[left_1px_top_1px] " +
+              chevronClass
             }
-            style={chevronStyles}
+            style={{ backgroundPositionY: "1.8px" }}
           ></div>
         </button>
 
-        <ul className={`${menuClass} bg-[#f1f3f9]`}>
+        <ul
+          className={`${menuClass} absolute top-12 z-10 w-full rounded-[5px] bg-[#f1f3f9] text-greyText`}
+        >
           {columns.map((column, index) => (
             <li
               key={column?.name}
               data-index={index}
-              className="cursor-pointer p-2 pl-3 hover:bg-onHover"
+              className="cursor-pointer p-2 pl-3 first:rounded-t-[5px] last:rounded-b-[5px] hover:bg-onHover hover:font-medium hover:text-mainPurple"
             >
               {column?.name}
             </li>

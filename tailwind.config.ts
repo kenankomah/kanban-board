@@ -23,6 +23,7 @@ const config: Config = {
         logo: "url('/assets/logo-dark.svg')",
         "logo-mobile": "url('/assets/logo-mobile.svg')",
         chevron: "url('/assets/icon-chevron-down.svg')",
+        ellipsis: "url('/assets/icon-vertical-ellipsis.svg')",
       },
       fontSize: {
         "modal-header": "1.25rem",

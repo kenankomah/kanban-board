@@ -1,18 +1,11 @@
 import React, { useState } from "react";
 import { TaskType } from "../../types";
-import { SubtaskType } from "../../types";
 import Modal from "../modal";
 import TaskDetails from "./taskDetails";
+import { completedSubtasks } from "./utils";
 
 function Task({ task }: { task: TaskType }) {
   const [openModal, setOpenModal] = useState(false);
-
-  const completedSubtasks = task.subtasks.reduce(
-    (acc: number, subtask: SubtaskType) => {
-      return acc + (subtask.isCompleted ? 1 : 0);
-    },
-    0,
-  );
 
   const totalSubtasks = task.subtasks.length;
 
@@ -29,7 +22,7 @@ function Task({ task }: { task: TaskType }) {
       >
         <p className="text-[15px]">{task.title}</p>
         <div className="flex items-center justify-between">
-          <p className="mt-1 text-xs text-greyText">{`${completedSubtasks} of ${totalSubtasks} subtasks`}</p>
+          <p className="mt-1 text-xs text-greyText">{`${completedSubtasks(task)} of ${totalSubtasks} subtasks`}</p>
         </div>
       </div>
     </>

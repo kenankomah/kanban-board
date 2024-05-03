@@ -1,10 +1,4 @@
-import React, {
-  MouseEvent,
-  useContext,
-  useEffect,
-  useState,
-  useRef,
-} from "react";
+import React, { useContext, useState, useRef } from "react";
 import { ProjectsData } from "../../../layout";
 import { ProjectsType } from "../../../types";
 import {
@@ -14,6 +8,7 @@ import {
 } from "./utils";
 
 import Subtasks from "./subtasks";
+import Menu from "./menu";
 
 function AddTasks({ show }: { show: Function }) {
   const {
@@ -23,7 +18,6 @@ function AddTasks({ show }: { show: Function }) {
   }: { projects: ProjectsType; setProjects: Function; boardIndex: number } =
     useContext(ProjectsData);
 
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [selectedColumn, setSelectedColumn] = useState("");
   const [selectedColumnIndex, setSelectedColumnIndex] = useState<number>(0);
   const [taskTitle, setTaskTitle] = useState("");
@@ -31,20 +25,6 @@ function AddTasks({ show }: { show: Function }) {
 
   const modalContent = useRef<HTMLDivElement>(null);
   const errorMessage = useRef<HTMLParagraphElement>(null);
-
-  useEffect(() => {
-    modalContent.current?.addEventListener("click", (e) => {
-      const target = e.target as HTMLElement;
-      if (
-        target?.classList.contains("dropdown-content") ||
-        target?.classList.contains("dropdown-button") ||
-        target?.classList.contains("chevron_container") ||
-        target?.classList.contains("selectedColumn")
-      )
-        return;
-      setIsMenuOpen(false);
-    });
-  }, []);
 
   const columns = projects.boards[boardIndex].columns;
 
@@ -102,28 +82,6 @@ function AddTasks({ show }: { show: Function }) {
     }
   };
 
-  function menuSate(e: MouseEvent<HTMLDivElement>) {
-    setIsMenuOpen(!isMenuOpen);
-
-    const columnIndex = (e.target as HTMLDivElement).dataset.index;
-    setSelectedColumnIndex(Number(columnIndex));
-
-    const target = e.target as HTMLDivElement;
-    if (target.nodeName === "LI") {
-      const textContent = target.textContent as string;
-      setSelectedColumn(textContent);
-      setIsMenuOpen(false);
-    }
-  }
-
-  const menuClass = isMenuOpen ? "dropdown-content" : "dropdown-content hidden";
-  const chevronClassBase =
-    "chevron_container bg-no-repeat relative h-2.5 transition duration-100 w-3";
-
-  const chevronClass = isMenuOpen
-    ? `${chevronClassBase} rotate-180`
-    : chevronClassBase;
-
   return (
     <div
       className="relative h-[700px] w-[480px] cursor-auto rounded-[5px] bg-slate-50 p-7"
@@ -159,32 +117,12 @@ function AddTasks({ show }: { show: Function }) {
       ></textarea>
       <Subtasks />
       <p className="text-medium-text mb-2 font-medium text-greyText">Status</p>
-      <div onClick={menuSate} className="relative inline-block w-full text-sm">
-        <button className="dropdown-button relative flex h-10 w-full cursor-pointer items-center justify-between rounded border border-slate-300 bg-white px-5 py-3 text-left text-black   dark:text-white">
-          <p className="selectedColumn">{selectedColumn || columns[0]?.name}</p>
-          <div
-            className={
-              "no-repeat bg-chevron bg-[length:12px] bg-[left_1px_top_1px] " +
-              chevronClass
-            }
-            style={{ backgroundPositionY: "1.8px" }}
-          ></div>
-        </button>
-
-        <ul
-          className={`${menuClass} absolute top-12 z-10 w-full rounded-[5px] bg-[#f1f3f9] text-greyText`}
-        >
-          {columns.map((column, index) => (
-            <li
-              key={column?.name}
-              data-index={index}
-              className="cursor-pointer p-2 pl-3 first:rounded-t-[5px] last:rounded-b-[5px] hover:bg-onHover hover:font-medium hover:text-mainPurple"
-            >
-              {column?.name}
-            </li>
-          ))}
-        </ul>
-      </div>
+      <Menu
+        columns={columns}
+        selectedColumn={selectedColumn}
+        setSelectedColumn={setSelectedColumn}
+        setSelectedColumnIndex={setSelectedColumnIndex}
+      />
       <button
         className="mt-8 h-10 w-full rounded-full bg-mainPurple text-white hover:bg-mainPurpleHover"
         onClick={addTask}

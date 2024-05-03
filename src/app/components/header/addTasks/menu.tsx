@@ -1,0 +1,83 @@
+import React, { useState, MouseEvent, useEffect, useRef } from "react";
+
+function Menu({
+  columns,
+  selectedColumn,
+  setSelectedColumnIndex,
+  setSelectedColumn,
+}: {
+  columns: { name: string }[];
+  selectedColumn: string;
+  setSelectedColumnIndex: Function;
+  setSelectedColumn: Function;
+}) {
+  const menu = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    menu.current?.addEventListener("click", (e) => {
+      const target = e.target as HTMLElement;
+      if (
+        target?.classList.contains("dropdown-content") ||
+        target?.classList.contains("dropdown-button") ||
+        target?.classList.contains("chevron_container") ||
+        target?.classList.contains("selectedColumn")
+      )
+        return;
+      setIsMenuOpen(false);
+    });
+  }, []);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  const menuClass = isMenuOpen ? "dropdown-content" : "dropdown-content hidden";
+  const chevronClassBase =
+    "chevron_container bg-no-repeat relative h-2.5 transition duration-100 w-3";
+
+  const chevronClass = isMenuOpen
+    ? `${chevronClassBase} rotate-180`
+    : chevronClassBase;
+
+  function menuSate(e: MouseEvent<HTMLDivElement>) {
+    setIsMenuOpen(!isMenuOpen);
+
+    const columnIndex = (e.target as HTMLDivElement).dataset.index;
+    setSelectedColumnIndex(Number(columnIndex));
+
+    const target = e.target as HTMLDivElement;
+    if (target.nodeName === "LI") {
+      const textContent = target.textContent as string;
+      setSelectedColumn(textContent);
+      setIsMenuOpen(false);
+    }
+  }
+
+  return (
+    <div onClick={menuSate} className="relative inline-block w-full text-sm">
+      <button className="dropdown-button relative flex h-10 w-full cursor-pointer items-center justify-between rounded border border-slate-300 bg-white px-5 py-3 text-left text-black   dark:text-white">
+        <p className="selectedColumn">{selectedColumn || columns[0]?.name}</p>
+        <div
+          className={
+            "no-repeat bg-chevron bg-[length:12px] bg-[left_1px_top_1px] " +
+            chevronClass
+          }
+          style={{ backgroundPositionY: "1.8px" }}
+        ></div>
+      </button>
+
+      <ul
+        className={`${menuClass} absolute top-12 z-10 w-full rounded-[5px] bg-[#f1f3f9] text-greyText`}
+      >
+        {columns.map((column, index) => (
+          <li
+            key={column?.name}
+            data-index={index}
+            className="cursor-pointer p-2 pl-3 first:rounded-t-[5px] last:rounded-b-[5px] hover:bg-onHover hover:font-medium hover:text-mainPurple"
+          >
+            {column?.name}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default Menu;

@@ -8,7 +8,7 @@ import {
 } from "./utils";
 
 import Subtasks from "./subtasks";
-import Menu from "./menu";
+import Menu from "../../menu";
 
 function AddTasks({ show }: { show: Function }) {
   const {
@@ -118,7 +118,6 @@ function AddTasks({ show }: { show: Function }) {
       <Subtasks />
       <p className="text-medium-text mb-2 font-medium text-greyText">Status</p>
       <Menu
-        columns={columns}
         selectedColumn={selectedColumn}
         setSelectedColumn={setSelectedColumn}
         setSelectedColumnIndex={setSelectedColumnIndex}

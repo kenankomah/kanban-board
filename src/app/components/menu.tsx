@@ -1,18 +1,29 @@
-import React, { useState, MouseEvent, useEffect, useRef } from "react";
-
+import React, {
+  useState,
+  MouseEvent,
+  useEffect,
+  useRef,
+  useContext,
+} from "react";
+import { ProjectsType } from "../types";
+import { ProjectsData } from "../layout";
 function Menu({
-  columns,
   selectedColumn,
   setSelectedColumnIndex,
   setSelectedColumn,
 }: {
-  columns: { name: string }[];
   selectedColumn: string;
   setSelectedColumnIndex: Function;
   setSelectedColumn: Function;
 }) {
   const menu = useRef<HTMLDivElement>(null);
 
+  const {
+    projects,
+    boardIndex,
+  }: { projects: ProjectsType; boardIndex: number } = useContext(ProjectsData);
+
+  const columns = projects.boards[boardIndex].columns;
   useEffect(() => {
     menu.current?.addEventListener("click", (e) => {
       const target = e.target as HTMLElement;
@@ -70,7 +81,7 @@ function Menu({
           <li
             key={column?.name}
             data-index={index}
-            className="cursor-pointer p-2 pl-3 first:rounded-t-[5px] last:rounded-b-[5px] hover:bg-onHover hover:font-medium hover:text-mainPurple"
+            className="hover:bg-lightBlue cursor-pointer p-2 pl-3 first:rounded-t-[5px] last:rounded-b-[5px] hover:font-medium hover:text-mainPurple"
           >
             {column?.name}
           </li>

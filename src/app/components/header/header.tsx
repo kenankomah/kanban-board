@@ -34,11 +34,7 @@ function Header() {
         >
           +<span className="hidden tablet:inline-block">Add New Task</span>
         </button>
-        <div className="flex cursor-pointer flex-col justify-center px-1 ">
-          <div className="my-[0.8px] h-1 w-1 rounded-full bg-[#828fa3]"></div>
-          <div className=" my-[0.8px] h-1 w-1 rounded-full bg-[#828fa3]"></div>
-          <div className="  my-[0.8px] h-1 w-1 rounded-full bg-[#828fa3]"></div>
-        </div>
+        <div className="bg-ellipsis h-5 w-3 cursor-pointer bg-center bg-no-repeat"></div>
       </div>
     </div>
   );

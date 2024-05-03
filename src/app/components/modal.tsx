@@ -30,7 +30,7 @@ export default function Modal({
   return (
     <div
       onClick={closeModal}
-      className="absolute left-0 top-0 z-10 flex h-full w-full cursor-pointer items-center justify-center bg-black bg-opacity-50"
+      className="absolute left-0 top-0 z-10 flex h-full w-full items-center justify-center bg-black bg-opacity-50"
     >
       {children}
     </div>

@@ -39,7 +39,7 @@ function BoardList() {
               setBoardIndex(index);
             }}
             key={project.name + index}
-            className={`group cursor-pointer ${selectedBoardStyling(index)} flex h-12 w-[275px] items-center px-7 hover:rounded-r-full hover:bg-onHover hover:text-mainPurple`}
+            className={`group cursor-pointer ${selectedBoardStyling(index)} hover:bg-lightBlue flex h-12 w-[275px] items-center px-7 hover:rounded-r-full hover:text-mainPurple`}
           >
             <BoardIcon />
             <p className="px-3">{project.name}</p>
@@ -47,7 +47,7 @@ function BoardList() {
         ))}
         <li
           onClick={addBoard}
-          className="create-board flex h-12 w-[275px] cursor-pointer items-center px-7 hover:rounded-r-full hover:bg-onHover"
+          className="create-board hover:bg-lightBlue flex h-12 w-[275px] cursor-pointer items-center px-7 hover:rounded-r-full"
         >
           <BoardIcon />
           <p className="px-3 text-mainPurple">+ Create New Board</p>

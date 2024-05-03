@@ -30,7 +30,7 @@ function Sidebar() {
           <BoardList />
         </div>
         <div className="h-12 bg-white py-5 pb-10 pr-6 " onClick={toggleSidebar}>
-          <div className="group fixed bottom-7  flex h-12 w-[273px] cursor-pointer items-center rounded-r-full bg-no-repeat pl-6 pr-6 hover:bg-onHover hover:text-mainPurple">
+          <div className="hover:bg-lightBlue group fixed  bottom-7 flex h-12 w-[273px] cursor-pointer items-center rounded-r-full bg-no-repeat pl-6 pr-6 hover:text-mainPurple">
             <HideSidebarIcon /> <p className="inline px-3">Hide Sidebar</p>
           </div>
         </div>

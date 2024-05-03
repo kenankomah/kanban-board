@@ -28,7 +28,14 @@ function Column({
       </div>
       <div className="pb-1">
         {column.tasks.map((task, index) => {
-          return <Task key={task.title + index} task={task} />;
+          return (
+            <Task
+              key={task.title + index}
+              task={task}
+              index={index}
+              columnIndex={columnIndex}
+            />
+          );
         })}
       </div>
     </div>

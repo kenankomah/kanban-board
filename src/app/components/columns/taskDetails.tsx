@@ -1,12 +1,40 @@
-import { TaskType } from "../../types";
-import React, { useState } from "react";
+import { ProjectsType, TaskType } from "../../types";
+import React, { useContext, useState } from "react";
 import { completedSubtasks } from "./utils";
 import Menu from "../menu";
+import { ProjectsData } from "../../layout";
 
-function TaskDetails({ task }: { task: TaskType }) {
+function TaskDetails({
+  task,
+  index,
+  columnIndex,
+}: {
+  task: TaskType;
+  index: number;
+  columnIndex: number;
+}) {
   const [selectedColumn, setSelectedColumn] = useState("");
-  const [selectedColumnIndex, setSelectedColumnIndex] = useState<number>(0);
+  const [selectedColumnIndexOnMenu, setSelectedColumnIndexOnMenu] =
+    useState<number>(0);
   const subtasks = task.subtasks;
+
+  const {
+    projects,
+    setProjects,
+    boardIndex,
+  }: { setProjects: Function; projects: ProjectsType; boardIndex: number } =
+    useContext(ProjectsData);
+
+  const toggleSubtask = (subTaskIndex: number) => {
+    const updatedProjects = { ...projects };
+    const subTask =
+      updatedProjects.boards[boardIndex].columns[columnIndex].tasks[index]
+        .subtasks[subTaskIndex];
+
+    subTask.isCompleted = !subTask.isCompleted;
+    setProjects(updatedProjects);
+  };
+
   return (
     <div className="relative w-[480px] bg-slate-50 p-6">
       <div className="flex justify-between">
@@ -17,13 +45,12 @@ function TaskDetails({ task }: { task: TaskType }) {
       <p className="text-medium-text mt-2 text-greyText">{task.description}</p>
       <div className="mt-4 flex items-center">
         <p className="text-medium-text font-medium text-greyText">
-          subtasks ({completedSubtasks(task)} of {task.subtasks.length})
+          subtasks ({completedSubtasks(task)} of {subtasks.length})
         </p>
       </div>
 
       <ul className="mt-2">
         {subtasks.map((subtask, index) => {
-          //   const s
           const titleClass = subtask.isCompleted ? "line-through" : "";
           const checkBoxClass = subtask.isCompleted
             ? "bg-check bg-mainPurple bg-center bg-no-repeat border-none"
@@ -33,6 +60,9 @@ function TaskDetails({ task }: { task: TaskType }) {
             <li
               key={index}
               className="bg-lightBlue mt-2 flex cursor-pointer items-center p-3"
+              onClick={(event: React.MouseEvent<HTMLLIElement, MouseEvent>) =>
+                toggleSubtask(index)
+              }
             >
               <div
                 className={`box-border h-4 w-4 border border-slate-300 ${checkBoxClass}`}
@@ -47,7 +77,7 @@ function TaskDetails({ task }: { task: TaskType }) {
       <Menu
         selectedColumn={selectedColumn}
         setSelectedColumn={setSelectedColumn}
-        setSelectedColumnIndex={setSelectedColumnIndex}
+        setSelectedColumnIndex={setSelectedColumnIndexOnMenu}
       />
     </div>
   );

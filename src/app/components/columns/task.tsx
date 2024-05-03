@@ -4,7 +4,15 @@ import Modal from "../modal";
 import TaskDetails from "./taskDetails";
 import { completedSubtasks } from "./utils";
 
-function Task({ task }: { task: TaskType }) {
+function Task({
+  task,
+  index,
+  columnIndex,
+}: {
+  task: TaskType;
+  index: number;
+  columnIndex: number;
+}) {
   const [openModal, setOpenModal] = useState(false);
 
   const totalSubtasks = task.subtasks.length;
@@ -12,7 +20,7 @@ function Task({ task }: { task: TaskType }) {
   return (
     <>
       <Modal show={openModal} setIsModalOpen={setOpenModal}>
-        <TaskDetails task={task} />
+        <TaskDetails task={task} index={index} columnIndex={columnIndex} />
       </Modal>
 
       <div

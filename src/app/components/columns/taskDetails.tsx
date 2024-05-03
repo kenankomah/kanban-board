@@ -36,7 +36,7 @@ function TaskDetails({
   };
 
   return (
-    <div className="relative w-[480px] bg-slate-50 p-6">
+    <div className="relative w-[480px] rounded-[5px] bg-slate-50 p-6">
       <div className="flex justify-between">
         <h2 className="text-lg font-bold"> {task.title}</h2>
         <div className="bg-ellipsis h-5 w-3 cursor-pointer bg-center bg-no-repeat"></div>
@@ -59,7 +59,7 @@ function TaskDetails({
           return (
             <li
               key={index}
-              className="bg-lightBlue mt-2 flex cursor-pointer items-center p-3"
+              className="bg-lightBlue mt-2 flex cursor-pointer items-center p-3 hover:bg-modalButtonHover"
               onClick={(event: React.MouseEvent<HTMLLIElement, MouseEvent>) =>
                 toggleSubtask(index)
               }

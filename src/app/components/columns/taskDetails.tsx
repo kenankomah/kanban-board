@@ -65,7 +65,7 @@ function TaskDetails({
               }
             >
               <div
-                className={`box-border h-4 w-4 border border-slate-300 ${checkBoxClass}`}
+                className={`box-border h-4 w-4 min-w-4 border border-slate-300 ${checkBoxClass}`}
               ></div>
               <p className={`text-medium-text ml-2 ${titleClass}`}>
                 {subtask.title}

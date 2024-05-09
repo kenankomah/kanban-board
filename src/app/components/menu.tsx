@@ -81,7 +81,7 @@ function Menu({
           <li
             key={column?.name}
             data-index={index}
-            className="hover:bg-lightBlue cursor-pointer p-2 pl-3 first:rounded-t-[5px] last:rounded-b-[5px] hover:font-medium hover:text-mainPurple"
+            className="cursor-pointer p-2 pl-3 first:rounded-t-[5px] last:rounded-b-[5px] hover:bg-lightBlue hover:font-medium hover:text-mainPurple"
           >
             {column?.name}
           </li>

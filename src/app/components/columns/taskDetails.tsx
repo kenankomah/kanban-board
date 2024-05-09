@@ -13,17 +13,19 @@ function TaskDetails({
   index: number;
   columnIndex: number;
 }) {
-  const [selectedColumn, setSelectedColumn] = useState("");
-  const [selectedColumnIndexOnMenu, setSelectedColumnIndexOnMenu] =
-    useState<number>(0);
-  const subtasks = task.subtasks;
-
   const {
     projects,
     setProjects,
     boardIndex,
   }: { setProjects: Function; projects: ProjectsType; boardIndex: number } =
     useContext(ProjectsData);
+
+  const status = projects.boards[boardIndex].columns[columnIndex].name;
+
+  const [selectedColumn, setSelectedColumn] = useState(status);
+  const [selectedColumnIndexOnMenu, setSelectedColumnIndexOnMenu] =
+    useState<number>(0);
+  const subtasks = task.subtasks;
 
   const toggleSubtask = (subTaskIndex: number) => {
     const updatedProjects = { ...projects };
@@ -39,10 +41,10 @@ function TaskDetails({
     <div className="relative w-[480px] rounded-[5px] bg-slate-50 p-6">
       <div className="flex justify-between">
         <h2 className="text-lg font-bold"> {task.title}</h2>
-        <div className="bg-ellipsis h-5 w-3 cursor-pointer bg-center bg-no-repeat"></div>
+        <div className="h-5 w-3 cursor-pointer bg-ellipsis bg-center bg-no-repeat"></div>
       </div>
 
-      <p className="text-medium-text mt-2 text-greyText">{task.description}</p>
+      <p className="mt-2 text-medium-text text-greyText">{task.description}</p>
       <div className="mt-4 flex items-center">
         <p className="text-medium-text font-medium text-greyText">
           subtasks ({completedSubtasks(task)} of {subtasks.length})
@@ -59,7 +61,7 @@ function TaskDetails({
           return (
             <li
               key={index}
-              className="bg-lightBlue mt-2 flex cursor-pointer items-center p-3 hover:bg-modalButtonHover"
+              className="mt-2 flex cursor-pointer items-center bg-lightBlue p-3 hover:bg-modalButtonHover"
               onClick={(event: React.MouseEvent<HTMLLIElement, MouseEvent>) =>
                 toggleSubtask(index)
               }
@@ -67,7 +69,7 @@ function TaskDetails({
               <div
                 className={`box-border h-4 w-4 min-w-4 border border-slate-300 ${checkBoxClass}`}
               ></div>
-              <p className={`text-medium-text ml-2 ${titleClass}`}>
+              <p className={`ml-2 text-medium-text ${titleClass}`}>
                 {subtask.title}
               </p>
             </li>

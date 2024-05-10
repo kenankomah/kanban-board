@@ -8,13 +8,13 @@ import React, {
 import { ProjectsType } from "../types";
 import { ProjectsData } from "../layout";
 function Menu({
-  selectedColumn,
+  selectedColumnName,
   setSelectedColumnIndex,
-  setSelectedColumn,
+  setSelectedColumnName,
 }: {
-  selectedColumn: string;
+  selectedColumnName: string;
   setSelectedColumnIndex: Function;
-  setSelectedColumn: Function;
+  setSelectedColumnName: Function;
 }) {
   const menu = useRef<HTMLDivElement>(null);
 
@@ -56,7 +56,7 @@ function Menu({
     const target = e.target as HTMLDivElement;
     if (target.nodeName === "LI") {
       const textContent = target.textContent as string;
-      setSelectedColumn(textContent);
+      setSelectedColumnName(textContent);
       setIsMenuOpen(false);
     }
   }
@@ -64,7 +64,9 @@ function Menu({
   return (
     <div onClick={menuSate} className="relative inline-block w-full text-sm">
       <button className="dropdown-button relative flex h-10 w-full cursor-pointer items-center justify-between rounded border border-slate-300 bg-white px-5 py-3 text-left text-black   dark:text-white">
-        <p className="selectedColumn">{selectedColumn || columns[0]?.name}</p>
+        <p className="selectedColumn">
+          {selectedColumnName || columns[0]?.name}
+        </p>
         <div
           className={
             "no-repeat bg-chevron bg-[length:12px] bg-[left_1px_top_1px] " +

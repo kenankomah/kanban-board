@@ -1,8 +1,8 @@
 import { ProjectsType, TaskType } from "../../types";
-import React, { useContext, useState } from "react";
+import React, { use, useContext, useEffect, useState } from "react";
 import { completedSubtasks } from "./utils";
-import Menu from "../menu";
 import { ProjectsData } from "../../layout";
+import TaskDetailsMenu from "../taskDetailsMenu";
 
 function TaskDetails({
   task,
@@ -20,12 +20,25 @@ function TaskDetails({
   }: { setProjects: Function; projects: ProjectsType; boardIndex: number } =
     useContext(ProjectsData);
 
-  const status = projects.boards[boardIndex].columns[columnIndex].name;
+  // const status = projects.boards[boardIndex].columns[columnIndex].name;
 
-  const [selectedColumn, setSelectedColumn] = useState(status);
-  const [selectedColumnIndexOnMenu, setSelectedColumnIndexOnMenu] =
-    useState<number>(0);
+  // const [selectedColumnName, setSelectedColumnName] = useState(status);
+  // const [selectedColumnIndexOnMenu, setSelectedColumnIndexOnMenu] =
+  //   useState<number>(columnIndex);
   const subtasks = task.subtasks;
+  // console.log("test");
+
+  // useEffect(() => {
+  //   // setSelectedColumnIndexOnMenu(columnIndex);const tasks =
+  //   const updatedProjects = { ...projects };
+  //   // updatedProjects.boards[boardIndex].columns[selectedColumnIndexOnMenu].tasks;
+  //   const tasks =
+  //     updatedProjects.boards[boardIndex].columns[selectedColumnIndexOnMenu]
+  //       .tasks;
+  //   tasks.push(task);
+  //   // console.log(tasks);
+  //   setProjects(updatedProjects);
+  // }, []);
 
   const toggleSubtask = (subTaskIndex: number) => {
     const updatedProjects = { ...projects };
@@ -76,11 +89,7 @@ function TaskDetails({
           );
         })}
       </ul>
-      <Menu
-        selectedColumn={selectedColumn}
-        setSelectedColumn={setSelectedColumn}
-        setSelectedColumnIndex={setSelectedColumnIndexOnMenu}
-      />
+      <TaskDetailsMenu columnIndex={columnIndex} task={task} />
     </div>
   );
 }

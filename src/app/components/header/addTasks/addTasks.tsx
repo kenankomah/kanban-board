@@ -89,10 +89,10 @@ function AddTasks({ show }: { show: Function }) {
       ref={modalContent}
     >
       <h2 className="text-modal-header font-bold">Add New Task</h2>
-      <p className="text-medium-text mt-3 font-medium text-greyText">Title</p>
+      <p className="mt-3 text-medium-text font-medium text-greyText">Title</p>
       <input
         name="title"
-        className="placeholder:text-placeholder placeholder:text-medium-text relative z-10 mb-5 mt-2 h-10 w-full border border-slate-300 bg-transparent p-3"
+        className="relative z-10 mb-5 mt-2 h-10 w-full border border-slate-300 bg-transparent p-3 placeholder:text-medium-text placeholder:text-placeholder"
         placeholder="e.g Take coffee break"
         onChange={(e) => {
           setTaskTitle(e.target.value);
@@ -102,7 +102,7 @@ function AddTasks({ show }: { show: Function }) {
       />
       <p
         ref={errorMessage}
-        className={`titleError text-medium-text absolute right-10 top-[107px] hidden text-red-500`}
+        className={`titleError absolute right-10 top-[107px] hidden text-medium-text text-red-500`}
       >
         Can&apos;t be empty
       </p>
@@ -112,14 +112,14 @@ function AddTasks({ show }: { show: Function }) {
       </p>
       <textarea
         placeholder="e.g It's always good to take a break. Tis 15 minute break will recharge the batteries a little."
-        className="text-medium-text placeholder:text-placeholder mt-2 h-[112px] max-h-[112px] w-full border border-slate-300 p-3"
+        className="mt-2 h-[112px] max-h-[112px] w-full border border-slate-300 p-3 text-medium-text placeholder:text-placeholder"
         onChange={(e) => setTaskDescription(e.target.value)}
       ></textarea>
       <Subtasks />
-      <p className="text-medium-text mb-2 font-medium text-greyText">Status</p>
+      <p className="mb-2 text-medium-text font-medium text-greyText">Status</p>
       <Menu
-        selectedColumn={selectedColumn}
-        setSelectedColumn={setSelectedColumn}
+        selectedColumnName={selectedColumn}
+        setSelectedColumnName={setSelectedColumn}
         setSelectedColumnIndex={setSelectedColumnIndex}
       />
       <button

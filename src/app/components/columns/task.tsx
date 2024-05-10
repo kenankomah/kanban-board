@@ -14,7 +14,6 @@ function Task({
   columnIndex: number;
 }) {
   const [openModal, setOpenModal] = useState(false);
-
   const totalSubtasks = task.subtasks.length;
 
   return (

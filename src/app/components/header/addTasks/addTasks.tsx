@@ -9,6 +9,7 @@ import {
 
 import Subtasks from "./subtasks";
 import Menu from "../../menu";
+import DropdownMenu from "../../dropdownMenu";
 
 function AddTasks({ show }: { show: Function }) {
   const {
@@ -18,7 +19,7 @@ function AddTasks({ show }: { show: Function }) {
   }: { projects: ProjectsType; setProjects: Function; boardIndex: number } =
     useContext(ProjectsData);
 
-  const [selectedColumn, setSelectedColumn] = useState("");
+  const [selectedColumnName, setSelectedColumnName] = useState("");
   const [selectedColumnIndex, setSelectedColumnIndex] = useState<number>(0);
   const [taskTitle, setTaskTitle] = useState("");
   const [taskDescription, setTaskDescription] = useState("");
@@ -50,7 +51,9 @@ function AddTasks({ show }: { show: Function }) {
       );
 
       const defaultColumn = columns[0]?.name;
-      const column = selectedColumn.length ? selectedColumn : defaultColumn;
+      const column = selectedColumnName.length
+        ? selectedColumnName
+        : defaultColumn;
 
       const newTask = {
         title: taskTitle,
@@ -117,9 +120,9 @@ function AddTasks({ show }: { show: Function }) {
       ></textarea>
       <Subtasks />
       <p className="mb-2 text-medium-text font-medium text-greyText">Status</p>
-      <Menu
-        selectedColumnName={selectedColumn}
-        setSelectedColumnName={setSelectedColumn}
+      <DropdownMenu
+        selectedColumnName={selectedColumnName}
+        setSelectedColumnName={setSelectedColumnName}
         setSelectedColumnIndex={setSelectedColumnIndex}
       />
       <button

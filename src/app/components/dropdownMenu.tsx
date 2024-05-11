@@ -1,29 +1,34 @@
-import React, {
-  useState,
-  MouseEvent,
+import {
+  MouseEventHandler,
+  useContext,
   useEffect,
   useRef,
-  useContext,
+  useState,
+  MouseEvent,
 } from "react";
-import { ProjectsType } from "../types";
 import { ProjectsData } from "../layout";
-function Menu({
-  selectedColumnName,
-  setSelectedColumnIndex,
-  setSelectedColumnName,
-}: {
-  selectedColumnName: string;
-  setSelectedColumnIndex: Function;
-  setSelectedColumnName: Function;
-}) {
-  const menu = useRef<HTMLDivElement>(null);
+import { ProjectsType } from "../types";
 
+function DropdownMenu({
+  taskMover,
+  selectedColumnName,
+  setSelectedColumnName,
+  setSelectedColumnIndex,
+}: {
+  taskMover?: MouseEventHandler<HTMLDivElement>;
+  selectedColumnName: string;
+  setSelectedColumnName: Function;
+  setSelectedColumnIndex?: Function;
+}) {
   const {
     projects,
     boardIndex,
-  }: { projects: ProjectsType; boardIndex: number } = useContext(ProjectsData);
+  }: { projects: ProjectsType; boardIndex: number; setProjects: Function } =
+    useContext(ProjectsData);
 
+  const menu = useRef<HTMLDivElement>(null);
   const columns = projects.boards[boardIndex].columns;
+
   useEffect(() => {
     menu.current?.addEventListener("click", (e) => {
       const target = e.target as HTMLElement;
@@ -37,6 +42,7 @@ function Menu({
       setIsMenuOpen(false);
     });
   }, []);
+
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const menuClass = isMenuOpen ? "dropdown-content" : "dropdown-content hidden";
@@ -47,11 +53,8 @@ function Menu({
     ? `${chevronClassBase} rotate-180`
     : chevronClassBase;
 
-  function menuSate(e: MouseEvent<HTMLDivElement>) {
+  function menuState(e: MouseEvent<HTMLDivElement>) {
     setIsMenuOpen(!isMenuOpen);
-
-    const columnIndex = (e.target as HTMLDivElement).dataset.index;
-    setSelectedColumnIndex(Number(columnIndex));
 
     const target = e.target as HTMLDivElement;
     if (target.nodeName === "LI") {
@@ -59,10 +62,19 @@ function Menu({
       setSelectedColumnName(textContent);
       setIsMenuOpen(false);
     }
+
+    if (taskMover) {
+      taskMover(e);
+    }
+
+    if (setSelectedColumnIndex) {
+      const columnIndex = (e.target as HTMLDivElement).dataset.index;
+      setSelectedColumnIndex(Number(columnIndex));
+    }
   }
 
   return (
-    <div onClick={menuSate} className="relative inline-block w-full text-sm">
+    <div onClick={menuState} className="relative inline-block w-full text-sm">
       <button className="dropdown-button relative flex h-10 w-full cursor-pointer items-center justify-between rounded border border-slate-300 bg-white px-5 py-3 text-left text-black   dark:text-white">
         <p className="selectedColumn">
           {selectedColumnName || columns[0]?.name}
@@ -93,4 +105,4 @@ function Menu({
   );
 }
 
-export default Menu;
+export default DropdownMenu;

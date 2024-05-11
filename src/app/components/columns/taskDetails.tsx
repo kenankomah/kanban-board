@@ -33,7 +33,7 @@ function TaskDetails({
   };
 
   return (
-    <div className="relative w-[480px] rounded-[5px] bg-slate-50 p-6">
+    <div className="relative max-h-[800px] w-[480px] rounded-[5px] bg-slate-50 p-6">
       <div className="flex justify-between">
         <h2 className="text-lg font-bold"> {task.title}</h2>
         <div className="h-5 w-3 cursor-pointer bg-ellipsis bg-center bg-no-repeat"></div>
@@ -42,13 +42,15 @@ function TaskDetails({
       <p className="mt-2 text-medium-text text-greyText">{task.description}</p>
       <div className="mt-4 flex items-center">
         <p className="text-medium-text font-medium text-greyText">
-          subtasks ({completedSubtasks(task)} of {subtasks.length})
+          Subtasks ({completedSubtasks(task)} of {subtasks.length})
         </p>
       </div>
 
-      <ul className="mt-2">
+      <ul className="mt-2 flex max-h-[220px] flex-col items-center overflow-auto">
         {subtasks.map((subtask, index) => {
-          const titleClass = subtask.isCompleted ? "line-through" : "";
+          const titleClass = subtask.isCompleted
+            ? "line-through text-greyText font-medium"
+            : "";
           const checkBoxClass = subtask.isCompleted
             ? "bg-check bg-mainPurple bg-center bg-no-repeat border-none"
             : "bg-white";
@@ -56,21 +58,24 @@ function TaskDetails({
           return (
             <li
               key={index}
-              className="mt-2 flex cursor-pointer items-center bg-lightBlue p-3 hover:bg-modalButtonHover"
+              className="mt-2 flex w-[calc(100%-10px)] cursor-pointer items-center bg-lightBlue p-3 hover:bg-modalButtonHover"
               onClick={(event: React.MouseEvent<HTMLLIElement, MouseEvent>) =>
                 toggleSubtask(index)
               }
             >
               <div
-                className={`box-border h-4 w-4 min-w-4 border border-slate-300 ${checkBoxClass}`}
+                className={`box-border h-4 w-4 min-w-4 border border-slate-300 font-medium ${checkBoxClass}`}
               ></div>
-              <p className={`ml-2 text-medium-text ${titleClass}`}>
+              <p className={`ml-2 text-medium-text font-bold ${titleClass}`}>
                 {subtask.title}
               </p>
             </li>
           );
         })}
       </ul>
+      <p className="mb-2 mt-5 text-medium-text font-medium text-greyText">
+        Current Status
+      </p>
       <TaskDetailsMenu columnIndex={columnIndex} task={task} />
     </div>
   );

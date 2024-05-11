@@ -34,12 +34,12 @@ function Subtasks() {
 
   return (
     <>
-      <p className="medium-text text-medium-text mt-4 font-medium text-greyText">
+      <p className="medium-text mt-4 text-medium-text font-medium text-greyText">
         Subtasks
       </p>
       <div
         ref={tasksContainer}
-        className="max-h-[120px] overflow-auto"
+        className="max-h-[220px] overflow-auto"
         id="subtasks"
       >
         {subtasks?.map((subtask, index) => (

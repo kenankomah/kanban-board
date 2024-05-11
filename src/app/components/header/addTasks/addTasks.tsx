@@ -87,7 +87,7 @@ function AddTasks({ show }: { show: Function }) {
 
   return (
     <div
-      className="relative h-[700px] w-[480px] cursor-auto rounded-[5px] bg-slate-50 p-7"
+      className="relative max-h-[800px] w-[480px] cursor-auto rounded-[5px] bg-slate-50 p-7"
       id="modal-content"
       ref={modalContent}
     >

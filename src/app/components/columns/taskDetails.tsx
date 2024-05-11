@@ -35,11 +35,15 @@ function TaskDetails({
   return (
     <div className="relative max-h-[800px] w-[480px] rounded-[5px] bg-slate-50 p-6">
       <div className="flex justify-between">
-        <h2 className="text-lg font-bold"> {task.title}</h2>
+        <h2 className="max-h-16 w-[calc(100%-15px)] overflow-auto text-lg font-bold">
+          {task.title}
+        </h2>
         <div className="h-5 w-3 cursor-pointer bg-ellipsis bg-center bg-no-repeat"></div>
       </div>
 
-      <p className="mt-2 text-medium-text text-greyText">{task.description}</p>
+      <p className="mt-2 max-h-40 overflow-auto text-medium-text text-greyText">
+        {task.description}
+      </p>
       <div className="mt-4 flex items-center">
         <p className="text-medium-text font-medium text-greyText">
           Subtasks ({completedSubtasks(task)} of {subtasks.length})

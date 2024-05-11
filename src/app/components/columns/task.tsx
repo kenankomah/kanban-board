@@ -27,7 +27,9 @@ function Task({
         className="hover:text-m my-6 cursor-pointer rounded-lg bg-white p-4 font-bold drop-shadow-md  transition-all duration-500 ease-in-out last:mb-20 hover:text-mainPurple hover:shadow-lg"
         key={task.title}
       >
-        <p className="text-[15px]">{task.title}</p>
+        <p className="max-h-40 w-[calc(100%-15px)] overflow-auto text-[15px]">
+          {task.title}
+        </p>
         <div className="flex items-center justify-between">
           <p className="mt-1 text-xs text-greyText">{`${completedSubtasks(task)} of ${totalSubtasks} subtasks`}</p>
         </div>

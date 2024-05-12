@@ -19,7 +19,7 @@ function Menu({ columnIndex, task }: { columnIndex: number; task: TaskType }) {
       (e.target as HTMLDivElement).dataset.index || columnIndex;
     const updatedProjects = { ...projects };
 
-    const tasks =
+    const destinationColumn =
       updatedProjects.boards[boardIndex].columns[Number(menuColumnIndex)].tasks;
 
     const startingColumn =
@@ -28,7 +28,7 @@ function Menu({ columnIndex, task }: { columnIndex: number; task: TaskType }) {
     const taskIndex = startingColumn.findIndex((t) => t.title === task.title);
 
     if (columnIndex !== Number(menuColumnIndex)) {
-      tasks.push(task);
+      destinationColumn.push(task);
       startingColumn.splice(taskIndex, 1);
       setProjects(updatedProjects);
     }

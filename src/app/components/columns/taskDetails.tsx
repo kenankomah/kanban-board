@@ -9,10 +9,14 @@ function TaskDetails({
   task,
   index,
   columnIndex,
+  setIsModalOpen,
+  setOpenEditModal,
 }: {
   task: TaskType;
   index: number;
   columnIndex: number;
+  setIsModalOpen: Function;
+  setOpenEditModal: Function;
 }) {
   const {
     projects,
@@ -47,7 +51,13 @@ function TaskDetails({
         ></div>
         {showKebabMenu && (
           <div className="absolute right-[-50px] top-16">
-            <KebabMenuList />
+            <KebabMenuList
+              edit={"Edit Task"}
+              remove={"Delete task"}
+              // EditTask={EditTask}
+              setOpenEditModal={setOpenEditModal}
+              setIsModalOpen={setIsModalOpen}
+            />
           </div>
         )}
       </div>

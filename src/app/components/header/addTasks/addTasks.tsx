@@ -8,7 +8,6 @@ import {
 } from "./utils";
 
 import Subtasks from "./subtasks";
-import Menu from "../../menu";
 import DropdownMenu from "../../dropdownMenu";
 
 function AddTasks({ show }: { show: Function }) {

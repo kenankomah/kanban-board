@@ -89,13 +89,13 @@ function DropdownMenu({
       </button>
 
       <ul
-        className={`${menuClass} absolute top-12 z-10 w-full rounded-[5px] bg-[#f1f3f9] text-greyText`}
+        className={`${menuClass} bg-menuBackground absolute top-12 z-10 w-full rounded-[5px] text-greyText`}
       >
         {columns.map((column, index) => (
           <li
             key={column?.name}
             data-index={index}
-            className="cursor-pointer p-2 pl-3 first:rounded-t-[5px] last:rounded-b-[5px] hover:bg-lightBlue hover:font-medium hover:text-mainPurple"
+            className="hover:bg-menuHover cursor-pointer p-2 pl-3 first:rounded-t-[5px] last:rounded-b-[5px] hover:font-medium hover:text-mainPurple"
           >
             {column?.name}
           </li>

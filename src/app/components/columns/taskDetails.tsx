@@ -2,7 +2,8 @@ import { ProjectsType, TaskType } from "../../types";
 import React, { use, useContext, useEffect, useState } from "react";
 import { completedSubtasks } from "./utils";
 import { ProjectsData } from "../../layout";
-import TaskDetailsMenu from "../taskDetailsMenu";
+import TaskDetailsMenu from "./taskDetailsMenu";
+import KebabMenuList from "../kebabMenuList";
 
 function TaskDetails({
   task,
@@ -19,6 +20,8 @@ function TaskDetails({
     boardIndex,
   }: { setProjects: Function; projects: ProjectsType; boardIndex: number } =
     useContext(ProjectsData);
+
+  const [showKebabMenu, setShowKebabMenu] = useState(false);
 
   const subtasks = task.subtasks;
 
@@ -38,7 +41,15 @@ function TaskDetails({
         <h2 className="max-h-16 w-[calc(100%-15px)] overflow-auto text-lg font-bold">
           {task.title}
         </h2>
-        <div className="h-5 w-3 cursor-pointer bg-ellipsis bg-center bg-no-repeat"></div>
+        <div
+          onClick={() => setShowKebabMenu(!showKebabMenu)}
+          className="h-5 w-3 cursor-pointer bg-ellipsis bg-center bg-no-repeat"
+        ></div>
+        {showKebabMenu && (
+          <div className="absolute right-[-50px] top-16">
+            <KebabMenuList />
+          </div>
+        )}
       </div>
 
       <p className="mt-2 max-h-40 overflow-auto text-medium-text text-greyText">

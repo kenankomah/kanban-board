@@ -1,7 +1,7 @@
 import React, { useState, MouseEvent, useContext } from "react";
-import { ProjectsType, TaskType } from "../types";
-import { ProjectsData } from "../layout";
-import DropdownMenu from "./dropdownMenu";
+import { ProjectsType, TaskType } from "../../types";
+import { ProjectsData } from "../../layout";
+import DropdownMenu from "../dropdownMenu";
 
 function Menu({ columnIndex, task }: { columnIndex: number; task: TaskType }) {
   const {

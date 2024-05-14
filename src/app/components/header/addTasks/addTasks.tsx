@@ -97,8 +97,8 @@ function AddTasks({
   };
 
   const editTask = () => {
-    // const updatedProjects = { ...projects };
-    // const tasks = updatedProjects.boards[boardIndex].columns[columnIndex].tasks;
+    const updatedProjects = { ...projects };
+    // const tasks = columnIndex ? updatedProjects.boards[boardIndex].columns[columnIndex].tasks : [];
     // const task = tasks[taskIndex];
 
     // task.title = taskTitle;

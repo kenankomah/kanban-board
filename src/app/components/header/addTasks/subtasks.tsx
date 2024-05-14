@@ -47,6 +47,7 @@ function Subtasks() {
         ))}
       </div>
 
+      {/* maybe use a customButton component here */}
       <button
         onClick={addSubTask}
         className="mb-5 mt-3 h-10 w-full rounded-full bg-modalButton font-medium text-mainPurple hover:bg-modalButtonHover"

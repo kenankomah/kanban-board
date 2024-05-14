@@ -5,6 +5,7 @@ import { ProjectsData } from "../../layout";
 import TaskDetailsMenu from "./taskDetailsMenu";
 import KebabMenuList from "../kebabMenuList";
 
+//use an interface to define the props that the component will receive
 function TaskDetails({
   task,
   taskIndex,

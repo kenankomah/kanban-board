@@ -11,6 +11,7 @@ import Subtasks from "./subtasks";
 import DropdownMenu from "../../dropdownMenu";
 import CustomButton from "../../customButton";
 
+//use an interface to define the props that the component will receive
 function AddTasks({
   show,
   editMode,

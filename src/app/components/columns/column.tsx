@@ -32,7 +32,7 @@ function Column({
             <Task
               key={task.title + index}
               task={task}
-              index={index}
+              taskIndex={index}
               columnIndex={columnIndex}
             />
           );

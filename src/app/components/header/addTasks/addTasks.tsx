@@ -9,8 +9,19 @@ import {
 
 import Subtasks from "./subtasks";
 import DropdownMenu from "../../dropdownMenu";
+import CustomButton from "../../customButton";
 
-function AddTasks({ show }: { show: Function }) {
+function AddTasks({
+  show,
+  editMode,
+  taskIndex,
+  columnIndex,
+}: {
+  show: Function;
+  editMode?: boolean;
+  taskIndex?: number;
+  columnIndex?: number;
+}) {
   const {
     projects,
     setProjects,
@@ -84,13 +95,34 @@ function AddTasks({ show }: { show: Function }) {
     }
   };
 
+  const editTask = () => {
+    // const updatedProjects = { ...projects };
+    // const tasks = updatedProjects.boards[boardIndex].columns[columnIndex].tasks;
+    // const task = tasks[taskIndex];
+
+    // task.title = taskTitle;
+    // task.description = taskDescription;
+    // task.status = selectedColumnName;
+
+    // const subtasks = getSubtasks();
+    // task.subtasks = subtasks;
+
+    // setProjects(updatedProjects);
+    // show(false);
+    alert("Edit task");
+  };
+
+  const modalTitle = editMode ? "Edit Task" : "Add New Task";
+  const buttonLabel = editMode ? "Save Changes" : "Create Task";
+  const buttonFunction = editMode ? editTask : addTask;
+
   return (
     <div
       className="relative max-h-[800px] w-[480px] cursor-auto rounded-[5px] bg-slate-50 p-7"
       id="modal-content"
       ref={modalContent}
     >
-      <h2 className="text-modal-header font-bold">Add New Task</h2>
+      <h2 className="text-modal-header font-bold">{modalTitle}</h2>
       <p className="mt-3 text-medium-text font-medium text-greyText">Title</p>
       <input
         name="title"
@@ -124,12 +156,7 @@ function AddTasks({ show }: { show: Function }) {
         setSelectedColumnName={setSelectedColumnName}
         setSelectedColumnIndex={setSelectedColumnIndex}
       />
-      <button
-        className="mt-8 h-10 w-full rounded-full bg-mainPurple text-white hover:bg-mainPurpleHover"
-        onClick={addTask}
-      >
-        Create Task
-      </button>
+      <CustomButton onClick={buttonFunction} label={buttonLabel} />
     </div>
   );
 }

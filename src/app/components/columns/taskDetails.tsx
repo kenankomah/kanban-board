@@ -7,13 +7,13 @@ import KebabMenuList from "../kebabMenuList";
 
 function TaskDetails({
   task,
-  index,
+  taskIndex,
   columnIndex,
   setIsModalOpen,
   setOpenEditModal,
 }: {
   task: TaskType;
-  index: number;
+  taskIndex: number;
   columnIndex: number;
   setIsModalOpen: Function;
   setOpenEditModal: Function;
@@ -32,7 +32,7 @@ function TaskDetails({
   const toggleSubtask = (subTaskIndex: number) => {
     const updatedProjects = { ...projects };
     const subTask =
-      updatedProjects.boards[boardIndex].columns[columnIndex].tasks[index]
+      updatedProjects.boards[boardIndex].columns[columnIndex].tasks[taskIndex]
         .subtasks[subTaskIndex];
 
     subTask.isCompleted = !subTask.isCompleted;
@@ -54,7 +54,6 @@ function TaskDetails({
             <KebabMenuList
               edit={"Edit Task"}
               remove={"Delete task"}
-              // EditTask={EditTask}
               setOpenEditModal={setOpenEditModal}
               setIsModalOpen={setIsModalOpen}
             />

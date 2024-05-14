@@ -4,14 +4,15 @@ import Modal from "../modal";
 import TaskDetails from "./taskDetails";
 import { completedSubtasks } from "./utils";
 import EditTask from "./editTask";
+import AddTasks from "../header/addTasks/addTasks";
 
 function Task({
   task,
-  index,
+  taskIndex,
   columnIndex,
 }: {
   task: TaskType;
-  index: number;
+  taskIndex: number;
   columnIndex: number;
 }) {
   const [openModal, setOpenModal] = useState(false);
@@ -26,7 +27,7 @@ function Task({
       <Modal show={openModal} setIsModalOpen={setOpenModal}>
         <TaskDetails
           task={task}
-          index={index}
+          taskIndex={taskIndex}
           columnIndex={columnIndex}
           setIsModalOpen={setOpenModal}
           setOpenEditModal={setOpenEditModal}
@@ -34,7 +35,12 @@ function Task({
       </Modal>
 
       <Modal show={openEditModal} setIsModalOpen={setOpenEditModal}>
-        <EditTask task={task} index={index} />
+        <AddTasks
+          show={setOpenModal}
+          editMode={true}
+          taskIndex={taskIndex}
+          columnIndex={columnIndex}
+        />
       </Modal>
 
       <div

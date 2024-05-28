@@ -1,6 +1,6 @@
 import React, { useContext, useState, useRef } from "react";
 import { ProjectsData } from "../../../layout";
-import { ProjectsType } from "../../../types";
+import { ProjectsType, TaskType } from "../../../types";
 import {
   checkIfSubtasksEmpty,
   highlightEmptyField,
@@ -17,11 +17,13 @@ function AddTasks({
   editMode,
   taskIndex,
   columnIndex,
+  task,
 }: {
   show: Function;
   editMode?: boolean;
   taskIndex?: number;
   columnIndex?: number;
+  task?: TaskType;
 }) {
   const {
     projects,
@@ -30,10 +32,14 @@ function AddTasks({
   }: { projects: ProjectsType; setProjects: Function; boardIndex: number } =
     useContext(ProjectsData);
 
-  const [selectedColumnName, setSelectedColumnName] = useState("");
+  const [selectedColumnName, setSelectedColumnName] = useState(
+    task?.status || "",
+  );
   const [selectedColumnIndex, setSelectedColumnIndex] = useState<number>(0);
-  const [taskTitle, setTaskTitle] = useState("");
-  const [taskDescription, setTaskDescription] = useState("");
+  const [taskTitle, setTaskTitle] = useState(task?.title || "");
+  const [taskDescription, setTaskDescription] = useState(
+    task?.description || "",
+  );
 
   const modalContent = useRef<HTMLDivElement>(null);
   const errorMessage = useRef<HTMLParagraphElement>(null);
@@ -133,6 +139,7 @@ function AddTasks({
           setTaskTitle(e.target.value);
           isFieldEmpty(e, errorMessage);
         }}
+        value={taskTitle}
         id="taskTitle"
       />
       <p
@@ -149,6 +156,7 @@ function AddTasks({
         placeholder="e.g It's always good to take a break. Tis 15 minute break will recharge the batteries a little."
         className="mt-2 h-[112px] max-h-[112px] w-full rounded border border-slate-300 p-3 text-medium-text placeholder:text-placeholder"
         onChange={(e) => setTaskDescription(e.target.value)}
+        value={taskDescription}
       ></textarea>
       <Subtasks />
       <p className="mb-2 text-medium-text font-medium text-greyText">Status</p>

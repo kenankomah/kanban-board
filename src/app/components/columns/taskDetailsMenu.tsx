@@ -19,11 +19,11 @@ function Menu({ columnIndex, task }: { columnIndex: number; task: TaskType }) {
       (e.target as HTMLDivElement).dataset.index || columnIndex;
     const updatedProjects = { ...projects };
 
-    const destinationColumn =
-      updatedProjects.boards[boardIndex].columns[Number(menuColumnIndex)].tasks;
-
     const startingColumn =
       updatedProjects.boards[boardIndex].columns[columnIndex].tasks;
+
+    const destinationColumn =
+      updatedProjects.boards[boardIndex].columns[Number(menuColumnIndex)].tasks;
 
     const taskIndex = startingColumn.findIndex((t) => t.title === task.title);
 

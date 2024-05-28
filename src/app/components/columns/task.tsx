@@ -40,6 +40,7 @@ function Task({
           editMode={true}
           taskIndex={taskIndex}
           columnIndex={columnIndex}
+          task={task}
         />
       </Modal>
 

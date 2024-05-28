@@ -21,13 +21,13 @@ function Subtask({
       className="relative mt-2 flex items-center justify-between"
     >
       <input
-        className="subtask placeholder:text-placeholder placeholder:text-medium-text z-10 mb-0 mt-1 h-10 w-[calc(100%-30px)] border border-slate-300 bg-transparent p-3"
+        className="subtask z-10 mb-0 mt-1 h-10 w-[calc(100%-30px)] rounded border border-slate-300 bg-transparent p-3 placeholder:text-medium-text placeholder:text-placeholder"
         placeholder={"e.g Make coffee"}
         onChange={(e) => isFieldEmpty(e, errorMessage)}
       />
       <p
         ref={errorMessage}
-        className="errorMessage text-medium-text absolute right-10 top-[14px] hidden text-red-500"
+        className="errorMessage absolute right-10 top-[14px] hidden text-medium-text text-red-500"
       >
         Can&apos;t be empty
       </p>

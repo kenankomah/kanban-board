@@ -22,16 +22,16 @@ export default function KebabMenuList({
   // const [openEditModal, setOpenEditModal] = useState(false);
 
   return (
-    <div className="bg-menuBackground w-[190px] rounded-[5px] text-greyText">
+    <div className="w-[190px] rounded-[5px] bg-menuBackground text-greyText">
       <p
         onClick={editTask}
-        className="cursor-pointer rounded-t-[5px] p-2 pl-3 hover:bg-[#e0e0f3] hover:font-medium"
+        className="cursor-pointer rounded-t-[5px] p-2 pl-3 hover:bg-[#e0e0f3] hover:text-black"
       >
         {edit}
       </p>
       <p
         onClick={() => setIsModalOpen(false)}
-        className="text-delete cursor-pointer rounded-b-[5px] p-2 pl-3 hover:bg-[#e0e0f3] hover:font-medium"
+        className="cursor-pointer rounded-b-[5px] p-2 pl-3 text-delete hover:bg-[#e0e0f3] hover:text-[#ff0000]"
       >
         {remove}
       </p>

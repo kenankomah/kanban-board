@@ -127,7 +127,7 @@ function AddTasks({
       <p className="mt-3 text-medium-text font-medium text-greyText">Title</p>
       <input
         name="title"
-        className="relative z-10 mb-5 mt-2 h-10 w-full border border-slate-300 bg-transparent p-3 placeholder:text-medium-text placeholder:text-placeholder"
+        className="relative z-10 mb-5 mt-2 h-10 w-full rounded border border-slate-300 bg-transparent p-3 placeholder:text-medium-text placeholder:text-placeholder"
         placeholder="e.g Take coffee break"
         onChange={(e) => {
           setTaskTitle(e.target.value);
@@ -147,7 +147,7 @@ function AddTasks({
       </p>
       <textarea
         placeholder="e.g It's always good to take a break. Tis 15 minute break will recharge the batteries a little."
-        className="mt-2 h-[112px] max-h-[112px] w-full border border-slate-300 p-3 text-medium-text placeholder:text-placeholder"
+        className="mt-2 h-[112px] max-h-[112px] w-full rounded border border-slate-300 p-3 text-medium-text placeholder:text-placeholder"
         onChange={(e) => setTaskDescription(e.target.value)}
       ></textarea>
       <Subtasks />

@@ -1,7 +1,7 @@
 import { useContext, useState } from "react";
 import { ProjectsData } from "../../layout";
 import Modal from "../modal";
-import AddTasks from "./addTasks/addTasks";
+import ManageTasks from "../manageTasks/manageTasks";
 
 function Header() {
   const [openModal, setOpenModal] = useState(false);
@@ -13,7 +13,7 @@ function Header() {
   return (
     <div className="flex h-[100px] justify-between border border-x-0 border-[#e5e7eb] bg-white">
       <Modal show={openModal} setIsModalOpen={setOpenModal}>
-        <AddTasks show={setOpenModal} />
+        <ManageTasks show={setOpenModal} />
       </Modal>
       <div className="flex">
         <div
@@ -34,7 +34,7 @@ function Header() {
         >
           +<span className="hidden tablet:inline-block">Add New Task</span>
         </button>
-        <div className="bg-ellipsis h-5 w-3 cursor-pointer bg-center bg-no-repeat"></div>
+        <div className="h-5 w-3 cursor-pointer bg-ellipsis bg-center bg-no-repeat"></div>
       </div>
     </div>
   );

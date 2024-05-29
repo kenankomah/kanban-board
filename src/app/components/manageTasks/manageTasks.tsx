@@ -1,6 +1,6 @@
 import React, { useContext, useState, useRef } from "react";
-import { ProjectsData } from "../../../layout";
-import { ProjectsType, TaskType } from "../../../types";
+import { ProjectsData } from "../../layout";
+import { ProjectsType, TaskType } from "../../types";
 import {
   checkIfSubtasksEmpty,
   highlightEmptyField,
@@ -8,15 +8,15 @@ import {
 } from "./utils";
 
 import Subtasks from "./subtasks";
-import DropdownMenu from "../../dropdownMenu";
-import CustomButton from "../../customButton";
+import DropdownMenu from "../dropdownMenu";
+import CustomButton from "../customButton";
 
 //use an interface to define the props that the component will receive
-function AddTasks({
+function ManageTasks({
   show,
   editMode,
-  taskIndex,
-  columnIndex,
+  taskIndex = 0,
+  columnIndex = 0,
   task,
 }: {
   show: Function;
@@ -31,10 +31,10 @@ function AddTasks({
     boardIndex,
   }: { projects: ProjectsType; setProjects: Function; boardIndex: number } =
     useContext(ProjectsData);
+  const initialColumnName = task?.status || "";
 
-  const [selectedColumnName, setSelectedColumnName] = useState(
-    task?.status || "",
-  );
+  const status = projects.boards[boardIndex].columns[columnIndex].name;
+  const [selectedColumnName, setSelectedColumnName] = useState(status);
   const [selectedColumnIndex, setSelectedColumnIndex] = useState<number>(0);
   const [taskTitle, setTaskTitle] = useState(task?.title || "");
   const [taskDescription, setTaskDescription] = useState(
@@ -43,7 +43,6 @@ function AddTasks({
 
   const modalContent = useRef<HTMLDivElement>(null);
   const errorMessage = useRef<HTMLParagraphElement>(null);
-  console.log("task", task);
 
   const columns = projects.boards[boardIndex].columns;
 
@@ -55,7 +54,10 @@ function AddTasks({
     return subtasksList.map((subtask) => {
       return {
         title: (subtask as HTMLInputElement).value,
-        isCompleted: false,
+        isCompleted:
+          (subtask as HTMLInputElement).dataset.complete === "true"
+            ? true
+            : false,
       };
     });
   }
@@ -105,19 +107,27 @@ function AddTasks({
 
   const editTask = () => {
     const updatedProjects = { ...projects };
-    // const tasks = columnIndex ? updatedProjects.boards[boardIndex].columns[columnIndex].tasks : [];
-    // const task = tasks[taskIndex];
+    const editedTask =
+      updatedProjects.boards[boardIndex].columns[columnIndex].tasks[taskIndex];
 
-    // task.title = taskTitle;
-    // task.description = taskDescription;
-    // task.status = selectedColumnName;
+    editedTask.title = taskTitle;
+    editedTask.description = taskDescription;
+    editedTask.status = selectedColumnName;
+    editedTask.subtasks = getSubtasks();
 
-    // const subtasks = getSubtasks();
-    // task.subtasks = subtasks;
+    if (initialColumnName !== selectedColumnName) {
+      const startingColumn =
+        updatedProjects.boards[boardIndex].columns[columnIndex].tasks;
 
-    // setProjects(updatedProjects);
-    // show(false);
-    alert("Edit task");
+      const destinationColumn =
+        updatedProjects.boards[boardIndex].columns[selectedColumnIndex].tasks;
+
+      startingColumn.splice(taskIndex, 1);
+      destinationColumn.push(editedTask);
+    }
+
+    setProjects(updatedProjects);
+    show(false);
   };
 
   const modalTitle = editMode ? "Edit Task" : "Add New Task";
@@ -171,4 +181,4 @@ function AddTasks({
   );
 }
 
-export default AddTasks;
+export default ManageTasks;

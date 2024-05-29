@@ -1,7 +1,7 @@
 import React, { useState, useRef } from "react";
 import { checkIfSubtasksEmpty, highlightEmptyField } from "./utils";
 import Subtask from "./subtask";
-import { SubtaskType } from "../../../types";
+import { SubtaskType } from "../../types";
 
 interface SubtasksProps {
   subtasksList: SubtaskType[] | undefined;
@@ -51,6 +51,7 @@ function Subtasks({ subtasksList }: SubtasksProps) {
             key={index}
             deleteSubTask={removeSubTask}
             subTaskTitle={subtask.title}
+            complete={subtask.isCompleted}
           />
         ))}
       </div>

@@ -11,9 +11,11 @@ import { isFieldEmpty } from "./utils";
 function Subtask({
   deleteSubTask,
   subTaskTitle,
+  complete,
 }: {
   deleteSubTask: MouseEventHandler<HTMLDivElement>;
   subTaskTitle: string;
+  complete: boolean;
 }) {
   const [title, setTitle] = useState(subTaskTitle);
   const errorMessage = useRef<HTMLParagraphElement>(null);
@@ -31,6 +33,7 @@ function Subtask({
           setTitle(e.target.value);
         }}
         value={title}
+        data-complete={complete}
       />
       <p
         ref={errorMessage}

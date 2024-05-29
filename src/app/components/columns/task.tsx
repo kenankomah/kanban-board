@@ -3,8 +3,7 @@ import { TaskType } from "../../types";
 import Modal from "../modal";
 import TaskDetails from "./taskDetails";
 import { completedSubtasks } from "./utils";
-import EditTask from "./editTask";
-import AddTasks from "../header/addTasks/addTasks";
+import ManageTasks from "../manageTasks/manageTasks";
 
 function Task({
   task,
@@ -19,9 +18,6 @@ function Task({
   const [openEditModal, setOpenEditModal] = useState(false);
   const totalSubtasks = task.subtasks.length;
 
-  // const [selectedColumnName, setSelectedColumnName] = useState("");
-  // const [selectedColumnIndex, setSelectedColumnIndex] = useState<number>(0);
-
   return (
     <>
       <Modal show={openModal} setIsModalOpen={setOpenModal}>
@@ -35,8 +31,8 @@ function Task({
       </Modal>
 
       <Modal show={openEditModal} setIsModalOpen={setOpenEditModal}>
-        <AddTasks
-          show={setOpenModal}
+        <ManageTasks
+          show={setOpenEditModal}
           editMode={true}
           taskIndex={taskIndex}
           columnIndex={columnIndex}

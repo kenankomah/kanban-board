@@ -43,6 +43,7 @@ function AddTasks({
 
   const modalContent = useRef<HTMLDivElement>(null);
   const errorMessage = useRef<HTMLParagraphElement>(null);
+  console.log("task", task);
 
   const columns = projects.boards[boardIndex].columns;
 
@@ -158,7 +159,7 @@ function AddTasks({
         onChange={(e) => setTaskDescription(e.target.value)}
         value={taskDescription}
       ></textarea>
-      <Subtasks />
+      <Subtasks subtasksList={task?.subtasks} />
       <p className="mb-2 text-medium-text font-medium text-greyText">Status</p>
       <DropdownMenu
         selectedColumnName={selectedColumnName}

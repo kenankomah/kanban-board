@@ -1,9 +1,13 @@
 import React, { useState, useRef } from "react";
 import { checkIfSubtasksEmpty, highlightEmptyField } from "./utils";
 import Subtask from "./subtask";
+import { SubtaskType } from "../../../types";
 
-function Subtasks() {
-  const [subtasks, setSubtasks] = useState<string[]>([]);
+interface SubtasksProps {
+  subtasksList: SubtaskType[] | undefined;
+}
+function Subtasks({ subtasksList }: SubtasksProps) {
+  const [subtasks, setSubtasks] = useState<SubtaskType[]>(subtasksList || []);
   const tasksContainer = useRef<HTMLDivElement>(null);
 
   const addSubTask = () => {
@@ -18,7 +22,7 @@ function Subtasks() {
 
     highlightEmptyField(tasksContainer);
     if (!checkIfSubtasksEmpty(tasksContainer)) {
-      setSubtasks([...subtasks, ""]);
+      setSubtasks([...subtasks, { title: "", isCompleted: false }]);
       return;
     }
   };
@@ -43,7 +47,11 @@ function Subtasks() {
         id="subtasks"
       >
         {subtasks?.map((subtask, index) => (
-          <Subtask key={index} deleteSubTask={removeSubTask} />
+          <Subtask
+            key={index}
+            deleteSubTask={removeSubTask}
+            subTaskTitle={subtask.title}
+          />
         ))}
       </div>
 

@@ -10,9 +10,12 @@ import { isFieldEmpty } from "./utils";
 
 function Subtask({
   deleteSubTask,
+  subTaskTitle,
 }: {
   deleteSubTask: MouseEventHandler<HTMLDivElement>;
+  subTaskTitle: string;
 }) {
+  const [title, setTitle] = useState(subTaskTitle);
   const errorMessage = useRef<HTMLParagraphElement>(null);
 
   return (
@@ -23,7 +26,11 @@ function Subtask({
       <input
         className="subtask z-10 mb-0 mt-1 h-10 w-[calc(100%-30px)] rounded border border-slate-300 bg-transparent p-3 placeholder:text-medium-text placeholder:text-placeholder"
         placeholder={"e.g Make coffee"}
-        onChange={(e) => isFieldEmpty(e, errorMessage)}
+        onChange={(e) => {
+          isFieldEmpty(e, errorMessage);
+          setTitle(e.target.value);
+        }}
+        value={title}
       />
       <p
         ref={errorMessage}

@@ -4,6 +4,7 @@ import Modal from "../modal";
 import TaskDetails from "./taskDetails";
 import { completedSubtasks } from "./utils";
 import ManageTasks from "../manageTasks/manageTasks";
+import DeleteTask from "./deleteTask";
 
 function Task({
   task,
@@ -16,6 +17,7 @@ function Task({
 }) {
   const [openModal, setOpenModal] = useState(false);
   const [openEditModal, setOpenEditModal] = useState(false);
+  const [openDeleteModal, setOpenDeleteModal] = useState(false);
   const totalSubtasks = task.subtasks.length;
 
   return (
@@ -27,6 +29,7 @@ function Task({
           columnIndex={columnIndex}
           setIsModalOpen={setOpenModal}
           setOpenEditModal={setOpenEditModal}
+          setOpenDeleteModal={setOpenDeleteModal}
         />
       </Modal>
 
@@ -37,6 +40,14 @@ function Task({
           taskIndex={taskIndex}
           columnIndex={columnIndex}
           task={task}
+        />
+      </Modal>
+
+      <Modal show={openDeleteModal} setIsModalOpen={setOpenDeleteModal}>
+        <DeleteTask
+          show={setOpenDeleteModal}
+          taskIndex={taskIndex}
+          columnIndex={columnIndex}
         />
       </Modal>
 

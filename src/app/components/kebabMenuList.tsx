@@ -7,16 +7,23 @@ export default function KebabMenuList({
   // EditTask,
   setIsModalOpen,
   setOpenEditModal,
+  setOpenDeleteModal,
 }: {
   edit: string;
   remove: string;
   // EditTask: FC;
   setIsModalOpen: Function;
   setOpenEditModal: Function;
+  setOpenDeleteModal: Function;
 }) {
   function editTask() {
     setIsModalOpen(false);
     setOpenEditModal(true);
+  }
+
+  function deleteTask() {
+    setIsModalOpen(false);
+    setOpenDeleteModal(true);
   }
 
   // const [openEditModal, setOpenEditModal] = useState(false);
@@ -30,7 +37,7 @@ export default function KebabMenuList({
         {edit}
       </p>
       <p
-        onClick={() => setIsModalOpen(false)}
+        onClick={deleteTask}
         className="cursor-pointer rounded-b-[5px] p-2 pl-3 text-delete hover:bg-[#e0e0f3] hover:text-[#ff0000]"
       >
         {remove}

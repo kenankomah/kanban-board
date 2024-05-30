@@ -12,12 +12,14 @@ function TaskDetails({
   columnIndex,
   setIsModalOpen,
   setOpenEditModal,
+  setOpenDeleteModal,
 }: {
   task: TaskType;
   taskIndex: number;
   columnIndex: number;
   setIsModalOpen: Function;
   setOpenEditModal: Function;
+  setOpenDeleteModal: Function;
 }) {
   const {
     projects,
@@ -56,6 +58,7 @@ function TaskDetails({
               edit={"Edit Task"}
               remove={"Delete task"}
               setOpenEditModal={setOpenEditModal}
+              setOpenDeleteModal={setOpenDeleteModal}
               setIsModalOpen={setIsModalOpen}
             />
           </div>

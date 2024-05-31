@@ -1,6 +1,6 @@
 import React, { useContext, useState, useRef } from "react";
 import { ProjectsData } from "../../layout";
-import { ProjectsType, TaskType } from "../../types";
+import { ButtonProps, ProjectsType, TaskType } from "../../types";
 import {
   checkIfSubtasksEmpty,
   highlightEmptyField,
@@ -134,6 +134,14 @@ function ManageTasks({
   const buttonLabel = editMode ? "Save Changes" : "Create Task";
   const buttonFunction = editMode ? editTask : addTask;
 
+  const buttonProps: ButtonProps = {
+    onClick: buttonFunction,
+    label: buttonLabel,
+    bgColor: "bg-mainPurple",
+    labelColor: "text-white",
+    bgColorHover: "bg-mainPurpleHover",
+  };
+
   return (
     <div
       className="relative max-h-[800px] w-[480px] cursor-auto rounded-[5px] bg-slate-50 p-7"
@@ -176,7 +184,7 @@ function ManageTasks({
         setSelectedColumnName={setSelectedColumnName}
         setSelectedColumnIndex={setSelectedColumnIndex}
       />
-      <CustomButton onClick={buttonFunction} label={buttonLabel} />
+      <CustomButton {...buttonProps} />
     </div>
   );
 }

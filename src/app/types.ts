@@ -23,3 +23,11 @@ export interface SubtaskType {
   title: string;
   isCompleted: boolean;
 }
+
+export interface ButtonProps {
+  onClick: () => void;
+  label: string;
+  bgColor: string;
+  labelColor: string;
+  bgColorHover?: string;
+}

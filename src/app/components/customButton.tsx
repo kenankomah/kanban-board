@@ -1,14 +1,15 @@
-//use interfaces to define the props that a component should receive
-interface ButtonProps {
-  onClick: () => void;
-  label: string;
-}
+import { ButtonProps } from "../types";
 
-//use the CustomButton component in other components
-function CustomButton({ onClick, label }: ButtonProps) {
+function CustomButton({
+  onClick,
+  label,
+  bgColor,
+  labelColor,
+  bgColorHover,
+}: ButtonProps) {
   return (
     <button
-      className="mt-8 h-10 w-full rounded-full bg-mainPurple text-white hover:bg-mainPurpleHover"
+      className={`mb-5 mt-3 h-10 w-full rounded-full ${bgColor} ${labelColor} hover:${bgColorHover}`}
       onClick={onClick}
     >
       {label}

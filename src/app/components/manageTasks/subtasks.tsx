@@ -1,7 +1,7 @@
 import React, { useState, useRef } from "react";
 import { checkIfSubtasksEmpty, highlightEmptyField } from "./utils";
 import Subtask from "./subtask";
-import { SubtaskType } from "../../types";
+import { ButtonProps, SubtaskType } from "../../types";
 import CustomButton from "../customButton";
 
 interface SubtasksProps {
@@ -37,6 +37,14 @@ function Subtasks({ subtasksList }: SubtasksProps) {
     }
   };
 
+  const buttonProps: ButtonProps = {
+    onClick: addSubTask,
+    label: "+Add New Subtask",
+    bgColor: "bg-modalButton",
+    labelColor: "text-mainPurple",
+    bgColorHover: "bg-modalButtonHover",
+  };
+
   return (
     <>
       <p className="medium-text mt-4 text-medium-text font-medium text-greyText">
@@ -57,14 +65,7 @@ function Subtasks({ subtasksList }: SubtasksProps) {
         ))}
       </div>
 
-      {/* maybe use a customButton component here */}
-      {/* <CustomButton onClick={addSubTask} label={"+Add New Subtask"} /> */}
-      <button
-        onClick={addSubTask}
-        className="mb-5 mt-3 h-10 w-full rounded-full bg-modalButton font-medium text-mainPurple hover:bg-modalButtonHover"
-      >
-        +Add New Subtask
-      </button>
+      <CustomButton {...buttonProps} />
     </>
   );
 }

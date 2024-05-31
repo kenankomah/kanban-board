@@ -74,8 +74,11 @@ function DropdownMenu({
   }
 
   return (
-    <div onClick={menuState} className="relative inline-block w-full text-sm">
-      <button className="dropdown-button relative flex h-10 w-full cursor-pointer items-center justify-between rounded border border-slate-300 bg-white px-5 py-3 text-left text-black   dark:text-white">
+    <div
+      onClick={menuState}
+      className="relative mb-7 inline-block w-full text-sm"
+    >
+      <button className="dropdown-button relative flex h-10 w-full cursor-pointer items-center justify-between rounded border border-slate-300 bg-white px-5 py-3 text-left text-black dark:text-white">
         <p className="selectedColumn">
           {selectedColumnName || columns[0]?.name}
         </p>
@@ -89,13 +92,13 @@ function DropdownMenu({
       </button>
 
       <ul
-        className={`${menuClass} bg-menuBackground absolute top-12 z-10 w-full rounded-[5px] text-greyText`}
+        className={`${menuClass} absolute top-12 z-10 w-full rounded-[5px] bg-menuBackground text-greyText`}
       >
         {columns.map((column, index) => (
           <li
             key={column?.name}
             data-index={index}
-            className="hover:bg-menuHover cursor-pointer p-2 pl-3 first:rounded-t-[5px] last:rounded-b-[5px] hover:font-medium hover:text-mainPurple"
+            className="cursor-pointer p-2 pl-3 first:rounded-t-[5px] last:rounded-b-[5px] hover:bg-menuHover hover:font-medium hover:text-mainPurple"
           >
             {column?.name}
           </li>

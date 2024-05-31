@@ -5,10 +5,12 @@ function DeleteTask({
   show,
   taskIndex,
   columnIndex,
+  title,
 }: {
   show: Function;
   taskIndex: number;
   columnIndex: number;
+  title: string;
 }) {
   const {
     projects,
@@ -26,19 +28,32 @@ function DeleteTask({
   };
 
   return (
-    <div className="w-[190px] rounded-[5px] bg-menuBackground text-greyText">
-      <h2>Delete this board?</h2>
-      <button onClick={deleteTask} type="button">
-        delete
-      </button>
-      <button
-        onClick={() => {
-          show(false);
-        }}
-        type="button"
-      >
-        cancel
-      </button>
+    <div className="flex h-[230px] w-[480px] flex-col justify-between rounded-[5px] bg-menuBackground px-7 py-8 text-greyText">
+      <h2 className="text-lg font-bold text-[#ea5555]">Delete this Task?</h2>
+      <p className="mt-4 text-[13px]">
+        Are you sure you want to delete the
+        <span className="font-bold"> {`"${title}"`}</span> task and its
+        subtasks? This action cannot be reversed.
+      </p>
+
+      <div className="flex justify-between">
+        <button
+          onClick={deleteTask}
+          type="button"
+          className="mt-4 h-[40px] w-[200px] rounded-full bg-[#ea5555] px-4 py-2 text-white hover:bg-[#ff9898]"
+        >
+          Delete
+        </button>
+        <button
+          onClick={() => {
+            show(false);
+          }}
+          type="button"
+          className="mt-4 h-[40px] w-[200px] rounded-full bg-modalButton px-4 py-2 text-mainPurple hover:bg-modalButtonHover"
+        >
+          Cancel
+        </button>
+      </div>
     </div>
   );
 }

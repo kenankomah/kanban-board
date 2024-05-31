@@ -48,6 +48,7 @@ function Task({
           show={setOpenDeleteModal}
           taskIndex={taskIndex}
           columnIndex={columnIndex}
+          title={task.title}
         />
       </Modal>
 

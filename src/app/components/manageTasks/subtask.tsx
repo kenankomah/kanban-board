@@ -1,21 +1,16 @@
-import React, {
-  MouseEventHandler,
-  MouseEvent,
-  useContext,
-  useEffect,
-  useState,
-  useRef,
-} from "react";
+import React, { MouseEventHandler, useState, useRef } from "react";
 import { isFieldEmpty } from "./utils";
 
 function Subtask({
   deleteSubTask,
   subTaskTitle,
   complete,
+  placeholder,
 }: {
   deleteSubTask: MouseEventHandler<HTMLDivElement>;
   subTaskTitle: string;
-  complete: boolean;
+  complete?: boolean;
+  placeholder?: string;
 }) {
   const [title, setTitle] = useState(subTaskTitle);
   const errorMessage = useRef<HTMLParagraphElement>(null);
@@ -26,8 +21,8 @@ function Subtask({
       className="relative mt-2 flex items-center justify-between"
     >
       <input
-        className="subtask z-10 mb-0 mt-1 h-10 w-[calc(100%-30px)] rounded border border-slate-300 bg-transparent p-3 placeholder:text-medium-text placeholder:text-placeholder"
-        placeholder={"e.g Make coffee"}
+        className="subtask  z-10 mb-0 mt-1 h-10 w-[calc(100%-30px)] rounded border border-slate-300 bg-transparent p-3 text-black placeholder:text-medium-text placeholder:text-placeholder"
+        placeholder={placeholder || "e.g Make coffee"}
         onChange={(e) => {
           isFieldEmpty(e, errorMessage);
           setTitle(e.target.value);

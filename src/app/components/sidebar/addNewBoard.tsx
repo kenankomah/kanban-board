@@ -1,7 +1,7 @@
 import CustomButton from "../customButton";
 import { BoardType, ButtonProps } from "../../types";
 import Subtask from "../manageTasks/subtask";
-import { ChangeEvent, useContext, useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import {
   checkIfSubtasksEmpty,
   highlightEmptyField,
@@ -40,7 +40,7 @@ function AddNewBoardModal({ setIsModalOpen }: { setIsModalOpen: Function }) {
       });
     };
 
-    if (!isTitleEmpty) {
+    if (!isTitleEmpty && !checkIfSubtasksEmpty(modalContent)) {
       const newBoard: BoardType = {
         name: taskTitle,
         columns: createColumnsData(),
@@ -54,14 +54,20 @@ function AddNewBoardModal({ setIsModalOpen }: { setIsModalOpen: Function }) {
       setBoardIndex(projects.boards.length);
       setIsModalOpen(false);
     } else {
-      content
-        ?.querySelector("#taskTitle + .titleError")
-        ?.classList.remove("hidden");
+      if (isTitleEmpty) {
+        content
+          ?.querySelector("#taskTitle + .titleError")
+          ?.classList.remove("hidden");
 
-      content?.querySelector("#taskTitle")?.classList.add("!border-red-500");
-      content
-        ?.querySelector("#taskTitle")
-        ?.classList.add("focus:outline-red-500");
+        content?.querySelector("#taskTitle")?.classList.add("!border-red-500");
+        content
+          ?.querySelector("#taskTitle")
+          ?.classList.add("focus:outline-red-500");
+      }
+
+      if (checkIfSubtasksEmpty(modalContent)) {
+        highlightEmptyField(modalContent);
+      }
     }
   };
 

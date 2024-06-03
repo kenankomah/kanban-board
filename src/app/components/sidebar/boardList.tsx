@@ -6,24 +6,10 @@ import AddNewBoardModal from "./addNewBoard";
 
 function BoardList() {
   const [openAddBoardModal, setOpenAddBoardModal] = useState(false);
-  const { projects, setProjects, boardIndex, setBoardIndex } =
-    useContext(ProjectsData);
-
-  // const selectBoard = (index: number) => {
-  //   setBoardIndex(index);
-  // };
+  const { projects, boardIndex, setBoardIndex } = useContext(ProjectsData);
 
   const addBoard = () => {
     setOpenAddBoardModal(true);
-    // const newBoard = {
-    //   name: "New Board",
-    //   columns: [],
-    // };
-
-    // setProjects({
-    //   ...projects,
-    //   boards: projects.boards.concat(newBoard),
-    // });
   };
 
   const selectedBoardStyling = (index: number) => {
@@ -36,8 +22,7 @@ function BoardList() {
   return (
     <div>
       <Modal show={openAddBoardModal} setIsModalOpen={setOpenAddBoardModal}>
-        {/** Add empty children prop */}
-        <AddNewBoardModal />
+        <AddNewBoardModal setIsModalOpen={setOpenAddBoardModal} />
       </Modal>
       <ul className="h-[680px] overflow-auto">
         {projects.boards.map((project: any, index: number) => (

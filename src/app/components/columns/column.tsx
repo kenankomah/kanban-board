@@ -24,7 +24,7 @@ function Column({
         <div
           className={`${columnColor} mr-3 h-[15px] w-[15px] rounded-full`}
         ></div>
-        <p className="text-[15px] font-medium uppercase text-greyText">{`${column.name} (${column.tasks.length})`}</p>
+        <p className="text-[15px] font-medium uppercase text-greyText">{`${column?.name} (${column?.tasks?.length})`}</p>
       </div>
       <div className="pb-1">
         {column.tasks.map((task, index) => {

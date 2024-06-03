@@ -1,16 +1,19 @@
 import CustomButton from "../customButton";
-import { ButtonProps } from "../../types";
+import { BoardType, ButtonProps } from "../../types";
 import Subtask from "../manageTasks/subtask";
-import { ChangeEvent, useRef, useState } from "react";
+import { ChangeEvent, useContext, useRef, useState } from "react";
 import {
   checkIfSubtasksEmpty,
   highlightEmptyField,
   isFieldEmpty,
 } from "../manageTasks/utils";
+import { ProjectsData } from "../../layout";
 
-function AddNewBoardModal() {
+function AddNewBoardModal({ setIsModalOpen }: { setIsModalOpen: Function }) {
   const [taskTitle, setTaskTitle] = useState("");
   const [subtasks, setSubtasks] = useState<string[]>([""]);
+
+  const { projects, setProjects, setBoardIndex } = useContext(ProjectsData);
 
   const tasksContainer = useRef<HTMLDivElement>(null);
 
@@ -31,9 +34,25 @@ function AddNewBoardModal() {
     const isTitleEmpty = taskTitle === "";
     const content = modalContent.current;
 
-    console.log("getSubtasks", getSubtasks());
+    const createColumnsData = () => {
+      return getSubtasks().map((subtask) => {
+        return { name: subtask, tasks: [] };
+      });
+    };
 
     if (!isTitleEmpty) {
+      const newBoard: BoardType = {
+        name: taskTitle,
+        columns: createColumnsData(),
+      };
+
+      setProjects({
+        ...projects,
+        boards: [...projects.boards, newBoard],
+      });
+
+      setBoardIndex(projects.boards.length);
+      setIsModalOpen(false);
     } else {
       content
         ?.querySelector("#taskTitle + .titleError")
@@ -47,8 +66,6 @@ function AddNewBoardModal() {
   };
 
   const addColumn = () => {
-    console.log("Add column");
-
     const content = modalContent.current;
 
     highlightEmptyField(tasksContainer);
@@ -96,7 +113,6 @@ function AddNewBoardModal() {
       <input
         className="relative z-10 mb-5 mt-2 h-10 w-full rounded border border-slate-300 bg-transparent p-3 text-black placeholder:text-medium-text placeholder:text-placeholder"
         placeholder={"e.g Web Design"}
-        // value=""
         onChange={(e) => {
           setTaskTitle(e.target.value);
           isFieldEmpty(e, errorMessage);
@@ -137,6 +153,4 @@ function AddNewBoardModal() {
 
 export default AddNewBoardModal;
 
-//prevent last column from being deleted
-//error message for empty board name
 //use correct names for functions and variables

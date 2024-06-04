@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
-import { checkIfSubtasksEmpty, highlightEmptyField } from "./utils";
-import Subtask from "./subtask";
+import { checkIfSubItemsEmpty, highlightEmptyField } from "./utils";
+import SubItem from "./subitem";
 import { ButtonProps, SubtaskType } from "../../types";
 import CustomButton from "../customButton";
 
@@ -22,7 +22,7 @@ function Subtasks({ subtasksList }: SubtasksProps) {
     }, 0);
 
     highlightEmptyField(tasksContainer);
-    if (!checkIfSubtasksEmpty(tasksContainer)) {
+    if (!checkIfSubItemsEmpty(tasksContainer)) {
       setSubtasks([...subtasks, { title: "", isCompleted: false }]);
       return;
     }
@@ -56,10 +56,10 @@ function Subtasks({ subtasksList }: SubtasksProps) {
         id="subtasks"
       >
         {subtasks?.map((subtask, index) => (
-          <Subtask
+          <SubItem
             key={index}
-            deleteSubTask={removeSubTask}
-            subTaskTitle={subtask.title}
+            deleteSubItem={removeSubTask}
+            subItemTitle={subtask.title}
             complete={subtask.isCompleted}
           />
         ))}

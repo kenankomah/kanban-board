@@ -1,27 +1,27 @@
 import React, { MouseEventHandler, useState, useRef } from "react";
 import { isFieldEmpty } from "./utils";
 
-function Subtask({
-  deleteSubTask,
-  subTaskTitle,
+function SubItem({
+  deleteSubItem,
+  subItemTitle,
   complete,
   placeholder,
 }: {
-  deleteSubTask: MouseEventHandler<HTMLDivElement>;
-  subTaskTitle: string;
+  deleteSubItem: MouseEventHandler<HTMLDivElement>;
+  subItemTitle: string;
   complete?: boolean;
   placeholder?: string;
 }) {
-  const [title, setTitle] = useState(subTaskTitle);
+  const [title, setTitle] = useState(subItemTitle);
   const errorMessage = useRef<HTMLParagraphElement>(null);
 
   return (
     <div
-      onClick={deleteSubTask}
+      onClick={deleteSubItem}
       className="relative mt-2 flex items-center justify-between"
     >
       <input
-        className="subtask  z-10 mb-0 mt-1 h-10 w-[calc(100%-30px)] rounded border border-slate-300 bg-transparent p-3 text-black placeholder:text-medium-text placeholder:text-placeholder"
+        className="subtask column z-10 mb-0 mt-1 h-10 w-[calc(100%-30px)] rounded border border-slate-300 bg-transparent p-3 text-black placeholder:text-medium-text placeholder:text-placeholder"
         placeholder={placeholder || "e.g Make coffee"}
         onChange={(e) => {
           isFieldEmpty(e, errorMessage);
@@ -43,4 +43,4 @@ function Subtask({
   );
 }
 
-export default Subtask;
+export default SubItem;

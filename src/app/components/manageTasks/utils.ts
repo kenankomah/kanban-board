@@ -1,14 +1,14 @@
 import { RefObject, ChangeEvent } from "react";
 
-export const subtasksList = (subTasksContainer: RefObject<HTMLDivElement>) => {
+export const subItemsList = (subItemsContainer: RefObject<HTMLDivElement>) => {
   return Array.from(
-    subTasksContainer.current?.querySelectorAll(":not(.hidden) > .subtask") ||
+    subItemsContainer.current?.querySelectorAll(":not(.hidden) > .subtask") ||
       [],
   );
 };
 
 export function highlightEmptyField(containerDiv: RefObject<HTMLDivElement>) {
-  subtasksList(containerDiv).forEach((subtask, index) => {
+  subItemsList(containerDiv).forEach((subtask, index) => {
     const input = subtask as HTMLInputElement;
     if (input.value === "") {
       input.classList.add("!border-red-500");
@@ -26,11 +26,11 @@ export function highlightEmptyField(containerDiv: RefObject<HTMLDivElement>) {
   });
 }
 
-export function checkIfSubtasksEmpty(
+export function checkIfSubItemsEmpty(
   tasksContainer: RefObject<HTMLDivElement>,
 ) {
-  return subtasksList(tasksContainer).some((subtask) => {
-    return (subtask as HTMLInputElement).value === "";
+  return subItemsList(tasksContainer).some((subItem) => {
+    return (subItem as HTMLInputElement).value === "";
   });
 }
 

@@ -2,7 +2,7 @@ import React, { useContext, useState, useRef } from "react";
 import { ProjectsData } from "../../layout";
 import { ButtonProps, ProjectsType, TaskType } from "../../types";
 import {
-  checkIfSubtasksEmpty,
+  checkIfSubItemsEmpty,
   highlightEmptyField,
   isFieldEmpty,
 } from "./utils";
@@ -65,7 +65,7 @@ function ManageTasks({
   const addTask = () => {
     const isTitleEmpty = taskTitle === "";
     const content = modalContent.current;
-    if (!checkIfSubtasksEmpty(modalContent) && !isTitleEmpty) {
+    if (!checkIfSubItemsEmpty(modalContent) && !isTitleEmpty) {
       const subtasksList = getSubtasks().filter(
         (subtask) => subtask.title !== "",
       );

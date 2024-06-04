@@ -1,9 +1,9 @@
 import CustomButton from "../customButton";
 import { BoardType, ButtonProps } from "../../types";
-import Subtask from "../manageTasks/subtask";
+import Column from "../manageTasks/subitem";
 import { useContext, useRef, useState } from "react";
 import {
-  checkIfSubtasksEmpty,
+  checkIfSubItemsEmpty,
   highlightEmptyField,
   isFieldEmpty,
 } from "../manageTasks/utils";
@@ -11,7 +11,7 @@ import { ProjectsData } from "../../layout";
 
 function AddNewBoardModal({ setIsModalOpen }: { setIsModalOpen: Function }) {
   const [taskTitle, setTaskTitle] = useState("");
-  const [subtasks, setSubtasks] = useState<string[]>([""]);
+  const [columns, setColumns] = useState<string[]>([""]);
 
   const { projects, setProjects, setBoardIndex } = useContext(ProjectsData);
 
@@ -20,13 +20,13 @@ function AddNewBoardModal({ setIsModalOpen }: { setIsModalOpen: Function }) {
   const modalContent = useRef<HTMLDivElement>(null);
   const errorMessage = useRef<HTMLParagraphElement>(null);
 
-  function getSubtasks() {
-    const subtasksList = Array.from(
-      modalContent.current?.querySelectorAll(":not(.hidden) > .subtask") || [],
+  function getColumns() {
+    const columnsList = Array.from(
+      modalContent.current?.querySelectorAll(":not(.hidden) > .column") || [],
     );
 
-    return subtasksList.map((subtask) => {
-      return (subtask as HTMLInputElement).value;
+    return columnsList.map((column) => {
+      return (column as HTMLInputElement).value;
     });
   }
 
@@ -35,12 +35,12 @@ function AddNewBoardModal({ setIsModalOpen }: { setIsModalOpen: Function }) {
     const content = modalContent.current;
 
     const createColumnsData = () => {
-      return getSubtasks().map((subtask) => {
-        return { name: subtask, tasks: [] };
+      return getColumns().map((column) => {
+        return { name: column, tasks: [] };
       });
     };
 
-    if (!isTitleEmpty && !checkIfSubtasksEmpty(modalContent)) {
+    if (!isTitleEmpty && !checkIfSubItemsEmpty(modalContent)) {
       const newBoard: BoardType = {
         name: taskTitle,
         columns: createColumnsData(),
@@ -65,7 +65,7 @@ function AddNewBoardModal({ setIsModalOpen }: { setIsModalOpen: Function }) {
           ?.classList.add("focus:outline-red-500");
       }
 
-      if (checkIfSubtasksEmpty(modalContent)) {
+      if (checkIfSubItemsEmpty(modalContent)) {
         highlightEmptyField(modalContent);
       }
     }
@@ -75,8 +75,8 @@ function AddNewBoardModal({ setIsModalOpen }: { setIsModalOpen: Function }) {
     const content = modalContent.current;
 
     highlightEmptyField(tasksContainer);
-    if (!checkIfSubtasksEmpty(modalContent)) {
-      setSubtasks([...subtasks, ""]);
+    if (!checkIfSubItemsEmpty(modalContent)) {
+      setColumns([...columns, ""]);
       content?.querySelector("#taskTitle")?.classList.remove("!border-red-500");
     }
   };
@@ -97,7 +97,7 @@ function AddNewBoardModal({ setIsModalOpen }: { setIsModalOpen: Function }) {
     bgColorHover: "bg-modalButtonHover",
   };
 
-  const removeSubTask = (e: React.MouseEvent<HTMLDivElement>) => {
+  const removeColumn = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLDivElement;
 
     if (target.classList.contains("close")) {
@@ -127,7 +127,7 @@ function AddNewBoardModal({ setIsModalOpen }: { setIsModalOpen: Function }) {
       />
       <p
         ref={errorMessage}
-        className={`titleError absolute right-10 top-[107px] hidden text-medium-text text-red-500`}
+        className={`titleError absolute right-10 top-[103px] hidden text-medium-text text-red-500`}
       >
         Can&apos;t be empty
       </p>
@@ -139,13 +139,13 @@ function AddNewBoardModal({ setIsModalOpen }: { setIsModalOpen: Function }) {
       <div
         ref={tasksContainer}
         className="max-h-[220px] overflow-auto"
-        id="subtasks"
+        id="columns"
       >
-        {subtasks?.map((subtask, index) => (
-          <Subtask
+        {columns?.map((column, index) => (
+          <Column
             key={index}
-            deleteSubTask={removeSubTask}
-            subTaskTitle={subtask}
+            deleteSubItem={removeColumn}
+            subItemTitle={column}
             placeholder="e.g To Do, In Progress, Done"
           />
         ))}
@@ -158,5 +158,3 @@ function AddNewBoardModal({ setIsModalOpen }: { setIsModalOpen: Function }) {
 }
 
 export default AddNewBoardModal;
-
-//use correct names for functions and variables

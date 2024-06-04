@@ -4,31 +4,31 @@ import Modal from "./modal";
 export default function KebabMenuList({
   edit,
   remove,
-  // EditTask,
   setIsModalOpen,
   setOpenEditModal,
   setOpenDeleteModal,
+  setShowKebabMenu,
 }: {
   edit: string;
   remove: string;
-  // EditTask: FC;
   setIsModalOpen?: Function;
   setOpenEditModal: Function;
   setOpenDeleteModal: Function;
+  setShowKebabMenu?: Function;
 }) {
   function editTask() {
     if (setIsModalOpen) setIsModalOpen(false);
+    if (setShowKebabMenu) setShowKebabMenu(false);
 
     setOpenEditModal(true);
   }
 
   function deleteTask() {
     if (setIsModalOpen) setIsModalOpen(false);
+    if (setShowKebabMenu) setShowKebabMenu(false);
 
     setOpenDeleteModal(true);
   }
-
-  // const [openEditModal, setOpenEditModal] = useState(false);
 
   return (
     <div className="w-[190px] rounded-[5px] bg-menuBackground text-greyText">

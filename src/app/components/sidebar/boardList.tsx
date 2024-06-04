@@ -2,7 +2,7 @@ import React, { useContext, useState } from "react";
 import BoardIcon from "./boardIcon";
 import { ProjectsData } from "../../layout";
 import Modal from "../modal";
-import AddNewBoardModal from "../manageBoards";
+import ManageBoardModal from "../manageBoards";
 
 function BoardList() {
   const [openAddBoardModal, setOpenAddBoardModal] = useState(false);
@@ -22,7 +22,7 @@ function BoardList() {
   return (
     <div>
       <Modal show={openAddBoardModal} setIsModalOpen={setOpenAddBoardModal}>
-        <AddNewBoardModal setIsModalOpen={setOpenAddBoardModal} />
+        <ManageBoardModal setIsModalOpen={setOpenAddBoardModal} />
       </Modal>
       <ul className="h-[680px] overflow-auto">
         {projects.boards.map((project: any, index: number) => (

@@ -3,6 +3,7 @@ import { ProjectsData } from "../../layout";
 import Modal from "../modal";
 import ManageTasks from "../manageTasks/manageTasks";
 import KebabMenuList from "../kebabMenuList";
+import ManageBoardModal from "../manageBoards";
 
 function Header() {
   const [openModal, setOpenModal] = useState(false);
@@ -20,7 +21,7 @@ function Header() {
         <ManageTasks show={setOpenModal} />
       </Modal>
       <Modal show={openEditModal} setIsModalOpen={setOpenEditModal}>
-        <div className="h-40 w-40 bg-white"> Edit modal</div>
+        <ManageBoardModal setIsModalOpen={setOpenEditModal} editMode={true} />
       </Modal>
       <Modal show={openDeleteModal} setIsModalOpen={setOpenDeleteModal}>
         <div className="h-40 w-40 bg-white">Delete modal</div>
@@ -55,6 +56,7 @@ function Header() {
               remove={"Delete Board"}
               setOpenEditModal={setOpenEditModal}
               setOpenDeleteModal={setOpenDeleteModal}
+              setShowKebabMenu={setShowKebabMenu}
             />
           </div>
         )}

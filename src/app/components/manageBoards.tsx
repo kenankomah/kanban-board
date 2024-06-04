@@ -9,7 +9,12 @@ import {
 } from "./manageTasks/utils";
 import { ProjectsData } from "../layout";
 
-function AddNewBoardModal({ setIsModalOpen }: { setIsModalOpen: Function }) {
+interface ManageBoardModalProps {
+  setIsModalOpen: Function;
+  editMode?: boolean;
+}
+
+function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
   const [taskTitle, setTaskTitle] = useState("");
   const [columns, setColumns] = useState<string[]>([""]);
   const { projects, setProjects, setBoardIndex } = useContext(ProjectsData);
@@ -80,9 +85,9 @@ function AddNewBoardModal({ setIsModalOpen }: { setIsModalOpen: Function }) {
     }
   };
 
-  const addBoardButtonProps: ButtonProps = {
+  const manageBoardButtonProps: ButtonProps = {
     onClick: addBoard,
-    label: "Add New Board",
+    label: editMode ? "Save Changes" : "Add New Board",
     bgColor: "bg-mainPurple",
     labelColor: "text-white",
     bgColorHover: "bg-mainPurpleHover",
@@ -151,9 +156,9 @@ function AddNewBoardModal({ setIsModalOpen }: { setIsModalOpen: Function }) {
       </div>
 
       <CustomButton {...addColumnButtonProps} />
-      <CustomButton {...addBoardButtonProps} />
+      <CustomButton {...manageBoardButtonProps} />
     </div>
   );
 }
 
-export default AddNewBoardModal;
+export default ManageBoardModal;

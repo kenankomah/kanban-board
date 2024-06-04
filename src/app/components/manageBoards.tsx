@@ -1,24 +1,23 @@
-import CustomButton from "../customButton";
-import { BoardType, ButtonProps } from "../../types";
-import Column from "../manageTasks/subitem";
+import CustomButton from "./customButton";
+import { BoardType, ButtonProps } from "../types";
+import Column from "./manageTasks/subitem";
 import { useContext, useRef, useState } from "react";
 import {
   checkIfSubItemsEmpty,
   highlightEmptyField,
   isFieldEmpty,
-} from "../manageTasks/utils";
-import { ProjectsData } from "../../layout";
+} from "./manageTasks/utils";
+import { ProjectsData } from "../layout";
 
 function AddNewBoardModal({ setIsModalOpen }: { setIsModalOpen: Function }) {
   const [taskTitle, setTaskTitle] = useState("");
   const [columns, setColumns] = useState<string[]>([""]);
-
   const { projects, setProjects, setBoardIndex } = useContext(ProjectsData);
-
   const tasksContainer = useRef<HTMLDivElement>(null);
-
   const modalContent = useRef<HTMLDivElement>(null);
   const errorMessage = useRef<HTMLParagraphElement>(null);
+
+  //consider moving functions and variables to a separate file
 
   function getColumns() {
     const columnsList = Array.from(

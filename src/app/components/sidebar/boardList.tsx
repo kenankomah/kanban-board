@@ -2,7 +2,7 @@ import React, { useContext, useState } from "react";
 import BoardIcon from "./boardIcon";
 import { ProjectsData } from "../../layout";
 import Modal from "../modal";
-import AddNewBoardModal from "./addNewBoard";
+import AddNewBoardModal from "../manageBoards";
 
 function BoardList() {
   const [openAddBoardModal, setOpenAddBoardModal] = useState(false);

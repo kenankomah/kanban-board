@@ -12,17 +12,19 @@ export default function KebabMenuList({
   edit: string;
   remove: string;
   // EditTask: FC;
-  setIsModalOpen: Function;
+  setIsModalOpen?: Function;
   setOpenEditModal: Function;
   setOpenDeleteModal: Function;
 }) {
   function editTask() {
-    setIsModalOpen(false);
+    if (setIsModalOpen) setIsModalOpen(false);
+
     setOpenEditModal(true);
   }
 
   function deleteTask() {
-    setIsModalOpen(false);
+    if (setIsModalOpen) setIsModalOpen(false);
+
     setOpenDeleteModal(true);
   }
 

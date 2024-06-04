@@ -56,7 +56,7 @@ function TaskDetails({
           <div className="absolute right-[-50px] top-16">
             <KebabMenuList
               edit={"Edit Task"}
-              remove={"Delete task"}
+              remove={"Delete Task"}
               setOpenEditModal={setOpenEditModal}
               setOpenDeleteModal={setOpenDeleteModal}
               setIsModalOpen={setIsModalOpen}

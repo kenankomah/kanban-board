@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
-import { checkIfSubItemsEmpty, highlightEmptyField } from "./utils";
-import SubItem from "./subitem";
+import { checkIfSubItemsEmpty, highlightEmptyField } from "../utils";
+import SubItem from "../subitem";
 import { ButtonProps, SubtaskType } from "../../types";
 import CustomButton from "../customButton";
 

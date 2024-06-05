@@ -1,12 +1,12 @@
 import CustomButton from "./customButton";
 import { BoardType, ButtonProps } from "../types";
-import Column from "./manageTasks/subitem";
+import Column from "./subitem";
 import { useContext, useRef, useState } from "react";
 import {
   checkIfSubItemsEmpty,
   highlightEmptyField,
   isFieldEmpty,
-} from "./manageTasks/utils";
+} from "./utils";
 import { ProjectsData } from "../layout";
 
 interface ManageBoardModalProps {
@@ -15,10 +15,10 @@ interface ManageBoardModalProps {
 }
 
 function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
-  const [taskTitle, setTaskTitle] = useState("");
+  const [boardTitle, setBoardTitle] = useState("");
   const [columns, setColumns] = useState<string[]>([""]);
   const { projects, setProjects, setBoardIndex } = useContext(ProjectsData);
-  const tasksContainer = useRef<HTMLDivElement>(null);
+  const columnsListContainer = useRef<HTMLDivElement>(null);
   const modalContent = useRef<HTMLDivElement>(null);
   const errorMessage = useRef<HTMLParagraphElement>(null);
 
@@ -35,7 +35,7 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
   }
 
   const addBoard = () => {
-    const isTitleEmpty = taskTitle === "";
+    const isTitleEmpty = boardTitle === "";
     const content = modalContent.current;
 
     const createColumnsData = () => {
@@ -46,7 +46,7 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
 
     if (!isTitleEmpty && !checkIfSubItemsEmpty(modalContent)) {
       const newBoard: BoardType = {
-        name: taskTitle,
+        name: boardTitle,
         columns: createColumnsData(),
       };
 
@@ -60,12 +60,12 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
     } else {
       if (isTitleEmpty) {
         content
-          ?.querySelector("#taskTitle + .titleError")
+          ?.querySelector("#boardTitle + .titleError")
           ?.classList.remove("hidden");
 
-        content?.querySelector("#taskTitle")?.classList.add("!border-red-500");
+        content?.querySelector("#boardTitle")?.classList.add("!border-red-500");
         content
-          ?.querySelector("#taskTitle")
+          ?.querySelector("#boardTitle")
           ?.classList.add("focus:outline-red-500");
       }
 
@@ -78,10 +78,12 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
   const addColumn = () => {
     const content = modalContent.current;
 
-    highlightEmptyField(tasksContainer);
+    highlightEmptyField(columnsListContainer);
     if (!checkIfSubItemsEmpty(modalContent)) {
       setColumns([...columns, ""]);
-      content?.querySelector("#taskTitle")?.classList.remove("!border-red-500");
+      content
+        ?.querySelector("#boardTitle")
+        ?.classList.remove("!border-red-500");
     }
   };
 
@@ -124,10 +126,10 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
         className="relative z-10 mb-5 mt-2 h-10 w-full rounded border border-slate-300 bg-transparent p-3 text-black placeholder:text-medium-text placeholder:text-placeholder"
         placeholder={"e.g Web Design"}
         onChange={(e) => {
-          setTaskTitle(e.target.value);
+          setBoardTitle(e.target.value);
           isFieldEmpty(e, errorMessage);
         }}
-        id="taskTitle"
+        id="boardTitle"
       />
       <p
         ref={errorMessage}
@@ -141,7 +143,7 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
       </p>
 
       <div
-        ref={tasksContainer}
+        ref={columnsListContainer}
         className="max-h-[220px] overflow-auto"
         id="columns"
       >

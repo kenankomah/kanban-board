@@ -5,7 +5,7 @@ import {
   checkIfSubItemsEmpty,
   highlightEmptyField,
   isFieldEmpty,
-} from "./utils";
+} from "../utils";
 
 import Subtasks from "./subtasks";
 import DropdownMenu from "../dropdownMenu";

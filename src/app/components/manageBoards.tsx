@@ -44,35 +44,32 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
       });
     };
 
-    if (!isTitleEmpty && !checkIfSubItemsEmpty(modalContent)) {
-      const newBoard: BoardType = {
-        name: boardTitle,
-        columns: createColumnsData(),
-      };
+    if (isTitleEmpty && checkIfSubItemsEmpty(modalContent)) {
+      content
+        ?.querySelector("#boardTitle + .titleError")
+        ?.classList.remove("hidden");
 
-      setProjects({
-        ...projects,
-        boards: [...projects.boards, newBoard],
-      });
+      content?.querySelector("#boardTitle")?.classList.add("!border-red-500");
+      content
+        ?.querySelector("#boardTitle")
+        ?.classList.add("focus:outline-red-500");
 
-      setBoardIndex(projects.boards.length);
-      setIsModalOpen(false);
-    } else {
-      if (isTitleEmpty) {
-        content
-          ?.querySelector("#boardTitle + .titleError")
-          ?.classList.remove("hidden");
+      highlightEmptyField(modalContent);
 
-        content?.querySelector("#boardTitle")?.classList.add("!border-red-500");
-        content
-          ?.querySelector("#boardTitle")
-          ?.classList.add("focus:outline-red-500");
-      }
-
-      if (checkIfSubItemsEmpty(modalContent)) {
-        highlightEmptyField(modalContent);
-      }
+      return;
     }
+    const newBoard: BoardType = {
+      name: boardTitle,
+      columns: createColumnsData(),
+    };
+
+    setProjects({
+      ...projects,
+      boards: [...projects.boards, newBoard],
+    });
+
+    setBoardIndex(projects.boards.length);
+    setIsModalOpen(false);
   };
 
   const addColumn = () => {

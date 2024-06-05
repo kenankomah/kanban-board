@@ -1,37 +1,16 @@
-import { useContext, useState } from "react";
+import { useContext } from "react";
 import { ProjectsData } from "../../layout";
 import Column from "./column";
 import { ColumnType } from "../../types";
-import Modal from "../modal";
 
 function Columns() {
-  const {
-    projects,
-    setProjects,
-    boardIndex,
-    setBoardIndex,
-    isModalOpen,
-    setIsModalOpen,
-    sidebarHidden,
-  } = useContext(ProjectsData);
+  const { projects, boardIndex, sidebarHidden } = useContext(ProjectsData);
 
   const columns = projects.boards[boardIndex].columns;
 
   const hiddenSidebarStyles = sidebarHidden
     ? "tablet:w-[calc(100vw-20px)]"
     : "tablet:w-[calc(100vw-320px)]";
-
-  // const addColumn = () => {
-  //   const newColumn = {
-  //     name: "New Column",
-  //     tasks: [],
-  //   };
-
-  //   const updatedProjects = { ...projects };
-  //   const columns = updatedProjects.boards[boardIndex].columns;
-  //   columns.push(newColumn);
-  //   setProjects(updatedProjects);
-  // }
 
   return (
     <div

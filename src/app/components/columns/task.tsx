@@ -4,7 +4,7 @@ import Modal from "../modal";
 import TaskDetails from "./taskDetails";
 import { completedSubtasks } from "./utils";
 import ManageTasks from "../manageTasks/manageTasks";
-import DeleteTask from "./deleteTask";
+import DeleteItem from "../deleteItem";
 
 function Task({
   task,
@@ -44,11 +44,12 @@ function Task({
       </Modal>
 
       <Modal show={openDeleteModal} setIsModalOpen={setOpenDeleteModal}>
-        <DeleteTask
+        <DeleteItem
           show={setOpenDeleteModal}
           taskIndex={taskIndex}
           columnIndex={columnIndex}
           title={task.title}
+          taskMode={true}
         />
       </Modal>
 

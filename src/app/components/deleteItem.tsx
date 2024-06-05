@@ -1,16 +1,18 @@
 import { useContext } from "react";
-import { ProjectsData } from "../../layout";
-import { ProjectsType } from "../../types";
-function DeleteTask({
+import { ProjectsData } from "../layout";
+import { ProjectsType } from "../types";
+function DeleteItem({
   show,
-  taskIndex,
-  columnIndex,
+  taskIndex = 0,
+  columnIndex = 0,
   title,
+  taskMode,
 }: {
   show: Function;
-  taskIndex: number;
-  columnIndex: number;
-  title: string;
+  taskIndex?: number;
+  columnIndex?: number;
+  title?: string;
+  taskMode?: boolean;
 }) {
   const {
     projects,
@@ -21,11 +23,19 @@ function DeleteTask({
 
   const deleteTask = () => {
     const updatedProjects = { ...projects };
-    const startingColumn =
+    const targetColumn =
       updatedProjects.boards[boardIndex].columns[columnIndex].tasks;
-    startingColumn.splice(taskIndex, 1);
+    targetColumn.splice(taskIndex, 1);
     setProjects(updatedProjects);
   };
+
+  const deleteBoard = () => {
+    const updatedProjects = { ...projects };
+    updatedProjects.boards.splice(boardIndex, 1);
+    setProjects(updatedProjects);
+  };
+
+  const deleteFunction = taskMode ? deleteTask : deleteBoard;
 
   return (
     <div className="flex h-[230px] w-[480px] flex-col justify-between rounded-[5px] bg-menuBackground px-7 py-8 text-greyText">
@@ -38,7 +48,7 @@ function DeleteTask({
 
       <div className="flex justify-between">
         <button
-          onClick={deleteTask}
+          onClick={deleteFunction}
           type="button"
           className="mt-4 h-[40px] w-[200px] rounded-full bg-[#ea5555] px-4 py-2 text-white hover:bg-[#ff9898]"
         >
@@ -58,4 +68,4 @@ function DeleteTask({
   );
 }
 
-export default DeleteTask;
+export default DeleteItem;

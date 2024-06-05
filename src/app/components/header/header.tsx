@@ -4,13 +4,14 @@ import Modal from "../modal";
 import ManageTasks from "../manageTasks/manageTasks";
 import KebabMenuList from "../kebabMenuList";
 import ManageBoardModal from "../manageBoards";
+import DeleteItem from "../deleteItem";
 
 function Header() {
   const [openModal, setOpenModal] = useState(false);
   const [showKebabMenu, setShowKebabMenu] = useState(false);
   const [openEditModal, setOpenEditModal] = useState(false);
   const [openDeleteModal, setOpenDeleteModal] = useState(false);
-  // const { setIsModalOpen } = useContext(ProjectsData);
+
   const { projects, boardIndex, sidebarHidden } = useContext(ProjectsData);
 
   const showLogoOnHeader = sidebarHidden ? "tablet:block" : "tablet:hidden";
@@ -24,7 +25,7 @@ function Header() {
         <ManageBoardModal setIsModalOpen={setOpenEditModal} editMode={true} />
       </Modal>
       <Modal show={openDeleteModal} setIsModalOpen={setOpenDeleteModal}>
-        <div className="h-40 w-40 bg-white">Delete modal</div>
+        <DeleteItem show={setOpenDeleteModal} />
       </Modal>
       <div className="flex">
         <div

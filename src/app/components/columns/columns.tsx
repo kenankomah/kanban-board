@@ -39,7 +39,13 @@ function Columns() {
       className={` ml-4 mt-6 flex h-[100vh] w-[95vw] overflow-auto tablet:h-[calc(100vh-128px)] ${hiddenSidebarStyles}`}
     >
       {columns.map((column: ColumnType, index: number) => {
-        return <Column key={column.name} column={column} columnIndex={index} />;
+        return (
+          <Column
+            key={`${column.name}${index}`}
+            column={column}
+            columnIndex={index}
+          />
+        );
       })}
     </div>
   );

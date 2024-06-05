@@ -1,5 +1,5 @@
 import CustomButton from "./customButton";
-import { BoardType, ButtonProps } from "../types";
+import { BoardType, ButtonProps, ColumnType } from "../types";
 import Column from "./subitem";
 import { useContext, useRef, useState } from "react";
 import {
@@ -15,9 +15,19 @@ interface ManageBoardModalProps {
 }
 
 function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
-  const [boardTitle, setBoardTitle] = useState("");
-  const [columns, setColumns] = useState<string[]>([""]);
-  const { projects, setProjects, setBoardIndex } = useContext(ProjectsData);
+  const { projects, setProjects, setBoardIndex, boardIndex } =
+    useContext(ProjectsData);
+
+  const columnNames = projects.boards[boardIndex].columns.map(
+    (column: ColumnType) => column.name,
+  );
+
+  const currentBoardName = editMode ? projects.boards[boardIndex].name : "";
+  const currentColumns = editMode ? columnNames : [""];
+
+  const [boardTitle, setBoardTitle] = useState(currentBoardName);
+  const [columns, setColumns] = useState<string[]>(currentColumns);
+
   const columnsListContainer = useRef<HTMLDivElement>(null);
   const modalContent = useRef<HTMLDivElement>(null);
   const errorMessage = useRef<HTMLParagraphElement>(null);
@@ -84,9 +94,27 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
     }
   };
 
+  const editBoard = () => {
+    const content = modalContent.current;
+
+    const updatedProjects = { ...projects };
+    const columnsArray = updatedProjects.boards[boardIndex].columns;
+    updatedProjects.boards[boardIndex].name = boardTitle;
+
+    updatedProjects.boards[boardIndex].columns = getColumns().map(
+      (column, i) => {
+        return { name: column, tasks: columnsArray[i]?.tasks || [] };
+      },
+    );
+
+    setProjects(updatedProjects);
+    setIsModalOpen(false);
+    console.log("updatedProjects", updatedProjects);
+  };
+
   const manageBoardButtonProps: ButtonProps = {
-    onClick: addBoard,
-    label: editMode ? "Save Changes" : "Add New Board",
+    onClick: editMode ? editBoard : addBoard,
+    label: editMode ? "Save Changes" : "Create New Board",
     bgColor: "bg-mainPurple",
     labelColor: "text-white",
     bgColorHover: "bg-mainPurpleHover",
@@ -109,12 +137,13 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
     }
   };
 
+  const modalTitle = editMode ? "Edit Board" : "Add New Board";
   return (
     <div
       ref={modalContent}
       className="relative max-h-[800px] w-[480px] rounded-[5px] bg-white p-6"
     >
-      <h2 className="text-lg font-bold text-black">Add New Board</h2>
+      <h2 className="text-lg font-bold text-black">{modalTitle}</h2>
       <p className="mt-3 text-medium-text font-medium text-greyText">
         Board Name
       </p>
@@ -122,6 +151,7 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
       <input
         className="relative z-10 mb-5 mt-2 h-10 w-full rounded border border-slate-300 bg-transparent p-3 text-black placeholder:text-medium-text placeholder:text-placeholder"
         placeholder={"e.g Web Design"}
+        value={boardTitle}
         onChange={(e) => {
           setBoardTitle(e.target.value);
           isFieldEmpty(e, errorMessage);

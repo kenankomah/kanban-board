@@ -18,8 +18,13 @@ function DeleteItem({
     projects,
     setProjects,
     boardIndex,
-  }: { projects: ProjectsType; setProjects: Function; boardIndex: number } =
-    useContext(ProjectsData);
+    setBoardIndex,
+  }: {
+    projects: ProjectsType;
+    setProjects: Function;
+    boardIndex: number;
+    setBoardIndex: Function;
+  } = useContext(ProjectsData);
 
   const deleteTask = () => {
     const updatedProjects = { ...projects };
@@ -33,17 +38,27 @@ function DeleteItem({
     const updatedProjects = { ...projects };
     updatedProjects.boards.splice(boardIndex, 1);
     setProjects(updatedProjects);
+    setBoardIndex(0);
+    show(false);
   };
 
+  const boardTitle = projects.boards[boardIndex].name;
   const deleteFunction = taskMode ? deleteTask : deleteBoard;
+  const deleteMessage = taskMode
+    ? `task and its
+  subtasks? This action cannot be reversed.`
+    : `board? This action will remove all columns and tasks and cannot be reversed?`;
+
+  const deletedItemName = taskMode ? title : boardTitle;
+  const modalTitle = taskMode ? "Delete this Task?" : "Delete this Board?";
 
   return (
     <div className="flex h-[230px] w-[480px] flex-col justify-between rounded-[5px] bg-menuBackground px-7 py-8 text-greyText">
-      <h2 className="text-lg font-bold text-[#ea5555]">Delete this Task?</h2>
+      <h2 className="text-lg font-bold text-[#ea5555]">{modalTitle}</h2>
       <p className="mt-4 text-[13px]">
         Are you sure you want to delete the
-        <span className="font-bold"> {`"${title}"`}</span> task and its
-        subtasks? This action cannot be reversed.
+        <span className="font-bold"> {`"${deletedItemName}" `}</span>
+        {deleteMessage}
       </p>
 
       <div className="flex justify-between">

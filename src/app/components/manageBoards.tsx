@@ -18,11 +18,11 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
   const { projects, setProjects, setBoardIndex, boardIndex } =
     useContext(ProjectsData);
 
-  const columnNames = projects.boards[boardIndex].columns.map(
+  const columnNames = projects.boards[boardIndex]?.columns.map(
     (column: ColumnType) => column.name,
   );
 
-  const currentBoardName = editMode ? projects.boards[boardIndex].name : "";
+  const currentBoardName = editMode ? projects.boards[boardIndex]?.name : "";
   const currentColumns = editMode ? columnNames : [""];
 
   const [boardTitle, setBoardTitle] = useState(currentBoardName);
@@ -54,7 +54,12 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
       });
     };
 
-    if (isTitleEmpty && checkIfSubItemsEmpty(modalContent)) {
+    const newBoard: BoardType = {
+      name: boardTitle,
+      columns: createColumnsData(),
+    };
+
+    if (isTitleEmpty || checkIfSubItemsEmpty(modalContent)) {
       content
         ?.querySelector("#boardTitle + .titleError")
         ?.classList.remove("hidden");
@@ -68,10 +73,6 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
 
       return;
     }
-    const newBoard: BoardType = {
-      name: boardTitle,
-      columns: createColumnsData(),
-    };
 
     setProjects({
       ...projects,

@@ -9,7 +9,8 @@ function Columns() {
   const { projects, boardIndex, sidebarHidden } = useContext(ProjectsData);
   const [openModal, setOpenModal] = useState(false);
 
-  const columns = projects.boards[boardIndex].columns;
+  const columns = projects.boards[boardIndex]?.columns;
+  const numberOfBoards = projects.boards.length;
 
   const hiddenSidebarStyles = sidebarHidden
     ? "tablet:w-[calc(100vw-20px)]"
@@ -23,7 +24,7 @@ function Columns() {
       <Modal show={openModal} setIsModalOpen={setOpenModal}>
         <ManageBoardModal setIsModalOpen={setOpenModal} editMode={true} />
       </Modal>
-      {columns.map((column: ColumnType, index: number) => {
+      {columns?.map((column: ColumnType, index: number) => {
         return (
           <Column
             key={`${column.name}${index}`}
@@ -32,7 +33,7 @@ function Columns() {
           />
         );
       })}
-      {columns.length ? (
+      {columns?.length ? (
         <div className="relative top-12 mx-3 flex min-h-[400px] w-[280px] min-w-[280px] items-center justify-center rounded-[5px] bg-gradient-to-b from-[#e4ebfa] to-[#f4f7fd]">
           <p
             onClick={() => setOpenModal(true)}
@@ -42,21 +43,23 @@ function Columns() {
           </p>
         </div>
       ) : (
-        <div className="flex h-full w-full items-center justify-center">
-          <div className="flex flex-col items-center justify-center">
-            <p className="text-center text-greyText">
-              This board is empty. Create a new column to get started
-            </p>
-            <button
-              onClick={() => setOpenModal(true)}
-              className="mx-3 mt-7 w-12 rounded-full bg-mainPurple text-white hover:bg-mainPurpleHover disabled:cursor-not-allowed disabled:opacity-25 mobile:h-8 mobile:w-12 tablet:h-12 tablet:w-[164px]"
-            >
-              <span className="hidden tablet:inline-block">
-                +Add New Column
-              </span>
-            </button>
+        !!numberOfBoards && (
+          <div className="flex h-full w-full items-center justify-center">
+            <div className="flex flex-col items-center justify-center">
+              <p className="text-center text-greyText">
+                This board is empty. Create a new column to get started
+              </p>
+              <button
+                onClick={() => setOpenModal(true)}
+                className="mx-3 mt-7 w-12 rounded-full bg-mainPurple text-white hover:bg-mainPurpleHover disabled:cursor-not-allowed disabled:opacity-25 mobile:h-8 mobile:w-12 tablet:h-12 tablet:w-[164px]"
+              >
+                <span className="hidden tablet:inline-block">
+                  +Add New Column
+                </span>
+              </button>
+            </div>
           </div>
-        </div>
+        )
       )}
     </div>
   );

@@ -20,6 +20,47 @@ function Task({
   const [openDeleteModal, setOpenDeleteModal] = useState(false);
   const totalSubtasks = task.subtasks.length;
 
+  const handleDragStart = (event: React.DragEvent<HTMLDivElement>) => {
+    event.dataTransfer.setData("text/plain", JSON.stringify(task));
+    event.currentTarget.classList.add("dragging");
+  };
+
+  // const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+  //   event.preventDefault();
+  //   console.log("Dragged Over Task:", task);
+  // };
+
+  const handleDragEnd = (event: React.DragEvent<HTMLDivElement>) => {
+    event.currentTarget.classList.remove("dragging");
+  };
+
+  const handleDroppedTask = (updatedTask: TaskType) => {
+    // Perform the necessary logic for handling the dropped task
+    // For example, you can update the task's columnIndex and taskIndex
+    // Update the task's columnIndex and taskIndex
+    // const updatedTaskList = [...columnList];
+    // updatedTaskList[columnIndex].tasks.splice(taskIndex + 1, 0, updatedTask);
+    // setColumnList(updatedTaskList);
+  };
+
+  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const droppedTask = JSON.parse(event.dataTransfer.getData("text/plain"));
+
+    // Perform the necessary logic for handling the dropped task
+    // For example, you can update the task's columnIndex and taskIndex
+    const updatedTask = {
+      ...droppedTask,
+      columnIndex,
+      taskIndex: taskIndex + 1,
+    };
+
+    // Call a function to handle the dropped task
+    handleDroppedTask(updatedTask);
+
+    // console.log("Dropped Task:", droppedTask);
+  };
+
   return (
     <>
       <Modal show={openModal} setIsModalOpen={setOpenModal}>
@@ -55,14 +96,21 @@ function Task({
 
       <div
         onClick={() => setOpenModal(true)}
-        className="hover:text-m my-6 cursor-pointer rounded-lg bg-white p-4 font-bold drop-shadow-md  transition-all duration-500 ease-in-out last:mb-20 hover:text-mainPurple hover:shadow-lg"
+        onDragStart={handleDragStart}
+        //// onDragOver={handleDragOver}
+        onDragEnd={handleDragEnd}
+        onDrop={handleDrop}
+        draggable
+        className="task hover:text-m my-6 cursor-pointer rounded-lg bg-white p-4 font-bold drop-shadow-md transition-all duration-500 ease-in-out last:mb-20 hover:text-mainPurple hover:shadow-lg"
         key={task.title}
       >
         <p className="max-h-40 w-[calc(100%-15px)] overflow-auto text-[15px]">
           {task.title}
         </p>
         <div className="flex items-center justify-between">
-          <p className="mt-1 text-xs text-greyText">{`${completedSubtasks(task)} of ${totalSubtasks} subtasks`}</p>
+          <p className="mt-1 text-xs text-greyText">{`${completedSubtasks(
+            task,
+          )} of ${totalSubtasks} subtasks`}</p>
         </div>
       </div>
     </>

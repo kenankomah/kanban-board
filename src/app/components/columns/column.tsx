@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import Task from "./task";
 import { ColumnType } from "../../types";
 
@@ -18,6 +18,45 @@ function Column({
 
   const columnColor = columnColorArray[columnIndex % columnColorArray.length];
 
+  useEffect(() => {
+    const droppables = document.querySelectorAll(".swim-lane");
+    // console.log("Droppables:", droppables);
+    droppables.forEach((zone) => {
+      zone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+
+        const bottomTask = insertAboveTask(zone, e.clientY);
+        const curTask = document.querySelector(".dragging");
+
+        if (!bottomTask) {
+          zone.appendChild(curTask);
+        } else {
+          zone.insertBefore(curTask, bottomTask);
+        }
+      });
+    });
+
+    const insertAboveTask = (zone, mouseY) => {
+      const els = zone.querySelectorAll(".task:not(.dragging)");
+
+      let closestTask = null;
+      let closestOffset = Number.NEGATIVE_INFINITY;
+
+      els.forEach((task) => {
+        const { top } = task.getBoundingClientRect();
+
+        const offset = mouseY - top;
+
+        if (offset < 0 && offset > closestOffset) {
+          closestOffset = offset;
+          closestTask = task;
+        }
+      });
+
+      return closestTask;
+    };
+  }, []);
+
   return (
     <div className="mx-3 w-[280px] min-w-[280px]">
       <div className="flex items-center">
@@ -26,7 +65,7 @@ function Column({
         ></div>
         <p className="text-[15px] font-medium uppercase text-greyText">{`${column?.name} (${column?.tasks?.length})`}</p>
       </div>
-      <div className="pb-1">
+      <div className="swim-lane pb-1">
         {column.tasks.map((task, index) => {
           return (
             <Task

@@ -65,6 +65,7 @@ function ManageTasks({
   const addTask = () => {
     const isTitleEmpty = taskTitle === "";
     const content = modalContent.current;
+    // console.log("projects", projects);
     if (!checkIfSubItemsEmpty(modalContent) && !isTitleEmpty) {
       const subtasksList = getSubtasks().filter(
         (subtask) => subtask.title !== "",

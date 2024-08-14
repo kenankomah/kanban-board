@@ -482,7 +482,7 @@
       "name": "Marketing Plan",
       "columns": [
         {
-          "name": "Todo",
+          "name": "Todoo",
           "tasks": [
             {
               "title": "Plan Product Hunt launch",
@@ -560,11 +560,43 @@
           ]
         },
         {
-          "name": "Doing",
-          "tasks": []
+          "name": "Doingg",
+          "tasks": [
+            {
+              "title": "Plan Product Hunt launch",
+              "description": "",
+              "status": "Todo",
+              "subtasks": [
+                {
+                  "title": "Find hunter",
+                  "isCompleted": false
+                },
+                {
+                  "title": "Gather assets",
+                  "isCompleted": false
+                },
+                {
+                  "title": "Draft product page",
+                  "isCompleted": false
+                },
+                {
+                  "title": "Notify customers",
+                  "isCompleted": false
+                },
+                {
+                  "title": "Notify network",
+                  "isCompleted": false
+                },
+                {
+                  "title": "Launch!",
+                  "isCompleted": false
+                }
+              ]
+            }
+          ]
         },
         {
-          "name": "Done",
+          "name": "Doneeee",
           "tasks": []
         }
       ]

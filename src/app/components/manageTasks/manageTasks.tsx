@@ -62,10 +62,27 @@ function ManageTasks({
     });
   }
 
+  const SubItemsFilled = () => {
+    const isTitleEmpty = taskTitle === "";
+    const content = modalContent.current;
+    highlightEmptyField(modalContent);
+
+    if (isTitleEmpty) {
+      content
+        ?.querySelector("#taskTitle + .titleError")
+        ?.classList.remove("hidden");
+
+      content?.querySelector("#taskTitle")?.classList.add("!border-red-500");
+      content
+        ?.querySelector("#taskTitle")
+        ?.classList.add("focus:outline-red-500");
+    }
+  };
+
   const addTask = () => {
     const isTitleEmpty = taskTitle === "";
     const content = modalContent.current;
-    // console.log("projects", projects);
+
     if (!checkIfSubItemsEmpty(modalContent) && !isTitleEmpty) {
       const subtasksList = getSubtasks().filter(
         (subtask) => subtask.title !== "",
@@ -91,44 +108,42 @@ function ManageTasks({
       show(false);
       content?.querySelector("#taskTitle")?.classList.remove("!border-red-500");
     } else {
-      highlightEmptyField(modalContent);
-
-      if (isTitleEmpty) {
-        content
-          ?.querySelector("#taskTitle + .titleError")
-          ?.classList.remove("hidden");
-
-        content?.querySelector("#taskTitle")?.classList.add("!border-red-500");
-        content
-          ?.querySelector("#taskTitle")
-          ?.classList.add("focus:outline-red-500");
-      }
+      SubItemsFilled();
     }
   };
 
   const editTask = () => {
-    const updatedProjects = { ...projects };
-    const editedTask =
-      updatedProjects.boards[boardIndex].columns[columnIndex].tasks[taskIndex];
+    const isTitleEmpty = taskTitle === "";
+    const content = modalContent.current;
 
-    editedTask.title = taskTitle;
-    editedTask.description = taskDescription;
-    editedTask.status = selectedColumnName;
-    editedTask.subtasks = getSubtasks();
+    if (!checkIfSubItemsEmpty(modalContent) && !isTitleEmpty) {
+      const updatedProjects = { ...projects };
+      const editedTask =
+        updatedProjects.boards[boardIndex].columns[columnIndex].tasks[
+          taskIndex
+        ];
 
-    if (initialColumnName !== selectedColumnName) {
-      const startingColumn =
-        updatedProjects.boards[boardIndex].columns[columnIndex].tasks;
+      editedTask.title = taskTitle;
+      editedTask.description = taskDescription;
+      editedTask.status = selectedColumnName;
+      editedTask.subtasks = getSubtasks();
 
-      const destinationColumn =
-        updatedProjects.boards[boardIndex].columns[selectedColumnIndex].tasks;
+      if (initialColumnName !== selectedColumnName) {
+        const startingColumn =
+          updatedProjects.boards[boardIndex].columns[columnIndex].tasks;
 
-      startingColumn.splice(taskIndex, 1);
-      destinationColumn.push(editedTask);
+        const destinationColumn =
+          updatedProjects.boards[boardIndex].columns[selectedColumnIndex].tasks;
+
+        startingColumn.splice(taskIndex, 1);
+        destinationColumn.push(editedTask);
+      }
+
+      setProjects(updatedProjects);
+      show(false);
+    } else {
+      SubItemsFilled();
     }
-
-    setProjects(updatedProjects);
-    show(false);
   };
 
   const modalTitle = editMode ? "Edit Task" : "Add New Task";

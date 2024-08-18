@@ -60,14 +60,16 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
     };
 
     if (isTitleEmpty || checkIfSubItemsEmpty(modalContent)) {
-      content
-        ?.querySelector("#boardTitle + .titleError")
-        ?.classList.remove("hidden");
+      if (isTitleEmpty) {
+        content
+          ?.querySelector("#boardTitle + .titleError")
+          ?.classList.remove("hidden");
 
-      content?.querySelector("#boardTitle")?.classList.add("!border-red-500");
-      content
-        ?.querySelector("#boardTitle")
-        ?.classList.add("focus:outline-red-500");
+        content?.querySelector("#boardTitle")?.classList.add("!border-red-500");
+        content
+          ?.querySelector("#boardTitle")
+          ?.classList.add("focus:outline-red-500");
+      }
 
       highlightEmptyField(modalContent);
 
@@ -110,7 +112,7 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
 
     setProjects(updatedProjects);
     setIsModalOpen(false);
-    console.log("updatedProjects", updatedProjects);
+    // console.log("updatedProjects", updatedProjects);
   };
 
   const manageBoardButtonProps: ButtonProps = {

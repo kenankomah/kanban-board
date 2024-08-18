@@ -44,6 +44,22 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
     });
   }
 
+  const emptyTitleCheck = (
+    isTitleEmpty: boolean,
+    content: HTMLDivElement | null,
+  ) => {
+    if (isTitleEmpty) {
+      content
+        ?.querySelector("#boardTitle + .titleError")
+        ?.classList.remove("hidden");
+
+      content?.querySelector("#boardTitle")?.classList.add("!border-red-500");
+      content
+        ?.querySelector("#boardTitle")
+        ?.classList.add("focus:outline-red-500");
+    }
+  };
+
   const addBoard = () => {
     const isTitleEmpty = boardTitle === "";
     const content = modalContent.current;
@@ -60,17 +76,7 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
     };
 
     if (isTitleEmpty || checkIfSubItemsEmpty(modalContent)) {
-      if (isTitleEmpty) {
-        content
-          ?.querySelector("#boardTitle + .titleError")
-          ?.classList.remove("hidden");
-
-        content?.querySelector("#boardTitle")?.classList.add("!border-red-500");
-        content
-          ?.querySelector("#boardTitle")
-          ?.classList.add("focus:outline-red-500");
-      }
-
+      emptyTitleCheck(isTitleEmpty, content);
       highlightEmptyField(modalContent);
 
       return;
@@ -87,6 +93,9 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
 
   const addColumn = () => {
     const content = modalContent.current;
+    const boardTitle = content?.querySelector(
+      "#boardTitle",
+    ) as HTMLInputElement;
 
     highlightEmptyField(columnsListContainer);
     if (!checkIfSubItemsEmpty(modalContent)) {
@@ -95,10 +104,19 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
         ?.querySelector("#boardTitle")
         ?.classList.remove("!border-red-500");
     }
+
+    if (boardTitle?.value === "") {
+      boardTitle?.classList.add("!border-red-500");
+      content?.querySelector(".titleError")?.classList.remove("hidden");
+    } else {
+      boardTitle?.classList.remove("!border-red-500");
+      content?.querySelector(".titleError")?.classList.add("hidden");
+    }
   };
 
   const editBoard = () => {
-    const content = modalContent.current;
+    const content: HTMLDivElement | null = modalContent.current;
+    const isTitleEmpty = boardTitle === "";
 
     const updatedProjects = { ...projects };
     const columnsArray = updatedProjects.boards[boardIndex].columns;
@@ -110,9 +128,15 @@ function ManageBoardModal({ setIsModalOpen, editMode }: ManageBoardModalProps) {
       },
     );
 
+    if (isTitleEmpty || checkIfSubItemsEmpty(modalContent)) {
+      emptyTitleCheck(isTitleEmpty, content);
+      highlightEmptyField(modalContent);
+
+      return;
+    }
+
     setProjects(updatedProjects);
     setIsModalOpen(false);
-    // console.log("updatedProjects", updatedProjects);
   };
 
   const manageBoardButtonProps: ButtonProps = {

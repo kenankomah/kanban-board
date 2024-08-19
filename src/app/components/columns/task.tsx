@@ -21,6 +21,7 @@ function Task({
   const totalSubtasks = task.subtasks.length;
 
   const handleDragStart = (event: React.DragEvent<HTMLDivElement>) => {
+    // console.log("Dragged Task:", task);
     event.dataTransfer.setData("text/plain", JSON.stringify(task));
     event.currentTarget.classList.add("dragging");
   };
@@ -30,7 +31,39 @@ function Task({
   //   console.log("Dragged Over Task:", task);
   // };
 
+  let updatedTaskIndex;
   const handleDragEnd = (event: React.DragEvent<HTMLDivElement>) => {
+    const cols = document.querySelector(".swim-lane:has(div.dragging)");
+    const swimLanes = document.querySelectorAll(".swim-lane");
+
+    let colIndex;
+    swimLanes.forEach((swimLane, i) => {
+      // console.log("Swim Lane:", swimLane);
+
+      if (swimLane.querySelector(".dragging")) {
+        console.log("iiiiii:", i);
+        colIndex = i;
+      }
+    });
+
+    //console.log("Swim Lanes:", swimLanes);
+
+    console.log("Col Index:", colIndex);
+
+    // console.log("Cols:", cols);
+
+    cols.querySelectorAll(".task").forEach((col, i) => {
+      // console.log("Colcol:", col);
+      if (col.classList.contains("dragging")) {
+        updatedTaskIndex = i;
+      }
+    });
+
+    console.log("Updated Task Index:", updatedTaskIndex);
+    // console.log("Task Index:", taskIndex);
+    document.querySelectorAll(".task").forEach((task) => {
+      task.classList.remove("dragging");
+    });
     event.currentTarget.classList.remove("dragging");
   };
 
@@ -54,6 +87,8 @@ function Task({
       columnIndex,
       taskIndex: taskIndex + 1,
     };
+
+    console.log("Updated Task:", updatedTask);
 
     // Call a function to handle the dropped task
     handleDroppedTask(updatedTask);

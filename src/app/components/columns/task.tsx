@@ -1,10 +1,11 @@
-import React, { useState } from "react";
-import { TaskType } from "../../types";
+import React, { useContext, useState } from "react";
+import { ProjectsType, TaskType } from "../../types";
 import Modal from "../modal";
 import TaskDetails from "./taskDetails";
 import { completedSubtasks } from "./utils";
 import ManageTasks from "../manageTasks/manageTasks";
 import DeleteItem from "../deleteItem";
+import { ProjectsData } from "@/app/layout";
 
 function Task({
   task,
@@ -18,6 +19,32 @@ function Task({
   const [openModal, setOpenModal] = useState(false);
   const [openEditModal, setOpenEditModal] = useState(false);
   const [openDeleteModal, setOpenDeleteModal] = useState(false);
+
+  const {
+    projects,
+    setProjects,
+    boardIndex,
+  }: { projects: ProjectsType; setProjects: Function; boardIndex: number } =
+    useContext(ProjectsData);
+
+  const deleteTask = () => {
+    const updatedProjects = { ...projects };
+    const targetColumn =
+      updatedProjects.boards[boardIndex].columns[columnIndex].tasks;
+    // console.log("targetColumn:", targetColumn);
+    targetColumn.splice(taskIndex, 1);
+    setProjects(updatedProjects);
+  };
+
+  const moveTask = (colIndex: number, updatedTaskIndex: number) => {
+    const updatedProjects = { ...projects };
+    const destinationColumn =
+      updatedProjects.boards[boardIndex].columns[colIndex].tasks;
+    // destinationColumn.push(task);
+    destinationColumn.splice(updatedTaskIndex, 0, task);
+    setProjects(updatedProjects);
+  };
+
   const totalSubtasks = task.subtasks.length;
 
   const handleDragStart = (event: React.DragEvent<HTMLDivElement>) => {
@@ -31,40 +58,42 @@ function Task({
   //   console.log("Dragged Over Task:", task);
   // };
 
-  let updatedTaskIndex;
   const handleDragEnd = (event: React.DragEvent<HTMLDivElement>) => {
+    let updatedTaskIndex;
     const cols = document.querySelector(".swim-lane:has(div.dragging)");
     const swimLanes = document.querySelectorAll(".swim-lane");
 
-    let colIndex;
+    let destinationColIndex;
     swimLanes.forEach((swimLane, i) => {
-      // console.log("Swim Lane:", swimLane);
-
       if (swimLane.querySelector(".dragging")) {
-        console.log("iiiiii:", i);
-        colIndex = i;
+        destinationColIndex = i;
       }
     });
 
-    //console.log("Swim Lanes:", swimLanes);
-
-    console.log("Col Index:", colIndex);
-
-    // console.log("Cols:", cols);
+    // console.log("Col Index:", destinationColIndex);
 
     cols.querySelectorAll(".task").forEach((col, i) => {
-      // console.log("Colcol:", col);
       if (col.classList.contains("dragging")) {
         updatedTaskIndex = i;
       }
     });
 
-    console.log("Updated Task Index:", updatedTaskIndex);
-    // console.log("Task Index:", taskIndex);
+    // console.log("Updated Task Index:", updatedTaskIndex);
+
+    // console.log("tasktasktask:", task);
+
     document.querySelectorAll(".task").forEach((task) => {
       task.classList.remove("dragging");
     });
     event.currentTarget.classList.remove("dragging");
+
+    deleteTask();
+
+    moveTask(destinationColIndex, updatedTaskIndex);
+
+    // console.log("original col:", columnIndex);
+    // console.log("original taskIndex:", taskIndex);
+    // console.log("projects:", projects);
   };
 
   const handleDroppedTask = (updatedTask: TaskType) => {
@@ -88,7 +117,7 @@ function Task({
       taskIndex: taskIndex + 1,
     };
 
-    console.log("Updated Task:", updatedTask);
+    // console.log("Updated Task:", updatedTask);
 
     // Call a function to handle the dropped task
     handleDroppedTask(updatedTask);

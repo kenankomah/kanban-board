@@ -28,6 +28,9 @@ function Column({
         const bottomTask = insertAboveTask(zone, e.clientY);
         const curTask = document.querySelector(".dragging");
 
+        // console.log("Bottom Task:", bottomTask);
+        // console.log("Current Task:", curTask);
+
         if (!bottomTask) {
           zone.appendChild(curTask);
         } else {

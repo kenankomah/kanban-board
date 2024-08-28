@@ -11,6 +11,9 @@ function Columns() {
 
   const columns = projects.boards[boardIndex]?.columns;
   const numberOfBoards = projects.boards.length;
+  const boardName = projects.boards[boardIndex]?.name;
+
+  console.log("boards:", projects.boards[boardIndex]?.name);
 
   const hiddenSidebarStyles = sidebarHidden
     ? "tablet:w-[calc(100vw-20px)]"
@@ -27,7 +30,7 @@ function Columns() {
       {columns?.map((column: ColumnType, index: number) => {
         return (
           <Column
-            key={`${column.name}${index}`}
+            key={`${column.name}${index}${boardName}`}
             column={column}
             columnIndex={index}
           />

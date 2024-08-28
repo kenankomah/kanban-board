@@ -87,9 +87,9 @@ function Task({
     });
     event.currentTarget.classList.remove("dragging");
 
-    deleteTask();
+    // deleteTask();
 
-    moveTask(destinationColIndex, updatedTaskIndex);
+    // moveTask(destinationColIndex, updatedTaskIndex);
 
     // console.log("original col:", columnIndex);
     // console.log("original taskIndex:", taskIndex);

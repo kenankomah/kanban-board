@@ -1,11 +1,10 @@
-import React, { useContext, useState } from "react";
-import { ProjectsType, TaskType } from "../../types";
+import React, { useState } from "react";
+import { TaskType } from "../../types";
 import Modal from "../modal";
 import TaskDetails from "./taskDetails";
 import { completedSubtasks } from "./utils";
 import ManageTasks from "../manageTasks/manageTasks";
 import DeleteItem from "../deleteItem";
-import { ProjectsData } from "@/app/layout";
 
 function Task({
   task,
@@ -20,110 +19,7 @@ function Task({
   const [openEditModal, setOpenEditModal] = useState(false);
   const [openDeleteModal, setOpenDeleteModal] = useState(false);
 
-  const {
-    projects,
-    setProjects,
-    boardIndex,
-  }: { projects: ProjectsType; setProjects: Function; boardIndex: number } =
-    useContext(ProjectsData);
-
-  const deleteTask = () => {
-    const updatedProjects = { ...projects };
-    const targetColumn =
-      updatedProjects.boards[boardIndex].columns[columnIndex].tasks;
-    // console.log("targetColumn:", targetColumn);
-    targetColumn.splice(taskIndex, 1);
-    setProjects(updatedProjects);
-  };
-
-  const moveTask = (colIndex: number, updatedTaskIndex: number) => {
-    const updatedProjects = { ...projects };
-    const destinationColumn =
-      updatedProjects.boards[boardIndex].columns[colIndex].tasks;
-    // destinationColumn.push(task);
-    destinationColumn.splice(updatedTaskIndex, 0, task);
-    setProjects(updatedProjects);
-  };
-
   const totalSubtasks = task.subtasks.length;
-
-  const handleDragStart = (event: React.DragEvent<HTMLDivElement>) => {
-    // console.log("Dragged Task:", task);
-    event.dataTransfer.setData("text/plain", JSON.stringify(task));
-    event.currentTarget.classList.add("dragging");
-  };
-
-  // const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-  //   event.preventDefault();
-  //   console.log("Dragged Over Task:", task);
-  // };
-
-  const handleDragEnd = (event: React.DragEvent<HTMLDivElement>) => {
-    let updatedTaskIndex;
-    const cols = document.querySelector(".swim-lane:has(div.dragging)");
-    const swimLanes = document.querySelectorAll(".swim-lane");
-
-    let destinationColIndex;
-    swimLanes.forEach((swimLane, i) => {
-      if (swimLane.querySelector(".dragging")) {
-        destinationColIndex = i;
-      }
-    });
-
-    // console.log("Col Index:", destinationColIndex);
-
-    cols.querySelectorAll(".task").forEach((col, i) => {
-      if (col.classList.contains("dragging")) {
-        updatedTaskIndex = i;
-      }
-    });
-
-    // console.log("Updated Task Index:", updatedTaskIndex);
-
-    // console.log("tasktasktask:", task);
-
-    document.querySelectorAll(".task").forEach((task) => {
-      task.classList.remove("dragging");
-    });
-    event.currentTarget.classList.remove("dragging");
-
-    // deleteTask();
-
-    // moveTask(destinationColIndex, updatedTaskIndex);
-
-    // console.log("original col:", columnIndex);
-    // console.log("original taskIndex:", taskIndex);
-    // console.log("projects:", projects);
-  };
-
-  const handleDroppedTask = (updatedTask: TaskType) => {
-    // Perform the necessary logic for handling the dropped task
-    // For example, you can update the task's columnIndex and taskIndex
-    // Update the task's columnIndex and taskIndex
-    // const updatedTaskList = [...columnList];
-    // updatedTaskList[columnIndex].tasks.splice(taskIndex + 1, 0, updatedTask);
-    // setColumnList(updatedTaskList);
-  };
-
-  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const droppedTask = JSON.parse(event.dataTransfer.getData("text/plain"));
-
-    // Perform the necessary logic for handling the dropped task
-    // For example, you can update the task's columnIndex and taskIndex
-    const updatedTask = {
-      ...droppedTask,
-      columnIndex,
-      taskIndex: taskIndex + 1,
-    };
-
-    // console.log("Updated Task:", updatedTask);
-
-    // Call a function to handle the dropped task
-    handleDroppedTask(updatedTask);
-
-    // console.log("Dropped Task:", droppedTask);
-  };
 
   return (
     <>
@@ -160,11 +56,6 @@ function Task({
 
       <div
         onClick={() => setOpenModal(true)}
-        onDragStart={handleDragStart}
-        //// onDragOver={handleDragOver}
-        onDragEnd={handleDragEnd}
-        onDrop={handleDrop}
-        draggable
         className="task hover:text-m my-6 cursor-pointer rounded-lg bg-white p-4 font-bold drop-shadow-md transition-all duration-500 ease-in-out last:mb-20 hover:text-mainPurple hover:shadow-lg"
         key={task.title}
       >

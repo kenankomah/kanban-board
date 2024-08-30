@@ -63,17 +63,14 @@ function Task({
         {(provided, snapshot) => (
           <div
             onClick={() => setOpenModal(true)}
-            className="task hover:text-m my-6 cursor-pointer rounded-lg bg-white p-4 font-bold drop-shadow-md transition-all duration-500 ease-in-out last:mb-20 hover:text-mainPurple hover:shadow-lg"
+            className="task hover:text-m my-6 cursor-grab rounded-lg bg-white p-4 font-bold drop-shadow-md transition-all duration-500 ease-in-out last:mb-20 hover:text-mainPurple hover:shadow-lg"
             key={task.title + taskIndex}
             ref={provided.innerRef}
             {...provided.draggableProps}
             {...provided.dragHandleProps}
             draggable={snapshot.isDragging}
-            // style={{
-            //   ...provided.draggableProps.style,
-            // }}
           >
-            <p className="max-h-40 w-[calc(100%-15px)] overflow-auto text-[15px]">
+            <p className="max-h-40 w-[calc(100%-15px)] cursor-pointer overflow-auto text-[15px]">
               {task.title}
             </p>
             <div className="flex items-center justify-between">

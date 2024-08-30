@@ -46,7 +46,7 @@ function Column({
             <p className="text-[15px] font-medium uppercase text-greyText">{`${column?.name} (${column?.tasks?.length})`}</p>
           </div>
           <div
-            className="swim-lane pb-1"
+            className="swim-lane min-h-[500px] pb-1"
             ref={provided.innerRef}
             {...provided.droppableProps}
           >

@@ -37,9 +37,7 @@ function Column({
 
   return (
     <Droppable droppableId={columnId}>
-      {(provided, snapshot) => (
-        // console.log("provided", provided),
-        // console.log("snapshot", snapshot),
+      {(provided) => (
         <div className="mx-3 w-[280px] min-w-[280px]">
           <div className="flex items-center">
             <div
@@ -51,8 +49,6 @@ function Column({
             className="swim-lane pb-1"
             ref={provided.innerRef}
             {...provided.droppableProps}
-            // isDraggingOver={snapshot.isDraggingOver}
-            // data-isdraggingover={snapshot.isDraggingOver}
           >
             {column.tasks.map((task, index) => {
               return (

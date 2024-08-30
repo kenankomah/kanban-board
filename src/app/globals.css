@@ -33,12 +33,8 @@
   background: #635fc7;
 }
 
-.task:active {
-  /* cursor: grabbing; */
-}
-
-.dragging {
+div[draggable="true"] {
   border: 2px dashed black;
   transition: all 0.8s;
-  opacity: 0.3;
+  background-color: #e0deff;
 }

@@ -21,7 +21,6 @@ function Task({
   const [openDeleteModal, setOpenDeleteModal] = useState(false);
 
   const totalSubtasks = task.subtasks.length;
-
   const taskId = taskIndex.toString();
 
   return (
@@ -62,30 +61,27 @@ function Task({
         key={taskId}
       >
         {(provided, snapshot) => (
-          console.log("provided", provided),
-          console.log("snapshot", snapshot),
-          (
-            <div
-              onClick={() => setOpenModal(true)}
-              className="task hover:text-m my-6 cursor-pointer rounded-lg bg-white p-4 font-bold drop-shadow-md transition-all duration-500 ease-in-out last:mb-20 hover:text-mainPurple hover:shadow-lg"
-              key={task.title + taskIndex}
-              ref={provided.innerRef}
-              {...provided.draggableProps}
-              {...provided.dragHandleProps}
-
-              // isDragging={snapshot.isDragging}
-              // draggable={true}
-            >
-              <p className="max-h-40 w-[calc(100%-15px)] overflow-auto text-[15px]">
-                {task.title}
-              </p>
-              <div className="flex items-center justify-between">
-                <p className="mt-1 text-xs text-greyText">{`${completedSubtasks(
-                  task,
-                )} of ${totalSubtasks} subtasks`}</p>
-              </div>
+          <div
+            onClick={() => setOpenModal(true)}
+            className="task hover:text-m my-6 cursor-pointer rounded-lg bg-white p-4 font-bold drop-shadow-md transition-all duration-500 ease-in-out last:mb-20 hover:text-mainPurple hover:shadow-lg"
+            key={task.title + taskIndex}
+            ref={provided.innerRef}
+            {...provided.draggableProps}
+            {...provided.dragHandleProps}
+            draggable={snapshot.isDragging}
+            // style={{
+            //   ...provided.draggableProps.style,
+            // }}
+          >
+            <p className="max-h-40 w-[calc(100%-15px)] overflow-auto text-[15px]">
+              {task.title}
+            </p>
+            <div className="flex items-center justify-between">
+              <p className="mt-1 text-xs text-greyText">{`${completedSubtasks(
+                task,
+              )} of ${totalSubtasks} subtasks`}</p>
             </div>
-          )
+          </div>
         )}
       </Draggable>
     </>

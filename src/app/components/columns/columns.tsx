@@ -7,23 +7,60 @@ import Modal from "../modal";
 import ManageBoardModal from "../manageBoards";
 
 function Columns() {
-  const { projects, boardIndex, sidebarHidden } = useContext(ProjectsData);
+  const { projects, boardIndex, sidebarHidden, setProjects } =
+    useContext(ProjectsData);
   const [openModal, setOpenModal] = useState(false);
 
   const columns = projects.boards[boardIndex]?.columns;
   const numberOfBoards = projects.boards.length;
   const boardName = projects.boards[boardIndex]?.name;
 
-  console.log("boards:", projects.boards[boardIndex]?.name);
-
   const hiddenSidebarStyles = sidebarHidden
     ? "tablet:w-[calc(100vw-20px)]"
     : "tablet:w-[calc(100vw-320px)]";
 
   const handleDragEnd = ({ source, destination }: DropResult) => {
-    console.log("source", source, "destination", destination);
+    const sourceColumnIndex = Number(source.droppableId);
+    const sourceTaskIndex = source.index;
+    const destinationColumnIndex = Number(destination?.droppableId);
+    const destinationTaskIndex = Number(destination?.index);
 
     // Make sure we have a valid destination
+    if (!destination) {
+      return;
+    }
+
+    // Make sure we're actually moving columns
+    if (
+      source.droppableId === destination.droppableId &&
+      source.index === destination.index
+    ) {
+      return;
+    }
+
+    const task = columns[sourceColumnIndex].tasks[sourceTaskIndex];
+    deleteTask(sourceColumnIndex, sourceTaskIndex);
+    moveTask(destinationColumnIndex, destinationTaskIndex, task);
+  };
+
+  const deleteTask = (sourceColumnIndex: number, sourceTaskIndex: number) => {
+    const updatedProjects = { ...projects };
+    const targetColumn =
+      updatedProjects.boards[boardIndex].columns[sourceColumnIndex].tasks;
+    targetColumn.splice(sourceTaskIndex, 1);
+    setProjects(updatedProjects);
+  };
+
+  const moveTask = (
+    destinationColumnIndex: number,
+    destinationTaskIndex: number,
+    task: any,
+  ) => {
+    const updatedProjects = { ...projects };
+    const destinationColumn =
+      updatedProjects.boards[boardIndex].columns[destinationColumnIndex]?.tasks;
+    destinationColumn?.splice(destinationTaskIndex, 0, task);
+    setProjects(updatedProjects);
   };
 
   return (

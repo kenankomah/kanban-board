@@ -41,6 +41,27 @@ export type Board = z.infer<typeof boardSchema>;
 export type Column = z.infer<typeof column>;
 export type Task = z.infer<typeof task>;
 export type Subtask = z.infer<typeof subtask>;
+export function getTaskProgress(task: Task) {
+  return {
+    completed: task.subtasks.filter((s) => s.isCompleted).length,
+    total: task.subtasks.length,
+  };
+}
+
+export function columnKey(name: string) {
+  return name.trim().normalize("NFKC").toLowerCase();
+}
+
+export function duplicateColumnIndex(names: string[]) {
+  const seen = new Set<string>();
+  return names.findIndex((name) => {
+    const key = columnKey(name);
+    if (key && seen.has(key)) return true;
+    seen.add(key);
+    return false;
+  });
+}
+
 export type BoardDraft = Pick<Board, "id" | "name"> & {
   columns: Pick<Column, "id" | "name">[];
 };
@@ -69,7 +90,8 @@ export function seedWorkspace(seed: typeof data): Workspace {
 export const initialWorkspace = seedWorkspace(data);
 
 export type Action =
-  | { type: "select" | "deleteBoard"; id: string }
+  | { type: "select"; id: string }
+  | { type: "deleteBoard"; id: string }
   | { type: "saveBoard"; board: BoardDraft }
   | { type: "saveTask"; task: Task; to: string }
   | { type: "move"; id: string; to: string; index?: number }
@@ -83,47 +105,91 @@ export function locate(board: Board, id: string) {
   }
 }
 
-function updateTasks(
-  board: Board,
-  action: Exclude<Action, { type: "select" | "deleteBoard" | "saveBoard" }>,
-): Board {
-  const id = action.type === "saveTask" ? action.task.id : action.id;
-  const previous = locate(board, id);
-  if (!previous && action.type !== "saveTask") return board;
-  const source = previous?.column;
-  const destination =
-    action.type === "move" || action.type === "saveTask"
-      ? board.columns.find((c) => c.id === action.to)
-      : source;
-  if (!destination) return board;
-  const task = action.type === "saveTask" ? action.task : previous?.task;
-  if (!task) return board;
-  const columns = board.columns.map((column) => {
-    if (column !== source && column !== destination) return column;
-    if (action.type === "toggle") {
-      const subtasks = task.subtasks.map((s) =>
-        s.id === action.subtaskId ? { ...s, isCompleted: !s.isCompleted } : s,
-      );
-      return {
-        ...column,
-        tasks: column.tasks.map((t) =>
-          t.id === id ? { ...task, subtasks } : t,
-        ),
+function saveBoard(state: Workspace, draft: BoardDraft): Workspace {
+  const previous = state.boards.find((b) => b.id === draft.id);
+  const tasksByColumn = new Map(previous?.columns.map((c) => [c.id, c.tasks]));
+  const board = {
+    ...draft,
+    columns: draft.columns.map((c) => ({
+      ...c,
+      tasks: tasksByColumn.get(c.id) ?? [],
+    })),
+  };
+  return {
+    activeId: board.id,
+    boards: previous
+      ? state.boards.map((b) => (b === previous ? board : b))
+      : [...state.boards, board],
+  };
+}
+
+function updateActive(
+  state: Workspace,
+  change: (board: Board) => Board,
+): Workspace {
+  const current = state.boards.find((b) => b.id === state.activeId);
+  if (!current) return state;
+  const updated = change(current);
+  return updated === current
+    ? state
+    : {
+        ...state,
+        boards: state.boards.map((b) => (b === current ? updated : b)),
       };
-    }
-    const tasks = column.tasks.filter((t) => t.id !== id);
-    if (column === destination && action.type !== "deleteTask") {
-      const defaultIndex =
-        source === destination
-          ? column.tasks.findIndex((t) => t.id === id)
-          : tasks.length;
-      const index =
-        action.type === "move" ? (action.index ?? defaultIndex) : defaultIndex;
-      tasks.splice(index, 0, task);
-    }
-    return { ...column, tasks };
-  });
-  return { ...board, columns };
+}
+
+function replaceTasks(board: Board, column: Column, tasks: Task[]): Board {
+  return {
+    ...board,
+    columns: board.columns.map((c) =>
+      c === column ? { ...column, tasks } : c,
+    ),
+  };
+}
+
+// A move supplies a destination index. An edit preserves position within its column.
+function placeTask(
+  board: Board,
+  task: Task,
+  to: string,
+  index?: number,
+): Board {
+  const destination = board.columns.find((c) => c.id === to);
+  if (!destination) return board;
+  const source = locate(board, task.id)?.column;
+  const same = source === destination;
+  const tasks = same
+    ? destination.tasks.filter((t) => t.id !== task.id)
+    : [...destination.tasks];
+  const position =
+    index ??
+    (same
+      ? destination.tasks.findIndex((t) => t.id === task.id)
+      : tasks.length);
+  tasks.splice(position, 0, task);
+  const result =
+    source && !same
+      ? replaceTasks(
+          board,
+          source,
+          source.tasks.filter((t) => t.id !== task.id),
+        )
+      : board;
+  return replaceTasks(result, destination, tasks);
+}
+
+function toggleSubtask(board: Board, id: string, subtaskId: string): Board {
+  const found = locate(board, id);
+  if (!found) return board;
+  const { task, column } = found;
+  const subtasks = task.subtasks.map((s) =>
+    s.id === subtaskId ? { ...s, isCompleted: !s.isCompleted } : s,
+  );
+  return replaceTasks(
+    board,
+    column,
+    column.tasks.map((t) => (t === task ? { ...task, subtasks } : t)),
+  );
 }
 
 export function reducer(state: Workspace, action: Action): Workspace {
@@ -142,29 +208,31 @@ export function reducer(state: Workspace, action: Action): Workspace {
             : state.activeId,
       };
     }
-    case "saveBoard": {
-      const draft = action.board;
-      const previous = state.boards.find((b) => b.id === draft.id);
-      const board = {
-        ...draft,
-        columns: draft.columns.map((c) => ({
-          ...c,
-          tasks: previous?.columns.find((old) => old.id === c.id)?.tasks ?? [],
-        })),
-      };
-      return {
-        activeId: board.id,
-        boards: previous
-          ? state.boards.map((b) => (b === previous ? board : b))
-          : [...state.boards, board],
-      };
-    }
+    case "saveBoard":
+      return saveBoard(state, action.board);
+    case "saveTask":
+      return updateActive(state, (b) => placeTask(b, action.task, action.to));
+    case "move":
+      return updateActive(state, (b) => {
+        const found = locate(b, action.id);
+        return found ? placeTask(b, found.task, action.to, action.index) : b;
+      });
+    case "deleteTask":
+      return updateActive(state, (b) => {
+        const found = locate(b, action.id);
+        return found
+          ? replaceTasks(
+              b,
+              found.column,
+              found.column.tasks.filter((t) => t.id !== action.id),
+            )
+          : b;
+      });
+    case "toggle":
+      return updateActive(state, (b) =>
+        toggleSubtask(b, action.id, action.subtaskId),
+      );
     default:
-      return {
-        ...state,
-        boards: state.boards.map((b) =>
-          b.id === state.activeId ? updateTasks(b, action) : b,
-        ),
-      };
+      return action satisfies never;
   }
 }

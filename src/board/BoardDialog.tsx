@@ -1,0 +1,173 @@
+import { BackupPanel } from "./BackupPanel";
+import { BoardList } from "./BoardList";
+import { Dialog } from "./Dialog";
+import { TaskDetails } from "./TaskDetails";
+import { BoardForm, TaskForm } from "./Forms";
+import { locate, type Board, type Task } from "./model";
+import { useWorkspaceActions, useWorkspace } from "./WorkspaceProvider";
+import type { Complete, Open, View } from "./useBoardDialog";
+
+const titles = {
+  backups: "Backups",
+  boards: "Boards",
+  "board-actions": "Board actions",
+  "create-board": "Add new board",
+  "edit-board": "Edit board",
+  "delete-board": "Delete board",
+  "create-task": "Add new task",
+  "edit-task": "Edit task",
+  "delete-task": "Delete task",
+  "view-task": "View task",
+} satisfies Record<View["type"], string>;
+
+function ConfirmDelete({
+  board,
+  task,
+  complete,
+  close,
+}: {
+  board: Board;
+  task?: Task;
+  complete: Complete;
+  close: () => void;
+}) {
+  const { dispatch } = useWorkspaceActions();
+  function remove() {
+    if (!task) {
+      dispatch({ type: "deleteBoard", id: board.id });
+      complete("Board deleted");
+      return;
+    }
+    const tasks = board.columns.flatMap((c) => c.tasks);
+    const index = tasks.indexOf(task);
+    const neighbor = tasks[index + 1] ?? tasks[index - 1];
+    dispatch({ type: "deleteTask", id: task.id });
+    complete("Task deleted", neighbor?.id);
+  }
+  return (
+    <>
+      <p>
+        Permanently delete “{task?.title ?? board.name}” and all its{" "}
+        {task ? "subtasks" : "columns and tasks"}?
+      </p>
+      <div className="row">
+        <button className="secondary" onClick={close}>
+          Cancel
+        </button>
+        <button className="danger" onClick={remove}>
+          Delete
+        </button>
+      </div>
+    </>
+  );
+}
+
+export function BoardDialog({
+  view,
+  open,
+  complete,
+}: {
+  view: View;
+  open: Open;
+  complete: Complete;
+}) {
+  const { board } = useWorkspace();
+  const close = () => open(null);
+  const found = board && "id" in view ? locate(board, view.id) : undefined;
+  function content() {
+    switch (view.type) {
+      case "backups":
+        return <BackupPanel done={() => complete("Boards imported")} />;
+      case "boards":
+        return <BoardList open={open} />;
+      case "create-board":
+        return <BoardForm close={() => complete("Board created")} />;
+      case "edit-board":
+        return (
+          board && (
+            <BoardForm board={board} close={() => complete("Board updated")} />
+          )
+        );
+      case "board-actions":
+        return (
+          <>
+            <button
+              className="secondary"
+              onClick={() => open({ type: "edit-board" })}
+            >
+              Edit board
+            </button>
+            <button
+              className="danger"
+              onClick={() => open({ type: "delete-board" })}
+            >
+              Delete board
+            </button>
+            <button
+              className="secondary"
+              onClick={() => open({ type: "backups" })}
+            >
+              Backups
+            </button>
+          </>
+        );
+      case "delete-board":
+        return (
+          board && (
+            <ConfirmDelete board={board} close={close} complete={complete} />
+          )
+        );
+      case "delete-task":
+        return (
+          board &&
+          found && (
+            <ConfirmDelete
+              board={board}
+              task={found.task}
+              close={close}
+              complete={complete}
+            />
+          )
+        );
+      case "create-task":
+        return board?.columns.length ? (
+          <TaskForm
+            board={board}
+            column={board.columns[0]}
+            complete={complete}
+          />
+        ) : null;
+      case "edit-task":
+        return (
+          board &&
+          found && <TaskForm board={board} {...found} complete={complete} />
+        );
+      case "view-task":
+        return (
+          board &&
+          found && (
+            <TaskDetails
+              board={board}
+              {...found}
+              open={open}
+              complete={complete}
+            />
+          )
+        );
+      default:
+        return view satisfies never;
+    }
+  }
+  return (
+    <Dialog
+      title={
+        view.type === "view-task" && found
+          ? found.task.title
+          : titles[view.type]
+      }
+      close={close}
+    >
+      {content()}
+    </Dialog>
+  );
+}

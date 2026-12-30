@@ -1,27 +1,42 @@
-import { useState, type FormEvent } from "react";
+import { columnKey, duplicateColumnIndex } from "./model";
+import { useDraftGuard } from "./Dialog";
+import type { Complete } from "./useBoardDialog";
+import { useRef, useLayoutEffect, useState, type FormEvent } from "react";
 import { type Board, type Task, type Subtask, type Column } from "./model";
-import { useWorkspace } from "./WorkspaceProvider";
+import { useWorkspaceActions } from "./WorkspaceProvider";
 
 type Row = { id: string; title: string };
 function Rows({
+  duplicate,
   label,
   rows,
   add,
   update,
   remove,
 }: {
+  duplicate?: number;
   label: string;
   rows: Row[];
   add: () => void;
   update: (id: string, value: string) => void;
   remove: (id: string) => void;
 }) {
+  const fields = useRef<HTMLFieldSetElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  function removeRow(index: number) {
+    const inputs = fields.current!.querySelectorAll("input");
+    const target = inputs[index + 1] ?? inputs[index - 1] ?? addButton.current;
+    remove(rows[index].id);
+    target?.focus();
+  }
   return (
-    <fieldset>
+    <fieldset ref={fields}>
       <legend>{label}s</legend>
       {rows.map(({ id, title }, index) => (
         <div className="row" key={id}>
           <input
+            aria-invalid={index === duplicate || undefined}
+            aria-describedby={index === duplicate ? "column-error" : undefined}
             aria-label={label + " " + (index + 1)}
             required
             pattern=".*\S.*"
@@ -33,13 +48,19 @@ function Rows({
             type="button"
             className="icon"
             aria-label={"Remove " + label + " " + (index + 1)}
-            onClick={() => remove(id)}
+            onClick={() => removeRow(index)}
           >
             ×
           </button>
         </div>
       ))}
-      <button type="button" className="secondary" onClick={add}>
+      {duplicate !== undefined && duplicate >= 0 && (
+        <p id="column-error" role="alert">
+          Choose a different name for column {duplicate + 1}. Column names must
+          be unique.
+        </p>
+      )}
+      <button ref={addButton} type="button" className="secondary" onClick={add}>
         + Add {label}
       </button>
     </fieldset>
@@ -53,21 +74,43 @@ export function BoardForm({
   board?: Board;
   close: () => void;
 }) {
-  const { dispatch } = useWorkspace();
+  const { dispatch } = useWorkspaceActions();
   const [name, setName] = useState(board?.name ?? "");
-  const [columns, setColumns] = useState<Row[]>(
+  const [initialColumns] = useState<Row[]>(
     () =>
       board?.columns.map(({ id, name }) => ({ id, title: name })) ?? [
         { id: crypto.randomUUID(), title: "" },
       ],
   );
+  const [columns, setColumns] = useState(initialColumns);
+  useDraftGuard(
+    name !== (board?.name ?? "") ||
+      columns.length !== initialColumns.length ||
+      columns.some(
+        (row, i) =>
+          row.id !== initialColumns[i].id ||
+          row.title !== initialColumns[i].title,
+      ),
+  );
+  const duplicate = duplicateColumnIndex(columns.map((row) => row.title));
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
   const [confirm, setConfirm] = useState(false);
+  const back = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (confirm) back.current?.focus();
+    else if (returning.current) {
+      saveButton.current?.focus();
+      returning.current = false;
+    }
+  }, [confirm]);
   const removed =
     board?.columns
       .filter((c) => !columns.some((row) => row.id === c.id))
       .reduce((sum, c) => sum + c.tasks.length, 0) ?? 0;
   function save(e: FormEvent) {
     e.preventDefault();
+    if (duplicate !== -1) return;
     if (removed && !confirm) {
       setConfirm(true);
       return;
@@ -84,7 +127,7 @@ export function BoardForm({
   }
   if (confirm)
     return (
-      <form onSubmit={save}>
+      <form key="confirm" onSubmit={save}>
         <p role="alert">
           Removing these columns will permanently delete {removed} task(s) and
           their subtasks.
@@ -92,7 +135,11 @@ export function BoardForm({
         <button
           type="button"
           className="secondary"
-          onClick={() => setConfirm(false)}
+          ref={back}
+          onClick={() => {
+            returning.current = true;
+            setConfirm(false);
+          }}
         >
           Go back
         </button>
@@ -113,6 +160,7 @@ export function BoardForm({
       </label>
       <Rows
         label="Column"
+        duplicate={duplicate}
         rows={columns}
         add={() =>
           setColumns([...columns, { id: crypto.randomUUID(), title: "" }])
@@ -122,7 +170,7 @@ export function BoardForm({
         }
         remove={(id) => setColumns(columns.filter((c) => c.id !== id))}
       />
-      <button className="primary">
+      <button className="primary" ref={saveButton} disabled={duplicate !== -1}>
         {board ? "Save changes" : "Create board"}
       </button>
     </form>
@@ -138,13 +186,17 @@ export function Status({
   value: string;
   change: (id: string) => void;
 }) {
+  const names = columns.map((c) => columnKey(c.name));
   return (
     <label>
       Status
       <select value={value} onChange={(e) => change(e.target.value)}>
-        {columns.map((c) => (
+        {columns.map((c, i) => (
           <option key={c.id} value={c.id}>
             {c.name}
+            {names.indexOf(names[i]) !== names.lastIndexOf(names[i])
+              ? " (column " + (i + 1) + ")"
+              : ""}
           </option>
         ))}
       </select>
@@ -156,31 +208,42 @@ export function TaskForm({
   board,
   task,
   column,
-  close,
+  complete,
 }: {
   board: Board;
   task?: Task;
   column: Column;
-  close: () => void;
+  complete: Complete;
 }) {
-  const { dispatch } = useWorkspace();
+  const { dispatch } = useWorkspaceActions();
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
   const [subtasks, setSubtasks] = useState<Subtask[]>(task?.subtasks ?? []);
   const [to, setTo] = useState(column.id);
+  const original = task?.subtasks ?? [];
+  useDraftGuard(
+    title !== (task?.title ?? "") ||
+      description !== (task?.description ?? "") ||
+      to !== column.id ||
+      subtasks.length !== original.length ||
+      subtasks.some(
+        (s, i) => s.id !== original[i].id || s.title !== original[i].title,
+      ),
+  );
   function save(e: FormEvent) {
     e.preventDefault();
+    const id = task?.id ?? crypto.randomUUID();
     dispatch({
       type: "saveTask",
       to,
       task: {
-        id: task?.id ?? crypto.randomUUID(),
+        id,
         title: title.trim(),
         description: description.trim(),
         subtasks: subtasks.map((s) => ({ ...s, title: s.title.trim() })),
       },
     });
-    close();
+    complete(task ? "Task updated" : "Task created", id);
   }
   return (
     <form onSubmit={save}>

@@ -1,199 +1,42 @@
 "use client";
-import { useState } from "react";
+import { useColumnPages } from "./useColumnPages";
+import { useRef, useLayoutEffect, useState } from "react";
+import { BoardList } from "./BoardList";
+import { BoardDialog } from "./BoardDialog";
+import { useBoardDialog } from "./useBoardDialog";
 import { useWorkspace, WorkspaceProvider } from "./WorkspaceProvider";
-import { locate } from "./model";
-import { Dialog } from "./Dialog";
-import { BoardForm, TaskForm, Status } from "./Forms";
-import { Columns, progress } from "./Columns";
-
-type View =
-  | {
-      type:
-        | "Boards"
-        | "Board actions"
-        | "Add new board"
-        | "Edit board"
-        | "Delete board"
-        | "Add new task";
-    }
-  | { type: "View task" | "Edit task" | "Delete task"; id: string };
-export type Open = (view: View | null) => void;
-
-function BoardList({ open }: { open: Open }) {
-  const { board, boards, dispatch } = useWorkspace();
-  return (
-    <nav aria-label="Project boards">
-      <h2>All boards ({boards.length})</h2>
-      {boards.map((b) => (
-        <button
-          key={b.id}
-          aria-current={board === b ? "page" : undefined}
-          onClick={() => {
-            dispatch({ type: "select", id: b.id });
-            open(null);
-          }}
-        >
-          {b.name}
-        </button>
-      ))}
-      <button
-        className="create"
-        onClick={() => open({ type: "Add new board" })}
-      >
-        + Create New Board
-      </button>
-    </nav>
-  );
-}
-
-function Overlay({ view, open }: { view: View; open: Open }) {
-  const { board, dispatch } = useWorkspace();
-  const close = () => open(null);
-  const found = board && "id" in view ? locate(board, view.id) : undefined;
-  const task = found?.task;
-  const title = view.type === "View task" && task ? task.title : view.type;
-  function content() {
-    switch (view.type) {
-      case "Boards":
-        return <BoardList open={open} />;
-      case "Add new board":
-        return <BoardForm close={close} />;
-      case "Edit board":
-        return <BoardForm board={board} close={close} />;
-      case "Board actions":
-        return (
-          <>
-            <button
-              className="secondary"
-              onClick={() => open({ type: "Edit board" })}
-            >
-              Edit board
-            </button>
-            <button
-              className="danger"
-              onClick={() => open({ type: "Delete board" })}
-            >
-              Delete board
-            </button>
-          </>
-        );
-      case "Delete board":
-      case "Delete task":
-        return (
-          <>
-            <p>
-              Permanently delete “{task?.title ?? board?.name}” and all its{" "}
-              {task ? "subtasks" : "columns and tasks"}?
-            </p>
-            <div className="row">
-              <button className="secondary" onClick={close}>
-                Cancel
-              </button>
-              <button
-                className="danger"
-                onClick={() => {
-                  if (task) dispatch({ type: "deleteTask", id: task.id });
-                  else if (board && view.type === "Delete board")
-                    dispatch({ type: "deleteBoard", id: board.id });
-                  close();
-                }}
-              >
-                Delete
-              </button>
-            </div>
-          </>
-        );
-      case "Add new task":
-      case "Edit task":
-        return (
-          board && (
-            <TaskForm
-              board={board}
-              task={task}
-              column={found?.column ?? board.columns[0]}
-              close={close}
-            />
-          )
-        );
-      case "View task":
-        return (
-          board &&
-          found &&
-          task && (
-            <>
-              {task.description && (
-                <p className="description">{task.description}</p>
-              )}
-              <fieldset>
-                <legend>{progress(task)}</legend>
-                {task.subtasks.map((s) => (
-                  <label className="check" key={s.id}>
-                    <input
-                      type="checkbox"
-                      checked={s.isCompleted}
-                      onChange={() =>
-                        dispatch({
-                          type: "toggle",
-                          id: task.id,
-                          subtaskId: s.id,
-                        })
-                      }
-                    />
-                    <span>{s.title}</span>
-                  </label>
-                ))}
-              </fieldset>
-              <Status
-                columns={board.columns}
-                value={found.column.id}
-                change={(to) => {
-                  dispatch({ type: "move", id: task.id, to });
-                  close();
-                }}
-              />
-              <div className="row">
-                <button
-                  className="secondary"
-                  onClick={() => open({ type: "Edit task", id: task.id })}
-                >
-                  Edit task
-                </button>
-                <button
-                  className="danger"
-                  onClick={() => open({ type: "Delete task", id: task.id })}
-                >
-                  Delete task
-                </button>
-              </div>
-            </>
-          )
-        );
-    }
-  }
-  return (
-    <Dialog title={title} close={close}>
-      {content()}
-    </Dialog>
-  );
-}
-
+import { Columns } from "./Columns";
 function BoardView() {
+  const { pages, showPage, reveal } = useColumnPages();
   const { board } = useWorkspace();
   const [hidden, setHidden] = useState(false);
-  const [view, open] = useState<View | null>(null);
+  const sidebarButton = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  function toggleSidebar() {
+    restoreFocus.current = true;
+    setHidden(!hidden);
+  }
+  useLayoutEffect(() => {
+    if (restoreFocus.current) {
+      sidebarButton.current?.focus();
+      restoreFocus.current = false;
+    }
+  }, [hidden]);
+  const { view, open, complete, announcement } = useBoardDialog(reveal);
   return (
     <>
       {hidden ? (
         <button
           className="reveal"
           aria-label="Show sidebar"
-          onClick={() => setHidden(false)}
+          ref={sidebarButton}
+          onClick={toggleSidebar}
         />
       ) : (
         <aside>
           <div className="brand" role="img" aria-label="Kanban" />
           <BoardList open={open} />
-          <button className="hide" onClick={() => setHidden(true)}>
+          <button className="hide" ref={sidebarButton} onClick={toggleSidebar}>
             Hide Sidebar
           </button>
         </aside>
@@ -204,14 +47,16 @@ function BoardView() {
           <button
             className="picker"
             aria-label="Choose board"
-            onClick={() => open({ type: "Boards" })}
+            onClick={() => open({ type: "boards" })}
           />
-          <h1>{board?.name ?? "Kanban"}</h1>
+          <h1 id="board-heading" tabIndex={-1}>
+            {board?.name ?? "Kanban"}
+          </h1>
           <button
             className="primary add"
             aria-label="Add new task"
             disabled={!board?.columns.length}
-            onClick={() => open({ type: "Add new task" })}
+            onClick={() => open({ type: "create-task" })}
           >
             +<span> Add New Task</span>
           </button>
@@ -219,12 +64,18 @@ function BoardView() {
             <button
               className="icon actions"
               aria-label="Board actions"
-              onClick={() => open({ type: "Board actions" })}
+              onClick={() => open({ type: "board-actions" })}
             />
           )}
         </header>
         {board?.columns.length ? (
-          <Columns key={board.id} board={board} open={open} />
+          <Columns
+            pages={pages}
+            showPage={showPage}
+            key={board.id}
+            board={board}
+            open={open}
+          />
         ) : (
           <div className="empty">
             <p>
@@ -235,15 +86,33 @@ function BoardView() {
             <button
               className="primary"
               onClick={() =>
-                open({ type: board ? "Edit board" : "Add new board" })
+                open({ type: board ? "edit-board" : "create-board" })
               }
             >
               {board ? "+ Add New Column" : "+ Create New Board"}
             </button>
+            {!board && (
+              <button
+                className="secondary"
+                onClick={() => open({ type: "backups" })}
+              >
+                Backups
+              </button>
+            )}
           </div>
         )}
+        <span className="sr-only" role="status">
+          {announcement}
+        </span>
       </main>
-      {view && <Overlay key={view.type} view={view} open={open} />}
+      {view && (
+        <BoardDialog
+          complete={complete}
+          key={view.type}
+          view={view}
+          open={open}
+        />
+      )}
     </>
   );
 }

@@ -3,84 +3,116 @@ import {
   createContext,
   useContext,
   useEffect,
-  useReducer,
-  type Dispatch,
+  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
-import {
-  initialWorkspace,
-  reducer,
-  workspaceSchema,
-  type Action,
-  type Workspace,
-} from "./model";
+import { BackupDownload } from "./BackupDownload";
+import { WorkspaceStore } from "./storage";
 
-const key = "kanban.workspace.v1";
-const WorkspaceContext = createContext<{
-  board: Workspace["boards"][number] | undefined;
-  boards: Workspace["boards"];
-  dispatch: Dispatch<Action>;
-} | null>(null);
-
+const WorkspaceContext = createContext<WorkspaceStore | null>(null);
+export function useWorkspaceActions() {
+  const store = useContext(WorkspaceContext);
+  if (!store) throw new Error("WorkspaceProvider is missing");
+  return store;
+}
 export function useWorkspace() {
-  const context = useContext(WorkspaceContext);
-  if (!context) throw new Error("WorkspaceProvider is missing");
-  return context;
+  const store = useWorkspaceActions();
+  const workspace = useSyncExternalStore(
+    store.subscribe,
+    store.getWorkspace,
+    store.getServerWorkspace,
+  );
+  const { boards, activeId } = workspace;
+  return {
+    boards,
+    board: boards.find((b) => b.id === activeId),
+    dispatch: store.dispatch,
+    setEditing: store.setEditing,
+  };
 }
 
-type Session = {
-  workspace: Workspace;
-  storage: "loading" | "available" | "failed";
+const warnings = {
+  conflict:
+    "Another tab saved changes. Your edits are only in this tab. Keep changed boards as copies or download them before discarding. Deletions will not be replayed.",
+  failed:
+    "Browser storage is unavailable or full. Changes are only in this tab.",
+  invalid:
+    "Saved browser storage is invalid. The original data is untouched. Changes are only in this tab.",
 };
-function sessionReducer(
-  session: Session,
-  action: Action | { type: "load"; session: Session },
-): Session {
-  if (action.type === "load") return action.session;
-  return { ...session, workspace: reducer(session.workspace, action) };
+
+function Recovery({ status }: { status: "invalid" | "conflict" }) {
+  const store = useWorkspaceActions();
+  const [recoveryError, setRecoveryError] = useState(false);
+  return (
+    <>
+      <button
+        onClick={async () => {
+          const repair = status === "invalid";
+          if (
+            repair &&
+            !window.confirm(
+              "Archive the unreadable data and save the currently displayed boards?",
+            )
+          )
+            return;
+          setRecoveryError(!(await store.recover()));
+        }}
+      >
+        {status === "conflict"
+          ? "Keep changed boards as copies"
+          : "Archive and repair"}
+      </button>
+      {recoveryError && (
+        <p role="alert">
+          Recovery failed. Download your changes and check available storage
+          before retrying.
+        </p>
+      )}
+    </>
+  );
 }
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const [{ workspace, storage }, dispatch] = useReducer(sessionReducer, {
-    workspace: initialWorkspace,
-    storage: "loading",
-  });
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(key);
-      const workspace =
-        saved === null
-          ? initialWorkspace
-          : workspaceSchema.parse(JSON.parse(saved));
-      dispatch({ type: "load", session: { workspace, storage: "available" } });
-    } catch {
-      dispatch({
-        type: "load",
-        session: { workspace: initialWorkspace, storage: "failed" },
-      });
-    }
-  }, []);
-  useEffect(() => {
-    if (storage !== "available") return;
-    try {
-      localStorage.setItem(key, JSON.stringify(workspace));
-    } catch {
-      dispatch({ type: "load", session: { workspace, storage: "failed" } });
-    }
-  }, [workspace, storage]);
-  const { boards, activeId } = workspace;
-  const board = boards.find((b) => b.id === activeId);
+  const [store] = useState(() => new WorkspaceStore());
+  const { status, workspace } = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getServerSnapshot,
+  );
+  useEffect(() => store.connect(), [store]);
   return (
-    <WorkspaceContext.Provider value={{ boards, board, dispatch }}>
-      {storage === "failed" && (
-        <p role="alert">
-          Browser storage is unavailable or invalid. Changes may be lost on
-          reload.
-        </p>
-      )}
-      <div className="workspace" inert={storage === "loading"}>
-        {children}
+    <WorkspaceContext.Provider value={store}>
+      <div className="kanban">
+        {(status === "failed" ||
+          status === "conflict" ||
+          status === "invalid") && (
+          <aside className="warning" aria-label="Storage issue">
+            <p role="alert">{warnings[status]}</p>
+            <BackupDownload workspace={workspace} label="Download copy" />
+            {status === "failed" && (
+              <button onClick={store.retry}>Retry saving</button>
+            )}
+            {status !== "failed" && <Recovery key={status} status={status} />}
+            {status === "conflict" && (
+              <button
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Discard local edits and reload the latest saved boards?",
+                    )
+                  )
+                    store.discard();
+                }}
+              >
+                Discard local edits and reload
+              </button>
+            )}
+          </aside>
+        )}
+        <div className="workspace" inert={status === "loading"}>
+          {children}
+        </div>
       </div>
     </WorkspaceContext.Provider>
   );

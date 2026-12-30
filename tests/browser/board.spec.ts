@@ -12,6 +12,7 @@ test.beforeEach(async ({ page }) => {
 test("keyboard dialog, focus restoration and accessibility", async ({
   page,
 }) => {
+  test.slow(); // Two full accessibility scans run in this test.
   const add = button(page, "Add new task");
   await add.focus();
   await page.keyboard.press("Enter");
@@ -36,6 +37,7 @@ test("invalid edits and cancelled column removal do not mutate the board", async
   await button(page, "Save changes").click();
   await expect(page.locator("p[role=alert]")).toContainText("4 task");
   await page.keyboard.press("Escape");
+  await button(page, "Discard changes").click();
   await expect(
     page.getByRole("heading", { name: "Platform Launch" }),
   ).toBeVisible();
@@ -51,6 +53,14 @@ test("mobile navigation, creating a task and persistence", async ({ page }) => {
   await page.getByLabel("Status").selectOption({ index: 1 });
   await page.getByLabel("Status").focus();
   await button(page, "Create task").click();
+  await expect(
+    page.locator(".card").filter({ hasText: "Mobile task" }),
+  ).toBeInViewport();
+  await expect
+    .poll(() =>
+      page.evaluate(() => localStorage.getItem("kanban.workspace.v1")),
+    )
+    .toContain("Mobile task");
   await page.reload();
   await expect(page.getByText("Mobile task", { exact: false })).toBeVisible();
   await page.getByText("Mobile task", { exact: false }).click();

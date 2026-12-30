@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "../board/board.css";
 
 export const metadata: Metadata = {
   title: "Kanban | Project boards",

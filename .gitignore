@@ -26,7 +26,14 @@ yarn-debug.log*
 yarn-error.log*
 
 # local env files
+.env
 .env*.local
+
+# backend and mcp build artifacts
+/api/node_modules
+/api/dist
+/mcp/node_modules
+/mcp/dist
 
 # vercel
 .vercel

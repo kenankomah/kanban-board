@@ -26,6 +26,52 @@ export function boardWithDuplicateColumns(boards: Board[]) {
   );
 }
 
+export function computeBoardsFingerprint(boards: Board[]): string {
+  const normalized = JSON.stringify(
+    boards.map((board) => ({
+      name: board.name.trim(),
+      columns: board.columns.map((column) => ({
+        name: column.name.trim(),
+        tasks: column.tasks.map((task) => ({
+          title: task.title.trim(),
+          description: task.description,
+          subtasks: task.subtasks.map((s) => ({
+            title: s.title.trim(),
+            isCompleted: s.isCompleted,
+          })),
+        })),
+      })),
+    })),
+  );
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5;
+  for (let i = 0; i < normalized.length; i++) {
+    const code = normalized.charCodeAt(i);
+    h1 ^= code;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= code + i;
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return `local-v1-${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0).toString(16).padStart(8, "0")}`;
+}
+
+export function readLocalStorageBoards(
+  storageKey = "kanban.workspace.v1",
+): { boards: Board[]; fingerprint: string } | null {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return null;
+    const parsed = parseWorkspace(raw);
+    if (parsed.boards.length === 0) return null;
+    return {
+      boards: parsed.boards,
+      fingerprint: computeBoardsFingerprint(parsed.boards),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function downloadCopy(workspace: Workspace) {
   const raw = JSON.stringify({ version: formatVersion, ...workspace }, null, 2);
   const file = new Blob([raw], { type: "application/json" });

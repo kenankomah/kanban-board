@@ -1,16 +1,29 @@
 import { z } from "zod";
+import { workflowCategorySchema } from "../../shared/contracts";
 import data from "./data.json";
 
 const name = z.string().trim().min(1);
 const subtask = z.object({ id: name, title: name, isCompleted: z.boolean() });
 const task = z.object({
   id: name,
+  key: name.optional(),
   title: name,
   description: z.string(),
   subtasks: z.array(subtask),
 });
-const column = z.object({ id: name, name, tasks: z.array(task) });
-const boardSchema = z.object({ id: name, name, columns: z.array(column) });
+const column = z.object({
+  id: name,
+  name,
+  category: workflowCategorySchema.optional(),
+  tasks: z.array(task),
+});
+const boardSchema = z.object({
+  id: name,
+  name,
+  keyPrefix: name.optional(),
+  revision: z.number().int().min(1).optional(),
+  columns: z.array(column),
+});
 export const workspaceSchema = z
   .object({ boards: z.array(boardSchema), activeId: name.nullable() })
   .refine(({ boards, activeId }) => {
@@ -105,16 +118,35 @@ export function locate(board: Board, id: string) {
   }
 }
 
+export function saveBoardPreserveMeta(
+  previous: Board | undefined,
+  draft: BoardDraft,
+): Board {
+  const columnsById = new Map(previous?.columns.map((c) => [c.id, c]));
+  return {
+    ...(previous?.revision !== undefined
+      ? { revision: previous.revision }
+      : {}),
+    ...(previous?.keyPrefix !== undefined
+      ? { keyPrefix: previous.keyPrefix }
+      : {}),
+    ...draft,
+    columns: draft.columns.map((c) => {
+      const existing = columnsById.get(c.id);
+      return {
+        ...(existing?.category !== undefined
+          ? { category: existing.category }
+          : {}),
+        ...c,
+        tasks: existing?.tasks ?? [],
+      };
+    }),
+  };
+}
+
 function saveBoard(state: Workspace, draft: BoardDraft): Workspace {
   const previous = state.boards.find((b) => b.id === draft.id);
-  const tasksByColumn = new Map(previous?.columns.map((c) => [c.id, c.tasks]));
-  const board = {
-    ...draft,
-    columns: draft.columns.map((c) => ({
-      ...c,
-      tasks: tasksByColumn.get(c.id) ?? [],
-    })),
-  };
+  const board = saveBoardPreserveMeta(previous, draft);
   return {
     activeId: board.id,
     boards: previous

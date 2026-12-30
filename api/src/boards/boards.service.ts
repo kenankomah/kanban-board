@@ -1,0 +1,346 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import {
+  inferColumnCategory,
+  normalizeColumnKey,
+  type BoardDto,
+  type BoardsListResponse,
+  type CreateBoardInput,
+  type ImportBoardsInput,
+  type ImportBoardsResponse,
+  type UpdateBoardInput,
+} from "../../../shared/contracts";
+import { PrismaService } from "../prisma/prisma.service";
+import {
+  boardInclude,
+  deriveKeyPrefix,
+  loadBoardOrThrow,
+  serializeBoard,
+  throwBoardRevisionConflict,
+  toPrismaCategory,
+} from "./board-mapper";
+
+@Injectable()
+export class BoardsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async listBoards(workspace: {
+    id: string;
+    slug: string;
+    name: string;
+  }): Promise<BoardsListResponse> {
+    const boards = await this.prisma.board.findMany({
+      where: { workspaceId: workspace.id },
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      include: boardInclude,
+    });
+    return {
+      workspace,
+      boards: boards.map(serializeBoard),
+    };
+  }
+
+  async getBoard(workspaceId: string, boardId: string): Promise<BoardDto> {
+    return loadBoardOrThrow(this.prisma, workspaceId, boardId);
+  }
+
+  async createBoard(
+    workspaceId: string,
+    input: CreateBoardInput,
+  ): Promise<BoardDto> {
+    const keyPrefix = deriveKeyPrefix(input.name);
+    const created = await this.prisma.$transaction(async (tx) => {
+      const agg = await tx.board.aggregate({
+        where: { workspaceId },
+        _max: { position: true },
+      });
+      const nextPosition = (agg._max.position ?? -1) + 1;
+
+      return tx.board.create({
+        data: {
+          workspaceId,
+          name: input.name.trim(),
+          keyPrefix,
+          position: nextPosition,
+          revision: 1,
+          nextTaskNumber: 1,
+          columns: {
+            create: input.columns.map((col, index) => ({
+              name: col.name.trim(),
+              normalizedName: normalizeColumnKey(col.name),
+              category: toPrismaCategory(
+                col.category ?? inferColumnCategory(col.name),
+              ),
+              position: index,
+            })),
+          },
+        },
+        include: boardInclude,
+      });
+    });
+
+    return serializeBoard(created);
+  }
+
+  async updateBoard(
+    workspaceId: string,
+    boardId: string,
+    input: UpdateBoardInput,
+  ): Promise<BoardDto> {
+    const existingBoard = await this.prisma.board.findFirst({
+      where: { id: boardId, workspaceId },
+      select: { id: true },
+    });
+    if (!existingBoard) {
+      throw new NotFoundException(`Board "${boardId}" was not found.`);
+    }
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.board.updateMany({
+        where: {
+          id: boardId,
+          workspaceId,
+          revision: input.expectedBoardRevision,
+        },
+        data: {
+          name: input.name.trim(),
+          revision: { increment: 1 },
+        },
+      });
+
+      if (locked.count === 0) {
+        return null;
+      }
+
+      const currentColumns = await tx.column.findMany({
+        where: { boardId },
+        select: { id: true, category: true, normalizedName: true },
+      });
+      const currentById = new Map(currentColumns.map((c) => [c.id, c]));
+
+      const keptIds = new Set<string>();
+      for (const col of input.columns) {
+        if (col.id && currentById.has(col.id)) {
+          keptIds.add(col.id);
+        }
+      }
+
+      const removedIds = currentColumns
+        .filter((c) => !keptIds.has(c.id))
+        .map((c) => c.id);
+      if (removedIds.length > 0) {
+        await tx.column.deleteMany({
+          where: { boardId, id: { in: removedIds } },
+        });
+      }
+
+      // Assign temporary normalized names before applying final names so swapping
+      // two column names in a single edit cannot collide on the unique index.
+      for (const id of keptIds) {
+        await tx.column.update({
+          where: { id },
+          data: { normalizedName: `__tmp__${id}` },
+        });
+      }
+
+      for (let index = 0; index < input.columns.length; index++) {
+        const col = input.columns[index];
+        const trimmedName = col.name.trim();
+        const normalizedName = normalizeColumnKey(trimmedName);
+        if (col.id && currentById.has(col.id)) {
+          const existing = currentById.get(col.id)!;
+          await tx.column.update({
+            where: { id: col.id },
+            data: {
+              name: trimmedName,
+              normalizedName,
+              position: index,
+              // Preserve workflow category across column renames unless explicitly changed.
+              category: col.category
+                ? toPrismaCategory(col.category)
+                : existing.category,
+            },
+          });
+        } else {
+          await tx.column.create({
+            data: {
+              boardId,
+              name: trimmedName,
+              normalizedName,
+              category: toPrismaCategory(
+                col.category ?? inferColumnCategory(trimmedName),
+              ),
+              position: index,
+            },
+          });
+        }
+      }
+
+      return loadBoardOrThrow(tx, workspaceId, boardId);
+    });
+
+    if (!result) {
+      await throwBoardRevisionConflict(
+        this.prisma,
+        workspaceId,
+        boardId,
+        input.expectedBoardRevision,
+      );
+    }
+
+    return result!;
+  }
+
+  async deleteBoard(
+    workspaceId: string,
+    boardId: string,
+  ): Promise<{ deletedId: string }> {
+    const deleted = await this.prisma.board.deleteMany({
+      where: { id: boardId, workspaceId },
+    });
+    if (deleted.count === 0) {
+      throw new NotFoundException(`Board "${boardId}" was not found.`);
+    }
+    return { deletedId: boardId };
+  }
+
+  async importBoards(
+    workspaceId: string,
+    input: ImportBoardsInput,
+  ): Promise<ImportBoardsResponse> {
+    if (input.boards.length === 0) {
+      throw new BadRequestException("At least one board is required.");
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const existingBatch = await tx.importBatch.findUnique({
+        where: {
+          workspaceId_idempotencyKey: {
+            workspaceId,
+            idempotencyKey: input.idempotencyKey,
+          },
+        },
+      });
+
+      if (existingBatch) {
+        const existingBoards = await tx.board.findMany({
+          where: {
+            workspaceId,
+            id: { in: existingBatch.createdBoardIds },
+          },
+          orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+          include: boardInclude,
+        });
+        return {
+          duplicate: true,
+          boards: existingBoards.map(serializeBoard),
+        };
+      }
+
+      const existingWorkspaceBoards = await tx.board.findMany({
+        where: { workspaceId },
+        select: { name: true, position: true },
+      });
+      const existingNames = new Set(existingWorkspaceBoards.map((b) => b.name));
+      let nextPosition =
+        existingWorkspaceBoards.reduce(
+          (max, b) => Math.max(max, b.position),
+          -1,
+        ) + 1;
+      const nextCopy = new Map<string, number>();
+      const createdIds: string[] = [];
+
+      for (const boardInput of input.boards) {
+        const baseName = boardInput.name.trim();
+        let name = baseName;
+        if (existingNames.has(name)) {
+          let n = nextCopy.get(baseName) ?? 1;
+          do {
+            name = `${baseName} (copy ${n++})`;
+          } while (existingNames.has(name));
+          nextCopy.set(baseName, n);
+        }
+        existingNames.add(name);
+
+        const keyPrefix = deriveKeyPrefix(name);
+        let taskCounter = 1;
+
+        const createdBoard = await tx.board.create({
+          data: {
+            workspaceId,
+            name,
+            keyPrefix,
+            position: nextPosition++,
+            revision: 1,
+            nextTaskNumber: 1,
+          },
+        });
+
+        for (let cIdx = 0; cIdx < boardInput.columns.length; cIdx++) {
+          const colInput = boardInput.columns[cIdx];
+          const createdCol = await tx.column.create({
+            data: {
+              boardId: createdBoard.id,
+              name: colInput.name.trim(),
+              normalizedName: normalizeColumnKey(colInput.name),
+              category: toPrismaCategory(
+                colInput.category ?? inferColumnCategory(colInput.name),
+              ),
+              position: cIdx,
+            },
+          });
+
+          for (let tIdx = 0; tIdx < colInput.tasks.length; tIdx++) {
+            const taskInput = colInput.tasks[tIdx];
+            const taskKey = `${keyPrefix}-${taskCounter++}`;
+            await tx.task.create({
+              data: {
+                boardId: createdBoard.id,
+                columnId: createdCol.id,
+                taskKey,
+                title: taskInput.title.trim(),
+                description: taskInput.description ?? "",
+                position: tIdx,
+                subtasks: {
+                  create: taskInput.subtasks.map((s, sIdx) => ({
+                    title: s.title.trim(),
+                    isCompleted: s.isCompleted,
+                    position: sIdx,
+                  })),
+                },
+              },
+            });
+          }
+        }
+
+        await tx.board.update({
+          where: { id: createdBoard.id },
+          data: { nextTaskNumber: taskCounter },
+        });
+        createdIds.push(createdBoard.id);
+      }
+
+      await tx.importBatch.create({
+        data: {
+          workspaceId,
+          idempotencyKey: input.idempotencyKey,
+          createdBoardIds: createdIds,
+        },
+      });
+
+      const createdBoards = await tx.board.findMany({
+        where: { workspaceId, id: { in: createdIds } },
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+        include: boardInclude,
+      });
+
+      return {
+        duplicate: false,
+        boards: createdBoards.map(serializeBoard),
+      };
+    });
+  }
+}

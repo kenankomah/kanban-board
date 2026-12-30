@@ -7,15 +7,19 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { ApiWorkspaceStore } from "./apiStorage";
 import { BackupDownload } from "./BackupDownload";
 import { WorkspaceStore } from "./storage";
+import type { BoardStore, StoreMode } from "./storeTypes";
 
-const WorkspaceContext = createContext<WorkspaceStore | null>(null);
+const WorkspaceContext = createContext<BoardStore | null>(null);
+
 export function useWorkspaceActions() {
   const store = useContext(WorkspaceContext);
   if (!store) throw new Error("WorkspaceProvider is missing");
   return store;
 }
+
 export function useWorkspace() {
   const store = useWorkspaceActions();
   const workspace = useSyncExternalStore(
@@ -32,7 +36,7 @@ export function useWorkspace() {
   };
 }
 
-const warnings = {
+const localWarnings = {
   conflict:
     "Another tab saved changes. Your edits are only in this tab. Keep changed boards as copies or download them before discarding. Deletions will not be replayed.",
   failed:
@@ -40,6 +44,31 @@ const warnings = {
   invalid:
     "Saved browser storage is invalid. The original data is untouched. Changes are only in this tab.",
 };
+
+const apiWarnings = {
+  conflict:
+    "This board changed in another session. Your latest edit was not saved. Keep changed boards as copies, download a backup, or reload the latest server version.",
+  failed:
+    "Could not save changes to the server. Changes are only in this tab until retried or reloaded.",
+  invalid: localWarnings.invalid,
+};
+
+function createStore(apiUrl?: string): BoardStore {
+  const resolved = apiUrl?.trim() || process.env.NEXT_PUBLIC_API_URL?.trim();
+  return resolved ? new ApiWorkspaceStore(resolved) : new WorkspaceStore();
+}
+
+function warningCopy(
+  mode: StoreMode,
+  status: "conflict" | "failed" | "invalid",
+  errorMessage?: string,
+) {
+  const base = mode === "api" ? apiWarnings[status] : localWarnings[status];
+  if (mode === "api" && errorMessage) {
+    return `${base} (${errorMessage})`;
+  }
+  return base;
+}
 
 function Recovery({ status }: { status: "invalid" | "conflict" }) {
   const store = useWorkspaceActions();
@@ -73,9 +102,15 @@ function Recovery({ status }: { status: "invalid" | "conflict" }) {
   );
 }
 
-export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const [store] = useState(() => new WorkspaceStore());
-  const { status, workspace } = useSyncExternalStore(
+export function WorkspaceProvider({
+  children,
+  apiUrl,
+}: {
+  children: ReactNode;
+  apiUrl?: string;
+}) {
+  const [store] = useState<BoardStore>(() => createStore(apiUrl));
+  const { status, workspace, errorMessage } = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
     store.getServerSnapshot,
@@ -88,13 +123,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           status === "conflict" ||
           status === "invalid") && (
           <aside className="warning" aria-label="Storage issue">
-            <p role="alert">{warnings[status]}</p>
+            <p role="alert">{warningCopy(store.mode, status, errorMessage)}</p>
             <BackupDownload workspace={workspace} label="Download copy" />
             {status === "failed" && (
               <button onClick={store.retry}>Retry saving</button>
             )}
             {status !== "failed" && <Recovery key={status} status={status} />}
-            {status === "conflict" && (
+            {(status === "conflict" ||
+              (store.mode === "api" && status === "failed")) && (
               <button
                 onClick={() => {
                   if (

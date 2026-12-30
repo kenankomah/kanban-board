@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum WorkflowCategory {
+  BACKLOG
+  TODO
+  IN_PROGRESS
+  REVIEW
+  DONE
+  CUSTOM
+}
+
+model Workspace {
+  id            String        @id @default(cuid())
+  slug          String        @unique
+  name          String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  boards        Board[]
+  importBatches ImportBatch[]
+}
+
+model Board {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name           String
+  keyPrefix      String
+  nextTaskNumber Int       @default(1)
+  revision       Int       @default(1)
+  position       Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  columns        Column[]
+  tasks          Task[]
+
+  @@index([workspaceId, position])
+}
+
+model Column {
+  id             String           @id @default(cuid())
+  boardId        String
+  board          Board            @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  name           String
+  normalizedName String
+  category       WorkflowCategory @default(CUSTOM)
+  position       Int
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  tasks          Task[]
+
+  @@unique([boardId, normalizedName])
+  @@index([boardId, position])
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  boardId     String
+  board       Board     @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  columnId    String
+  column      Column    @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  taskKey     String
+  title       String
+  description String    @default("")
+  position    Int
+  archivedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  subtasks    Subtask[]
+
+  @@unique([boardId, taskKey])
+  @@index([columnId, position])
+  @@index([boardId])
+}
+
+model Subtask {
+  id          String   @id @default(cuid())
+  taskId      String
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  title       String
+  isCompleted Boolean  @default(false)
+  position    Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([taskId, position])
+}
+
+model ImportBatch {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  idempotencyKey  String
+  createdBoardIds String[]
+  createdAt       DateTime  @default(now())
+
+  @@unique([workspaceId, idempotencyKey])
+}

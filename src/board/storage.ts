@@ -7,13 +7,17 @@ import {
 } from "./model";
 
 import { appendCopies, formatVersion, parseWorkspace } from "./backup";
+import type {
+  BoardStore,
+  ImportBoardsResult,
+  StoreSnapshot,
+  StoreStatus,
+} from "./storeTypes";
 
-const key = "kanban.workspace.v1";
+export const workspaceStorageKey = "kanban.workspace.v1";
+const key = workspaceStorageKey;
 const selectionKey = "kanban.selectedBoard";
-type Status =
-  "loading" | "ready" | "saving" | "conflict" | "failed" | "invalid";
-type Snapshot = { workspace: Workspace; status: Status };
-const initial: Snapshot = { workspace: initialWorkspace, status: "loading" };
+const initial: StoreSnapshot = { workspace: initialWorkspace, status: "loading" };
 
 function readWorkspace(raw: string | null): Workspace {
   if (raw === null) return { ...initialWorkspace };
@@ -38,7 +42,8 @@ function archiveOnce(raw: string) {
 }
 
 // Each provider owns one store. Keep the exact last read to detect legacy writers too.
-export class WorkspaceStore {
+export class WorkspaceStore implements BoardStore {
+  readonly mode = "local" as const;
   private snapshot = initial;
   private listeners = new Set<() => void>();
   private baseline: string | null = null;
@@ -56,7 +61,7 @@ export class WorkspaceStore {
       this.listeners.delete(listener);
     };
   };
-  private publish(status: Status, workspace = this.snapshot.workspace) {
+  private publish(status: StoreStatus, workspace = this.snapshot.workspace) {
     if (status === "ready") this.savedBoards = workspace.boards;
     if (workspace.activeId !== this.snapshot.workspace.activeId) {
       try {
@@ -144,10 +149,15 @@ export class WorkspaceStore {
     this.publish("saving", next);
     void this.persist();
   }
-  importBoards = (boards: Board[]) => {
-    if (this.snapshot.status !== "ready") return false;
+  importBoards = async (boards: Board[]): Promise<ImportBoardsResult> => {
+    if (this.snapshot.status !== "ready") {
+      return {
+        ok: false,
+        message: "Resolve the storage warning before importing.",
+      };
+    }
     this.apply(appendCopies(this.snapshot.workspace, boards));
-    return true;
+    return { ok: true, duplicate: false };
   };
   recover = async (): Promise<boolean> => {
     const { status } = this.snapshot;

@@ -53,7 +53,8 @@ const Card = memo(function Card({
           <small>
             <TaskProgress task={task} compact />
             <span className="reference" aria-hidden="true">
-              {prefix}-{task.id.replaceAll("-", "").slice(0, 5).toUpperCase()}
+              {task.key ??
+                `${prefix}-${task.id.replaceAll("-", "").slice(0, 5).toUpperCase()}`}
             </span>
           </small>
         </button>

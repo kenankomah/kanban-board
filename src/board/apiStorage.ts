@@ -1,0 +1,693 @@
+import {
+  initialWorkspace,
+  locate,
+  reducer,
+  type Action,
+  type Board,
+  type BoardDraft,
+  type Task,
+  type Workspace,
+} from "./model";
+import {
+  ApiConflictError,
+  ApiRequestError,
+  dtoToBoard,
+  KanbanApiClient,
+} from "./apiClient";
+import type {
+  BoardStore,
+  ImportBoardsResult,
+  StoreSnapshot,
+  StoreStatus,
+} from "./storeTypes";
+
+const selectionKey = "kanban.selectedBoard";
+const initialSnapshot: StoreSnapshot = {
+  workspace: initialWorkspace,
+  status: "loading",
+};
+
+function readSelectedBoard(): string | null {
+  try {
+    return sessionStorage.getItem(selectionKey);
+  } catch {
+    return null;
+  }
+}
+
+type QueuedOp =
+  | { kind: "createBoard"; tempBoardId: string; draft: BoardDraft }
+  | { kind: "updateBoard"; boardId: string; draft: BoardDraft }
+  | { kind: "deleteBoard"; boardId: string }
+  | {
+      kind: "createTask";
+      boardId: string;
+      columnId: string;
+      tempTaskId: string;
+      task: Task;
+    }
+  | { kind: "updateTask"; boardId: string; task: Task; columnId: string }
+  | {
+      kind: "moveTask";
+      boardId: string;
+      taskId: string;
+      targetColumnId: string;
+      beforeTaskId: string | null;
+    }
+  | { kind: "deleteTask"; boardId: string; taskId: string }
+  | {
+      kind: "toggleSubtask";
+      boardId: string;
+      taskId: string;
+      subtaskId: string;
+      isCompleted: boolean;
+    };
+
+export class ApiWorkspaceStore implements BoardStore {
+  readonly mode = "api" as const;
+
+  private readonly client: KanbanApiClient;
+  private snapshot: StoreSnapshot = initialSnapshot;
+  private listeners = new Set<() => void>();
+  private serverBoards: Board[] = [];
+  private loaded = false;
+  private pendingOps: QueuedOp[] = [];
+  private flushing = false;
+  private idMap = new Map<string, string>();
+  private conflictServerBoard: Board | null = null;
+
+  constructor(baseUrl: string) {
+    this.client = new KanbanApiClient(baseUrl);
+  }
+
+  getWorkspace = () => this.snapshot.workspace;
+  getServerWorkspace = () => initialSnapshot.workspace;
+  getSnapshot = () => this.snapshot;
+  getServerSnapshot = () => initialSnapshot;
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  private publish(
+    status: StoreStatus,
+    workspace = this.snapshot.workspace,
+    errorMessage?: string,
+  ) {
+    if (workspace.activeId !== this.snapshot.workspace.activeId) {
+      try {
+        sessionStorage.setItem(selectionKey, workspace.activeId ?? "");
+      } catch {
+        /* Selection persistence is optional. */
+      }
+    }
+    this.snapshot = { workspace, status, errorMessage };
+    this.listeners.forEach((listener) => listener());
+  }
+
+  private guard = (event: BeforeUnloadEvent) => {
+    if (this.pendingOps.length > 0 || this.flushing) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+  };
+
+  connect = () => {
+    window.addEventListener("beforeunload", this.guard);
+    void this.loadFromServer();
+    return () => {
+      window.removeEventListener("beforeunload", this.guard);
+    };
+  };
+
+  // Editing state is tracked locally; server sync uses explicit revisions.
+  setEditing = () => {
+    /* no-op for REST polling in Phase 1; Phase 5 sockets will defer live updates */
+  };
+
+  private resolveId(id: string): string {
+    let current = id;
+    const seen = new Set<string>();
+    while (this.idMap.has(current) && !seen.has(current)) {
+      seen.add(current);
+      current = this.idMap.get(current)!;
+    }
+    return current;
+  }
+
+  private findServerRevision(boardId: string): number {
+    const resolved = this.resolveId(boardId);
+    const board = this.serverBoards.find((b) => b.id === resolved);
+    return board?.revision ?? 1;
+  }
+
+  private applyServerBoard(updated: Board, remapActiveFrom?: string) {
+    const idx = this.serverBoards.findIndex((b) => b.id === updated.id);
+    if (idx >= 0) {
+      this.serverBoards = this.serverBoards.map((b, i) =>
+        i === idx ? updated : b,
+      );
+    } else {
+      this.serverBoards = [...this.serverBoards, updated];
+    }
+
+    if (this.pendingOps.length === 0) {
+      const currentActive = this.snapshot.workspace.activeId;
+      const mappedActive =
+        remapActiveFrom && currentActive === remapActiveFrom
+          ? updated.id
+          : currentActive
+            ? this.resolveId(currentActive)
+            : null;
+      const activeId = this.serverBoards.some((b) => b.id === mappedActive)
+        ? mappedActive
+        : (this.serverBoards[0]?.id ?? null);
+      this.publish("ready", { boards: this.serverBoards, activeId });
+    }
+  }
+
+  private async loadFromServer(): Promise<boolean> {
+    try {
+      const response = await this.client.listBoards();
+      const boards = response.boards.map(dtoToBoard);
+      this.serverBoards = boards;
+      this.loaded = true;
+      this.conflictServerBoard = null;
+      this.idMap.clear();
+
+      const preferred =
+        this.snapshot.status === "loading"
+          ? readSelectedBoard()
+          : this.snapshot.workspace.activeId;
+      const activeId = boards.some((b) => b.id === preferred)
+        ? preferred
+        : (boards[0]?.id ?? null);
+
+      this.publish("ready", { boards, activeId });
+      return true;
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Could not reach the board API.";
+      this.publish("failed", this.snapshot.workspace, message);
+      return false;
+    }
+  }
+
+  private resolveActionIds(action: Action): Action {
+    switch (action.type) {
+      case "select":
+      case "deleteBoard":
+      case "deleteTask":
+        return { ...action, id: this.resolveId(action.id) };
+      case "saveBoard":
+        return {
+          ...action,
+          board: {
+            ...action.board,
+            id: this.resolveId(action.board.id),
+            columns: action.board.columns.map((c) => ({
+              ...c,
+              id: this.resolveId(c.id),
+            })),
+          },
+        };
+      case "saveTask":
+        return {
+          ...action,
+          to: this.resolveId(action.to),
+          task: {
+            ...action.task,
+            id: this.resolveId(action.task.id),
+            subtasks: action.task.subtasks.map((s) => ({
+              ...s,
+              id: this.resolveId(s.id),
+            })),
+          },
+        };
+      case "move":
+        return {
+          ...action,
+          id: this.resolveId(action.id),
+          to: this.resolveId(action.to),
+        };
+      case "toggle":
+        return {
+          ...action,
+          id: this.resolveId(action.id),
+          subtaskId: this.resolveId(action.subtaskId),
+        };
+      default:
+        return action satisfies never;
+    }
+  }
+
+  dispatch = (rawAction: Action) => {
+    const action = this.resolveActionIds(rawAction);
+    const current = this.snapshot.workspace;
+    const next = reducer(current, action);
+    if (next === current) return;
+
+    if (action.type === "select") {
+      this.publish(this.snapshot.status, next, this.snapshot.errorMessage);
+      return;
+    }
+
+    const op = this.buildQueuedOp(current, next, action);
+    if (!op) {
+      this.publish(this.snapshot.status, next, this.snapshot.errorMessage);
+      return;
+    }
+
+    this.pendingOps.push(op);
+
+    if (
+      this.snapshot.status === "conflict" ||
+      this.snapshot.status === "failed"
+    ) {
+      this.publish(this.snapshot.status, next, this.snapshot.errorMessage);
+      return;
+    }
+
+    this.publish("saving", next);
+    void this.flushQueue();
+  };
+
+  private buildQueuedOp(
+    before: Workspace,
+    after: Workspace,
+    action: Action,
+  ): QueuedOp | null {
+    const activeBefore = before.boards.find((b) => b.id === before.activeId);
+    const activeAfter = after.boards.find((b) => b.id === after.activeId);
+
+    switch (action.type) {
+      case "select":
+        return null;
+      case "saveBoard": {
+        const exists = before.boards.some((b) => b.id === action.board.id);
+        return exists
+          ? {
+              kind: "updateBoard",
+              boardId: action.board.id,
+              draft: action.board,
+            }
+          : {
+              kind: "createBoard",
+              tempBoardId: action.board.id,
+              draft: action.board,
+            };
+      }
+      case "deleteBoard":
+        return { kind: "deleteBoard", boardId: action.id };
+      case "saveTask": {
+        if (!activeBefore) return null;
+        const existing = locate(activeBefore, action.task.id);
+        if (!existing) {
+          return {
+            kind: "createTask",
+            boardId: activeBefore.id,
+            columnId: action.to,
+            tempTaskId: action.task.id,
+            task: action.task,
+          };
+        }
+        return {
+          kind: "updateTask",
+          boardId: activeBefore.id,
+          task: action.task,
+          columnId: action.to,
+        };
+      }
+      case "move": {
+        if (!activeAfter) return null;
+        const destCol = activeAfter.columns.find((c) => c.id === action.to);
+        if (!destCol) return null;
+        const idx = destCol.tasks.findIndex((t) => t.id === action.id);
+        if (idx === -1) return null;
+        const beforeTaskId = destCol.tasks[idx + 1]?.id ?? null;
+        return {
+          kind: "moveTask",
+          boardId: activeAfter.id,
+          taskId: action.id,
+          targetColumnId: action.to,
+          beforeTaskId,
+        };
+      }
+      case "deleteTask":
+        if (!activeBefore) return null;
+        return {
+          kind: "deleteTask",
+          boardId: activeBefore.id,
+          taskId: action.id,
+        };
+      case "toggle": {
+        if (!activeAfter) return null;
+        const found = locate(activeAfter, action.id);
+        const sub = found?.task.subtasks.find((s) => s.id === action.subtaskId);
+        if (!found || !sub) return null;
+        return {
+          kind: "toggleSubtask",
+          boardId: activeAfter.id,
+          taskId: action.id,
+          subtaskId: action.subtaskId,
+          isCompleted: sub.isCompleted,
+        };
+      }
+      default:
+        return action satisfies never;
+    }
+  }
+
+  private async flushQueue(): Promise<void> {
+    if (this.flushing) return;
+    this.flushing = true;
+
+    try {
+      while (this.pendingOps.length > 0) {
+        const op = this.pendingOps[0];
+        await this.executeOp(op);
+        this.pendingOps.shift();
+      }
+
+      const currentActive = this.snapshot.workspace.activeId;
+      const mappedActive = currentActive ? this.resolveId(currentActive) : null;
+      const activeId = this.serverBoards.some((b) => b.id === mappedActive)
+        ? mappedActive
+        : (this.serverBoards[0]?.id ?? null);
+      this.publish("ready", { boards: this.serverBoards, activeId });
+    } catch (error) {
+      if (error instanceof ApiConflictError) {
+        this.conflictServerBoard = dtoToBoard(error.board);
+        this.publish("conflict", this.snapshot.workspace, error.message);
+      } else {
+        const message =
+          error instanceof ApiRequestError || error instanceof Error
+            ? error.message
+            : "Saving to the server failed.";
+        this.publish("failed", this.snapshot.workspace, message);
+      }
+    } finally {
+      this.flushing = false;
+    }
+  }
+
+  private preserveTaskFocus(tempTaskId: string, serverTaskId: string) {
+    if (typeof document === "undefined") return;
+    const tempElementId = "task-" + tempTaskId;
+    if (document.activeElement?.id !== tempElementId) return;
+    requestAnimationFrame(() => {
+      document
+        .getElementById("task-" + serverTaskId)
+        ?.focus({ preventScroll: true });
+    });
+  }
+
+  private async executeOp(op: QueuedOp): Promise<void> {
+    switch (op.kind) {
+      case "createBoard": {
+        const createdDto = await this.client.createBoard({
+          name: op.draft.name,
+          columns: op.draft.columns.map((c) => ({ name: c.name })),
+        });
+        const created = dtoToBoard(createdDto);
+        this.idMap.set(op.tempBoardId, created.id);
+        op.draft.columns.forEach((col, i) => {
+          const serverCol = created.columns[i];
+          if (serverCol) this.idMap.set(col.id, serverCol.id);
+        });
+        this.applyServerBoard(created, op.tempBoardId);
+        return;
+      }
+      case "updateBoard": {
+        const boardId = this.resolveId(op.boardId);
+        const revision = this.findServerRevision(boardId);
+        const serverBoard = this.serverBoards.find((b) => b.id === boardId);
+        const existingColIds = new Set(
+          serverBoard?.columns.map((c) => c.id) ?? [],
+        );
+        const updatedDto = await this.client.updateBoard(boardId, {
+          name: op.draft.name,
+          expectedBoardRevision: revision,
+          columns: op.draft.columns.map((c) => {
+            const resolvedColId = this.resolveId(c.id);
+            return existingColIds.has(resolvedColId)
+              ? { id: resolvedColId, name: c.name }
+              : { name: c.name };
+          }),
+        });
+        const updated = dtoToBoard(updatedDto);
+        op.draft.columns.forEach((col, i) => {
+          const serverCol = updated.columns[i];
+          if (serverCol) this.idMap.set(col.id, serverCol.id);
+        });
+        this.applyServerBoard(updated);
+        return;
+      }
+      case "deleteBoard": {
+        const boardId = this.resolveId(op.boardId);
+        await this.client.deleteBoard(boardId);
+        this.serverBoards = this.serverBoards.filter((b) => b.id !== boardId);
+        return;
+      }
+      case "createTask": {
+        const boardId = this.resolveId(op.boardId);
+        const columnId = this.resolveId(op.columnId);
+        const revision = this.findServerRevision(boardId);
+        const { createdTaskId, board: boardDto } = await this.client.createTask(
+          boardId,
+          {
+            columnId,
+            title: op.task.title,
+            description: op.task.description,
+            subtasks: op.task.subtasks.map((s) => ({
+              title: s.title,
+              isCompleted: s.isCompleted,
+            })),
+            expectedBoardRevision: revision,
+          },
+        );
+        const updated = dtoToBoard(boardDto);
+        this.idMap.set(op.tempTaskId, createdTaskId);
+        const createdTask = locate(updated, createdTaskId)?.task;
+        if (createdTask) {
+          op.task.subtasks.forEach((sub, idx) => {
+            const serverSub = createdTask.subtasks[idx];
+            if (serverSub) this.idMap.set(sub.id, serverSub.id);
+          });
+        }
+        this.preserveTaskFocus(op.tempTaskId, createdTaskId);
+        this.applyServerBoard(updated);
+        return;
+      }
+      case "updateTask": {
+        const boardId = this.resolveId(op.boardId);
+        const taskId = this.resolveId(op.task.id);
+        const columnId = this.resolveId(op.columnId);
+        const revision = this.findServerRevision(boardId);
+        const serverBoard = this.serverBoards.find((b) => b.id === boardId);
+        const existingSubIds = new Set(
+          (serverBoard ? locate(serverBoard, taskId)?.task.subtasks : [])?.map(
+            (s) => s.id,
+          ) ?? [],
+        );
+        const updatedDto = await this.client.updateTask(taskId, {
+          title: op.task.title,
+          description: op.task.description,
+          columnId,
+          expectedBoardRevision: revision,
+          subtasks: op.task.subtasks.map((s) => {
+            const resolvedSubId = this.resolveId(s.id);
+            return existingSubIds.has(resolvedSubId)
+              ? {
+                  id: resolvedSubId,
+                  title: s.title,
+                  isCompleted: s.isCompleted,
+                }
+              : { title: s.title, isCompleted: s.isCompleted };
+          }),
+        });
+        const updated = dtoToBoard(updatedDto);
+        const updatedTask = locate(updated, taskId)?.task;
+        if (updatedTask) {
+          op.task.subtasks.forEach((sub, idx) => {
+            const serverSub = updatedTask.subtasks[idx];
+            if (serverSub) this.idMap.set(sub.id, serverSub.id);
+          });
+        }
+        this.applyServerBoard(updated);
+        return;
+      }
+      case "moveTask": {
+        const boardId = this.resolveId(op.boardId);
+        const taskId = this.resolveId(op.taskId);
+        const targetColumnId = this.resolveId(op.targetColumnId);
+        const beforeTaskId =
+          op.beforeTaskId !== null ? this.resolveId(op.beforeTaskId) : null;
+        const revision = this.findServerRevision(boardId);
+        const updatedDto = await this.client.moveTask(taskId, {
+          targetColumnId,
+          beforeTaskId,
+          expectedBoardRevision: revision,
+        });
+        this.applyServerBoard(dtoToBoard(updatedDto));
+        return;
+      }
+      case "deleteTask": {
+        const boardId = this.resolveId(op.boardId);
+        const taskId = this.resolveId(op.taskId);
+        const revision = this.findServerRevision(boardId);
+        const updatedDto = await this.client.deleteTask(taskId, revision);
+        this.applyServerBoard(dtoToBoard(updatedDto));
+        return;
+      }
+      case "toggleSubtask": {
+        const boardId = this.resolveId(op.boardId);
+        const taskId = this.resolveId(op.taskId);
+        const subtaskId = this.resolveId(op.subtaskId);
+        const revision = this.findServerRevision(boardId);
+        const updatedDto = await this.client.toggleSubtask(taskId, subtaskId, {
+          isCompleted: op.isCompleted,
+          expectedBoardRevision: revision,
+        });
+        this.applyServerBoard(dtoToBoard(updatedDto));
+        return;
+      }
+    }
+  }
+
+  importBoards = async (
+    boards: Board[],
+    options?: { idempotencyKey?: string },
+  ): Promise<ImportBoardsResult> => {
+    if (this.snapshot.status !== "ready" || boards.length === 0) {
+      return {
+        ok: false,
+        message: "Resolve the current storage warning before importing.",
+      };
+    }
+
+    try {
+      this.publish("saving", this.snapshot.workspace);
+      const idempotencyKey = options?.idempotencyKey ?? crypto.randomUUID();
+      const response = await this.client.importBoards({
+        idempotencyKey,
+        boards: boards.map((board) => ({
+          name: board.name,
+          columns: board.columns.map((column) => ({
+            name: column.name,
+            category: column.category,
+            tasks: column.tasks.map((task) => ({
+              title: task.title,
+              description: task.description,
+              subtasks: task.subtasks.map((sub) => ({
+                title: sub.title,
+                isCompleted: sub.isCompleted,
+              })),
+            })),
+          })),
+        })),
+      });
+
+      const imported = response.boards.map(dtoToBoard);
+      const byId = new Map(this.serverBoards.map((b) => [b.id, b]));
+      for (const board of imported) {
+        byId.set(board.id, board);
+      }
+      this.serverBoards = Array.from(byId.values());
+      const activeId =
+        imported[0]?.id ?? this.snapshot.workspace.activeId ?? null;
+      this.publish("ready", { boards: this.serverBoards, activeId });
+
+      return {
+        ok: true,
+        duplicate: response.duplicate,
+        message: response.duplicate
+          ? "These boards were already imported earlier. No duplicate copies were created."
+          : `Imported ${imported.length} board(s) to the server.`,
+      };
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Board import failed.";
+      this.publish("ready", this.snapshot.workspace);
+      return { ok: false, message };
+    }
+  };
+
+  recover = async (): Promise<boolean> => {
+    if (this.snapshot.status !== "conflict") return false;
+    try {
+      const previousById = new Map(this.serverBoards.map((b) => [b.id, b]));
+      const changedBoards = this.snapshot.workspace.boards.filter((board) => {
+        const resolvedId = this.resolveId(board.id);
+        const prev = previousById.get(resolvedId);
+        return !prev || JSON.stringify(prev) !== JSON.stringify(board);
+      });
+
+      if (changedBoards.length > 0) {
+        await this.client.importBoards({
+          idempotencyKey: `conflict-copy-${crypto.randomUUID()}`,
+          boards: changedBoards.map((board) => ({
+            name: board.name,
+            columns: board.columns.map((column) => ({
+              name: column.name,
+              category: column.category,
+              tasks: column.tasks.map((task) => ({
+                title: task.title,
+                description: task.description,
+                subtasks: task.subtasks.map((sub) => ({
+                  title: sub.title,
+                  isCompleted: sub.isCompleted,
+                })),
+              })),
+            })),
+          })),
+        });
+      }
+
+      this.pendingOps = [];
+      this.conflictServerBoard = null;
+      return await this.loadFromServer();
+    } catch {
+      return false;
+    }
+  };
+
+  discard = () => {
+    if (
+      this.snapshot.status !== "conflict" &&
+      this.snapshot.status !== "failed"
+    ) {
+      return;
+    }
+    this.pendingOps = [];
+    if (this.conflictServerBoard) {
+      const updated = this.conflictServerBoard;
+      this.conflictServerBoard = null;
+      this.applyServerBoard(updated);
+    }
+    void this.loadFromServer();
+  };
+
+  retry = () => {
+    if (this.snapshot.status !== "failed") return;
+    if (!this.loaded) {
+      this.publish("loading");
+      void this.loadFromServer();
+      return;
+    }
+    if (this.pendingOps.length === 0) {
+      this.publish("ready", {
+        boards: this.serverBoards,
+        activeId: this.snapshot.workspace.activeId,
+      });
+      return;
+    }
+    this.publish("saving", this.snapshot.workspace);
+    void this.flushQueue();
+  };
+}

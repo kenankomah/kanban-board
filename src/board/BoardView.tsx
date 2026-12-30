@@ -13,7 +13,9 @@ function BoardView() {
   const { board, boards } = useWorkspace();
   const [compact, setCompact] = useState(false);
   const total = board?.columns.reduce((sum, c) => sum + c.tasks.length, 0) ?? 0;
-  const done = board?.columns.find((c) => columnKey(c.name) === "done");
+  const done =
+    board?.columns.find((c) => c.category === "done") ??
+    board?.columns.find((c) => columnKey(c.name) === "done");
   const { view, open, complete, announcement } = useBoardDialog(reveal);
   return (
     <>
@@ -148,9 +150,9 @@ function BoardView() {
   );
 }
 
-export default function App() {
+export default function App({ apiUrl }: { apiUrl?: string } = {}) {
   return (
-    <WorkspaceProvider>
+    <WorkspaceProvider apiUrl={apiUrl}>
       <BoardView />
     </WorkspaceProvider>
   );

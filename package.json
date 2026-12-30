@@ -9,10 +9,21 @@
     "dev": "next dev",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint src tests playwright.config.ts --max-warnings=0",
+    "lint": "eslint src tests playwright.config.ts playwright.api.config.ts --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run tests/unit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:api": "playwright test --config=playwright.api.config.ts",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "api:install": "npm --prefix api install",
+    "api:generate": "npm --prefix api run prisma:generate",
+    "api:migrate": "npm --prefix api run prisma:migrate",
+    "api:seed": "npm --prefix api run prisma:seed",
+    "api:dev": "npm --prefix api run dev",
+    "api:build": "npm --prefix api run build",
+    "api:typecheck": "npm --prefix api run typecheck",
+    "api:test": "npm --prefix api test"
   },
   "dependencies": {
     "@hello-pangea/dnd": "^18.0.1",

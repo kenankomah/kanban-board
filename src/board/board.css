@@ -728,3 +728,240 @@
   display: block;
   opacity: 0.75;
 }
+
+.kanban .task-meta-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kanban .task-meta-section h3,
+.kanban .ai-refine h3 {
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.kanban .criteria-list,
+.kanban .dep-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.92rem;
+}
+
+.kanban .dep-list {
+  list-style: none;
+  padding-left: 0;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kanban .dep-pill {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.kanban .ai-refine {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kanban .ai-refine-trigger,
+.kanban .ai-refine-review,
+.kanban .diff-group,
+.kanban .brief-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kanban .ai-refine-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kanban .diff-box {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+
+.kanban .diff-before {
+  opacity: 0.75;
+}
+
+.kanban .telemetry-meta {
+  display: block;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.kanban .brief-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.88rem;
+}
+
+.kanban .brief-sections,
+.kanban .brief-badges,
+.kanban .brief-deps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.kanban .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.78rem;
+}
+
+.kanban .badge-ok {
+  border-color: #2f7d4c;
+  color: #1f5c36;
+}
+
+.kanban .badge-warn {
+  border-color: #b4690e;
+  color: #8a4f08;
+}
+
+.kanban .badge-inferred {
+  border-color: #5b4bb7;
+  color: #423394;
+}
+
+.kanban .badge-error {
+  border-color: #b42318;
+  color: #912018;
+}
+
+.kanban .badge-close {
+  min-height: 20px;
+  padding: 0 4px;
+  font-size: 0.85rem;
+}
+
+.kanban .validation-alert {
+  padding: 10px 12px;
+  border: 1px solid #b42318;
+  border-radius: 8px;
+  color: #912018;
+  font-size: 0.9rem;
+}
+
+.kanban .validation-alert ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.kanban .brief-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 360px;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.kanban .brief-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.kanban .brief-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kanban .brief-remove {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+}
+
+.kanban .task-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kanban .scope-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 6px;
+}
+
+.kanban .mcp-config-pre {
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: 400 0.78rem/1.4 var(--mono);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.kanban .comment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kanban .comment-item {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kanban .comment-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+
+.kanban .comment-body {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+}

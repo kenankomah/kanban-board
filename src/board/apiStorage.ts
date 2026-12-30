@@ -1,5 +1,6 @@
 import type {
   AuthSessionResponse,
+  BoardDto,
   LoginInput,
   RegisterInput,
   WorkspaceSummaryDto,
@@ -970,5 +971,21 @@ export class ApiWorkspaceStore implements BoardStore {
     }
     this.publish("saving", this.snapshot.workspace);
     void this.flushQueue();
+  };
+
+  syncBoardFromServer = (
+    boardDto: BoardDto,
+    options?: { select?: boolean },
+  ) => {
+    const updated = dtoToBoard(boardDto);
+    const exists = this.serverBoards.some((b) => b.id === updated.id);
+    this.serverBoards = exists
+      ? this.serverBoards.map((b) => (b.id === updated.id ? updated : b))
+      : [...this.serverBoards, updated];
+
+    const activeId = options?.select
+      ? updated.id
+      : (this.snapshot.workspace.activeId ?? updated.id);
+    this.publish("ready", { boards: this.serverBoards, activeId });
   };
 }

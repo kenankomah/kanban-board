@@ -1,4 +1,5 @@
 import { BackupPanel } from "./BackupPanel";
+import { BriefImportPanel } from "./BriefImportPanel";
 import { Dialog } from "./Dialog";
 import { TaskDetails } from "./TaskDetails";
 import { WorkspacePanel } from "./WorkspacePanel";
@@ -11,6 +12,7 @@ const titles = {
   backups: "Backups",
   "board-actions": "Board actions",
   "create-board": "Add new board",
+  "create-from-brief": "Create board from brief",
   "edit-board": "Edit board",
   "delete-board": "Delete board",
   "create-task": "Add new task",
@@ -71,7 +73,7 @@ export function BoardDialog({
   open: Open;
   complete: Complete;
 }) {
-  const { board, canWrite, canDeleteBoard } = useWorkspace();
+  const { board, auth, canWrite, canDeleteBoard } = useWorkspace();
   const close = () => open(null);
   const found = board && "id" in view ? locate(board, view.id) : undefined;
   function content() {
@@ -82,6 +84,13 @@ export function BoardDialog({
         return <BackupPanel done={() => complete("Boards imported")} />;
       case "create-board":
         return <BoardForm close={() => complete("Board created")} />;
+      case "create-from-brief":
+        return (
+          <BriefImportPanel
+            close={close}
+            done={(name) => complete(`Board "${name}" created from brief`)}
+          />
+        );
       case "edit-board":
         return (
           board && (
@@ -110,6 +119,14 @@ export function BoardDialog({
                 >
                   + New Column
                 </button>
+                {auth?.status === "authenticated" && (
+                  <button
+                    className="secondary"
+                    onClick={() => open({ type: "create-from-brief" })}
+                  >
+                    Create board from brief
+                  </button>
+                )}
               </>
             )}
             {canDeleteBoard && (

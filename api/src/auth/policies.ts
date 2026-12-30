@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { ActorType, WorkspaceRole } from "@prisma/client";
+import { ActorType, WorkflowCategory, WorkspaceRole } from "@prisma/client";
 import type { WorkspaceRoleDto } from "../../../shared/contracts";
 import { PrismaService } from "../prisma/prisma.service";
 
@@ -11,12 +11,16 @@ export type PolicyAction =
   | "workspace:read"
   | "workspace:manage_members"
   | "workspace:delete"
+  | "agent_token:manage"
   | "board:read"
   | "board:create"
   | "board:update"
   | "board:delete"
   | "board:import"
   | "task:read"
+  | "task:claim"
+  | "task:comment"
+  | "task:submit_review"
   | "task:write"
   | "task:delete"
   | "activity:read";
@@ -32,10 +36,17 @@ export interface AuthenticatedActor {
    * workspace role and this scope set.
    */
   agentScopes?: ReadonlySet<PolicyAction>;
+  /**
+   * Workspace ceiling for workspace-scoped agent tokens. An agent token issued
+   * for one workspace can never access another workspace.
+   */
+  workspaceId?: string;
+  agentTokenId?: string;
 }
 
 const VIEWER_PERMISSIONS: ReadonlySet<PolicyAction> = new Set([
   "workspace:read",
+  "agent_token:manage",
   "board:read",
   "task:read",
   "activity:read",
@@ -46,6 +57,9 @@ const EDITOR_PERMISSIONS: ReadonlySet<PolicyAction> = new Set([
   "board:create",
   "board:update",
   "board:import",
+  "task:claim",
+  "task:comment",
+  "task:submit_review",
   "task:write",
   "task:delete",
 ]);
@@ -109,7 +123,35 @@ export function assertCanPerform(
 ): void {
   if (!canPerform(role, action, agentScopes)) {
     throw new ForbiddenException(
-      `Role "${fromPrismaRole(role)}" is not permitted to perform "${action}".`,
+      agentScopes
+        ? `Token scopes or role "${fromPrismaRole(role)}" do not permit "${action}".`
+        : `Role "${fromPrismaRole(role)}" is not permitted to perform "${action}".`,
+    );
+  }
+}
+
+/**
+ * Human-review boundary enforced centrally in backend policies:
+ * no agent token or generic task mutation by an agent may place a task in DONE.
+ */
+export function assertColumnTransitionAllowed(
+  actor: AuthenticatedActor,
+  targetCategory: WorkflowCategory,
+): void {
+  if (
+    actor.actorType === ActorType.AGENT &&
+    targetCategory === WorkflowCategory.DONE
+  ) {
+    throw new ForbiddenException(
+      "Agents cannot move or create tasks in Done. Submit the task for human review instead.",
+    );
+  }
+}
+
+export function assertHumanActor(actor: AuthenticatedActor): void {
+  if (actor.actorType !== ActorType.USER) {
+    throw new ForbiddenException(
+      "This action requires a human user session and cannot be performed with an agent token.",
     );
   }
 }
@@ -119,6 +161,9 @@ export class AccessPolicyService {
   constructor(private readonly prisma: PrismaService) {}
 
   async resolveDefaultWorkspaceId(actor: AuthenticatedActor): Promise<string> {
+    if (actor.workspaceId) {
+      return actor.workspaceId;
+    }
     const first = await this.prisma.membership.findFirst({
       where: { userId: actor.id },
       orderBy: { createdAt: "asc" },
@@ -135,6 +180,9 @@ export class AccessPolicyService {
     workspaceId: string,
     action: PolicyAction,
   ): Promise<{ workspaceId: string; role: WorkspaceRole }> {
+    if (actor.workspaceId && actor.workspaceId !== workspaceId) {
+      throw new NotFoundException(`Workspace "${workspaceId}" was not found.`);
+    }
     const membership = await this.prisma.membership.findUnique({
       where: {
         workspaceId_userId: { workspaceId, userId: actor.id },
@@ -158,6 +206,9 @@ export class AccessPolicyService {
       select: { id: true, workspaceId: true },
     });
     if (!board) {
+      throw new NotFoundException(`Board "${boardId}" was not found.`);
+    }
+    if (actor.workspaceId && actor.workspaceId !== board.workspaceId) {
       throw new NotFoundException(`Board "${boardId}" was not found.`);
     }
     const membership = await this.prisma.membership.findUnique({
@@ -201,6 +252,9 @@ export class AccessPolicyService {
       },
     });
     if (!task) {
+      throw new NotFoundException(`Task "${taskId}" was not found.`);
+    }
+    if (actor.workspaceId && actor.workspaceId !== task.board.workspaceId) {
       throw new NotFoundException(`Task "${taskId}" was not found.`);
     }
     const membership = await this.prisma.membership.findUnique({

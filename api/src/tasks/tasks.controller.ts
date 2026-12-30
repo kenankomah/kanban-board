@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -13,12 +14,18 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import {
+  addTaskCommentInputSchema,
+  claimTaskInputSchema,
   createTaskInputSchema,
   moveTaskInputSchema,
+  submitForReviewInputSchema,
   toggleSubtaskInputSchema,
   updateTaskInputSchema,
+  type AddTaskCommentInput,
+  type ClaimTaskInput,
   type CreateTaskInput,
   type MoveTaskInput,
+  type SubmitForReviewInput,
   type ToggleSubtaskInput,
   type UpdateTaskInput,
 } from "../../../shared/contracts";
@@ -33,6 +40,70 @@ import { TasksService } from "./tasks.service";
 @UseGuards(SessionAuthGuard)
 export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
+
+  @Get("boards/:boardId/next-task")
+  getNextTask(
+    @Req() req: AuthenticatedRequest,
+    @Param("boardId") boardId: string,
+  ) {
+    return this.tasksService.getNextTask(req.actor, boardId);
+  }
+
+  @Get("tasks/:taskId")
+  getTask(
+    @Req() req: AuthenticatedRequest,
+    @Param("taskId") taskId: string,
+  ) {
+    return this.tasksService.getTask(req.actor, taskId);
+  }
+
+  @Get("tasks/:taskId/dependencies")
+  getTaskDependencies(
+    @Req() req: AuthenticatedRequest,
+    @Param("taskId") taskId: string,
+  ) {
+    return this.tasksService.getTaskDependencies(req.actor, taskId);
+  }
+
+  @Post("tasks/:taskId/claim")
+  @HttpCode(HttpStatus.OK)
+  claimTask(
+    @Req() req: AuthenticatedRequest,
+    @Param("taskId") taskId: string,
+    @Body(new ZodValidationPipe(claimTaskInputSchema))
+    body: ClaimTaskInput,
+  ) {
+    return this.tasksService.claimTask(req.actor, taskId, body);
+  }
+
+  @Get("tasks/:taskId/comments")
+  listComments(
+    @Req() req: AuthenticatedRequest,
+    @Param("taskId") taskId: string,
+  ) {
+    return this.tasksService.listComments(req.actor, taskId);
+  }
+
+  @Post("tasks/:taskId/comments")
+  addComment(
+    @Req() req: AuthenticatedRequest,
+    @Param("taskId") taskId: string,
+    @Body(new ZodValidationPipe(addTaskCommentInputSchema))
+    body: AddTaskCommentInput,
+  ) {
+    return this.tasksService.addComment(req.actor, taskId, body);
+  }
+
+  @Post("tasks/:taskId/submit-for-review")
+  @HttpCode(HttpStatus.OK)
+  submitForReview(
+    @Req() req: AuthenticatedRequest,
+    @Param("taskId") taskId: string,
+    @Body(new ZodValidationPipe(submitForReviewInputSchema))
+    body: SubmitForReviewInput,
+  ) {
+    return this.tasksService.submitForReview(req.actor, taskId, body);
+  }
 
   @Post("boards/:boardId/tasks")
   createTask(

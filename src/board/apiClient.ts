@@ -1,21 +1,38 @@
 import {
   acceptInvitationResponseSchema,
   activityListResponseSchema,
+  agentTokenDtoSchema,
+  aiRunsListResponseSchema,
   authSessionResponseSchema,
   boardDtoSchema,
   boardsListResponseSchema,
+  briefProposalResponseSchema,
+  commitBriefBoardResponseSchema,
   conflictErrorSchema,
+  createAgentTokenResponseSchema,
   createInvitationResponseSchema,
   importBoardsResponseSchema,
   invitationDtoSchema,
   memberDtoSchema,
+  refineTaskResponseSchema,
+  taskCommentDtoSchema,
+  validateBriefDraftResponseSchema,
   workspaceSummaryDtoSchema,
   type AcceptInvitationInput,
   type AcceptInvitationResponse,
   type ActivityListResponse,
+  type AddTaskCommentInput,
+  type AgentTokenDto,
+  type AiRunsListResponse,
   type AuthSessionResponse,
   type BoardDto,
   type BoardsListResponse,
+  type BriefProposalInput,
+  type BriefProposalResponse,
+  type CommitBriefBoardInput,
+  type CommitBriefBoardResponse,
+  type CreateAgentTokenInput,
+  type CreateAgentTokenResponse,
   type CreateBoardInput,
   type CreateInvitationInput,
   type CreateInvitationResponse,
@@ -27,11 +44,16 @@ import {
   type LoginInput,
   type MemberDto,
   type MoveTaskInput,
+  type RefineTaskInput,
+  type RefineTaskResponse,
   type RegisterInput,
+  type TaskCommentDto,
   type ToggleSubtaskInput,
   type UpdateBoardInput,
   type UpdateMemberRoleInput,
   type UpdateTaskInput,
+  type ValidateBriefDraftInput,
+  type ValidateBriefDraftResponse,
   type WorkspaceSummaryDto,
 } from "../../shared/contracts";
 import type { Board } from "./model";
@@ -80,6 +102,13 @@ export function dtoToBoard(dto: BoardDto): Board {
         key: task.key,
         title: task.title,
         description: task.description,
+        priority: task.priority,
+        assigneeType: task.assigneeType,
+        assigneeId: task.assigneeId,
+        assigneeLabel: task.assigneeLabel,
+        claimedAt: task.claimedAt,
+        acceptanceCriteria: task.acceptanceCriteria,
+        dependsOnTaskIds: task.dependsOnTaskIds,
         subtasks: task.subtasks.map((sub) => ({
           id: sub.id,
           title: sub.title,
@@ -374,5 +403,106 @@ export class KanbanApiClient {
       { method: "DELETE" },
       boardDtoSchema,
     );
+  }
+
+  refineTask(
+    taskId: string,
+    input: RefineTaskInput = {},
+  ): Promise<RefineTaskResponse> {
+    return this.request(
+      `/tasks/${encodeURIComponent(taskId)}/refine`,
+      { method: "POST", body: JSON.stringify(input) },
+      refineTaskResponseSchema,
+    );
+  }
+
+  proposeBoardFromBrief(
+    input: BriefProposalInput,
+  ): Promise<BriefProposalResponse> {
+    return this.request(
+      "/ai/brief/propose",
+      { method: "POST", body: JSON.stringify(input) },
+      briefProposalResponseSchema,
+    );
+  }
+
+  validateBriefDraft(
+    input: ValidateBriefDraftInput,
+  ): Promise<ValidateBriefDraftResponse> {
+    return this.request(
+      "/ai/brief/validate",
+      { method: "POST", body: JSON.stringify(input) },
+      validateBriefDraftResponseSchema,
+    );
+  }
+
+  commitBriefBoard(
+    input: CommitBriefBoardInput,
+  ): Promise<CommitBriefBoardResponse> {
+    return this.request(
+      "/ai/brief/commit",
+      { method: "POST", body: JSON.stringify(input) },
+      commitBriefBoardResponseSchema,
+    );
+  }
+
+  listAiRuns(workspaceId: string, limit = 30): Promise<AiRunsListResponse> {
+    return this.request(
+      `/workspaces/${encodeURIComponent(workspaceId)}/ai/runs?limit=${limit}`,
+      { method: "GET" },
+      aiRunsListResponseSchema,
+    );
+  }
+
+  listAgentTokens(workspaceId: string): Promise<AgentTokenDto[]> {
+    return this.request(
+      `/workspaces/${encodeURIComponent(workspaceId)}/agent-tokens`,
+      { method: "GET" },
+      z.array(agentTokenDtoSchema),
+    );
+  }
+
+  createAgentToken(
+    workspaceId: string,
+    input: CreateAgentTokenInput,
+  ): Promise<CreateAgentTokenResponse> {
+    return this.request(
+      `/workspaces/${encodeURIComponent(workspaceId)}/agent-tokens`,
+      { method: "POST", body: JSON.stringify(input) },
+      createAgentTokenResponseSchema,
+    );
+  }
+
+  revokeAgentToken(
+    workspaceId: string,
+    tokenId: string,
+  ): Promise<{ revokedId: string }> {
+    return this.request(
+      `/workspaces/${encodeURIComponent(workspaceId)}/agent-tokens/${encodeURIComponent(tokenId)}`,
+      { method: "DELETE" },
+    );
+  }
+
+  listTaskComments(taskId: string): Promise<TaskCommentDto[]> {
+    return this.request(
+      `/tasks/${encodeURIComponent(taskId)}/comments`,
+      { method: "GET" },
+      z.array(taskCommentDtoSchema),
+    );
+  }
+
+  addTaskComment(
+    taskId: string,
+    input: AddTaskCommentInput,
+  ): Promise<TaskCommentDto> {
+    return this.request(
+      `/tasks/${encodeURIComponent(taskId)}/comments`,
+      { method: "POST", body: JSON.stringify(input) },
+      taskCommentDtoSchema,
+    );
+  }
+
+  getBaseUrl(): string {
+    return this.baseUrl;
   }
 }

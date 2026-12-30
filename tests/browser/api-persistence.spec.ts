@@ -256,4 +256,104 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     );
     expect(stillLocal).toBe(localPayload);
   });
+
+  test("Phase 3: refines a task with field-level accept/reject and creates a validated board from the CompanyLens Markdown brief", async ({
+    page,
+  }) => {
+    const tag = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    await registerUser(page, {
+      name: "AI Planner",
+      email: `ai-${tag}@e2e.local`,
+      password: "password-1234",
+    });
+
+    // 1. Create a board and task, then refine with AI and accept selected changes
+    await button(page, "+ New board").click();
+    await page.getByLabel("Board name", { exact: true }).fill(`AI Board ${tag}`);
+    await page.getByLabel("Column 1", { exact: true }).fill("Todo");
+    await button(page, "Create board").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      `AI Board ${tag}`,
+    );
+
+    await button(page, "Add new task").click();
+    await page.getByLabel("Title").fill("Verify company registration numbers");
+    await page
+      .getByLabel("Description")
+      .fill("Preserve leading zeros as strings.");
+    await button(page, "Create task").click();
+
+    await page
+      .locator(".card", { hasText: "Verify company registration numbers" })
+      .click();
+    await button(page, "Refine with AI").click();
+    await expect(page.getByText("Proposed AI refinement")).toBeVisible();
+    await button(page, "Apply selected changes").click();
+
+    await page.reload();
+    await expect(page.locator(".workspace:not([inert])")).toBeVisible();
+    await page
+      .locator(".card", { hasText: "Verify company registration numbers" })
+      .click();
+    await expect(page.getByText("Acceptance criteria")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // 2. Create board from the CompanyLens brief, test live dependency validation on card removal, fix, and commit
+    const briefMarkdown = [
+      "# CompanyLens",
+      "",
+      "## Company identity",
+      "Users can find UK companies by name or registration number.",
+      "Store registration numbers as strings because leading zeros and alphabetic prefixes must survive.",
+      "",
+      "## Company profile",
+      "Show the current company status, incorporation date and a link to the official register.",
+      "",
+      "## Filing timeline",
+      "After profile lookup works, show filing dates and descriptions.",
+      "A proposed strike-off and a completed dissolution are distinct events.",
+      "",
+      "## Architecture decision",
+      "We chose PostgreSQL to keep relational company records and pgvector embeddings in one database.",
+    ].join("\n");
+
+    await button(page, "+ From brief").click();
+    await page.getByLabel(/Markdown brief/i).fill(briefMarkdown);
+    await button(page, "Generate draft board").click();
+
+    await expect(page.getByText(/4\/4 sections covered/i)).toBeVisible();
+
+    // Remove the Company profile card -> Filing timeline depends on it, so validation must block commit
+    await page
+      .getByRole("button", { name: /Remove draft card Deliver Company profile/i })
+      .click();
+    await expect(page.locator(".validation-alert")).toContainText(
+      /depends on missing task/i,
+    );
+    await expect(
+      page.getByRole("button", { name: /Create board \(3 tasks\)/i }),
+    ).toBeDisabled();
+
+    // Remove the broken dependency pill -> validation clears and Create board becomes enabled
+    await page
+      .getByRole("button", { name: /Remove dependency draft-2 from draft-3/i })
+      .click();
+    await expect(page.locator(".validation-alert")).toHaveCount(0);
+    await page.getByRole("button", { name: /Create board \(3 tasks\)/i }).click();
+
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "CompanyLens",
+    );
+    await page.reload();
+    await expect(page.locator(".workspace:not([inert])")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "CompanyLens",
+    );
+    await expect(
+      page.locator(".card", { hasText: "Deliver Company identity" }),
+    ).toBeVisible();
+    await expect(
+      page.locator(".card", { hasText: "Deliver Filing timeline" }),
+    ).toBeVisible();
+  });
 });

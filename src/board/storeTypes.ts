@@ -1,4 +1,5 @@
 import type {
+  BoardDto,
   LoginInput,
   RegisterInput,
   UserDto,
@@ -64,4 +65,8 @@ export interface BoardStore {
   createWorkspace?: (name: string) => Promise<WorkspaceSummaryDto>;
   acceptInvitation?: (token: string) => Promise<WorkspaceSummaryDto>;
   refreshWorkspaces?: () => Promise<void>;
+  syncBoardFromServer?: (
+    board: BoardDto,
+    options?: { select?: boolean },
+  ) => void;
 }

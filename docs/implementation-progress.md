@@ -109,3 +109,94 @@
 - **Remaining issues and next phase**:
   - Firefox and WebKit Playwright suites not run locally.
   - Next phase: **Phase 3 — AI task refinement and specification import** (server-side model adapter with Zod structured outputs, deterministic stub, **Refine with AI**, and **Create board from brief** using `fixtures/companylens-brief.md`).
+
+### Phase 3 — AI task refinement and specification import
+- **Outcome and user-visible changes**:
+  - Added database support for persisted `Task.acceptanceCriteria`, relational `TaskDependency` edges (`taskId -> dependsOnTaskId`), and durable `AiRun` telemetry (`operation`, `provider`, `model`, `promptVersion`, `status`, `latencyMs`, `inputTokens`, `outputTokens`, `estimatedCostUsd`, `metrics`).
+  - Added a thin server-side AI model adapter (`AiModelProvider`) with a deterministic local/CI stub (`StubAiProvider`) and an OpenAI-compatible JSON structured-output provider (`OpenAiModelProvider`), enforcing Zod schema validation, timeouts (`AI_TIMEOUT_MS`), explicit retries (`AI_MAX_RETRIES`), input size caps (`50,000` chars), and per-user hourly usage caps (`AI_MAX_RUNS_PER_USER_PER_HOUR`, returning `429`).
+  - Added **Refine with AI** inside `TaskDetails` (`POST /tasks/:taskId/refine`): renders a field-level accept/reject diff for description, each proposed subtask, and each proposed acceptance criterion without mutating the task until the user clicks **Apply selected changes**. Also renders persisted `acceptanceCriteria` and resolved `Depends on` task links on cards.
+  - Added **Create board from brief** (`+ From brief` in the sidebar and Board actions): accepts pasted Markdown or `.md`/`.txt` file upload (50 KB limit), parses headings into stable `sourceIds` (`shared/brief-validation.ts`), generates structured draft cards with `draftId`, `sourceIds`, `dependsOn`, `inferred`, and duplicate flags, re-runs unknown-dependency and cycle validation live on every card removal or dependency edit, and commits approved cards + dependencies in one idempotent PostgreSQL transaction (`POST /ai/brief/commit`).
+  - Also improved local dev ergonomics: replaced `tsx watch` with `api/scripts/dev.mjs` (`tsc --watch` + `node --watch`) so NestJS `emitDecoratorMetadata` works identically in dev and prod, added `npm run dev:api` (`scripts/dev-api.mjs`), allowed localhost/127.0.0.1 dev ports in CORS, and surfaced a clear error if a browser drops the session cookie on login.
+- **Files or modules to review**:
+  - Schema & migration: `api/prisma/schema.prisma`, `api/prisma/migrations/20261230220000_phase3_ai_refinement_brief/migration.sql`, `.env.example`
+  - Shared contracts & deterministic parser/validator: `shared/contracts.ts`, `shared/brief-validation.ts`
+  - Backend AI & task serialization: `api/src/ai/ai-provider.interface.ts`, `api/src/ai/stub-ai.provider.ts`, `api/src/ai/openai-ai.provider.ts`, `api/src/ai/ai.service.ts`, `api/src/ai/ai.controller.ts`, `api/src/ai/ai.module.ts`, `api/src/app.module.ts`, `api/src/boards/board-mapper.ts`, `api/src/tasks/tasks.service.ts`, `api/src/main.ts`, `api/scripts/dev.mjs`
+  - Frontend AI UI & dev helper: `src/board/model.ts`, `src/board/storeTypes.ts`, `src/board/apiClient.ts`, `src/board/apiStorage.ts`, `src/board/TaskDetails.tsx`, `src/board/BriefImportPanel.tsx`, `src/board/BoardDialog.tsx`, `src/board/BoardList.tsx`, `src/board/useBoardDialog.ts`, `src/board/board.css`, `scripts/dev-api.mjs`
+  - Tests: `tests/unit/briefValidation.test.ts`, `tests/unit/apiStorage.test.ts`, `api/test/ai-refinement-and-brief.integration.spec.ts`, `tests/browser/api-persistence.spec.ts`
+- **Setup, migration and run commands**:
+  - `npm run db:up`
+  - `npm run api:migrate`
+  - `npm run api:generate`
+  - `npm run api:dev` (Terminal 1: NestJS API on `http://127.0.0.1:4000`, defaults to deterministic `AI_PROVIDER=stub`; set `AI_PROVIDER=openai` + `OPENAI_API_KEY` to use a live provider)
+  - `npm run dev:api` (Terminal 2: Next.js on `http://127.0.0.1:3000` wired to `http://127.0.0.1:4000`)
+- **Automated checks and results**:
+  - `npm run lint` — PASS (0 warnings)
+  - `npm run typecheck` — PASS
+  - `npm test` — PASS (5 files, 24 tests including `tests/unit/briefValidation.test.ts` on `fixtures/companylens-brief.md`, cycle detection, card-removal unknown dependency checks, coverage metrics, and duplicate detection)
+  - `npm run api:typecheck` & `npm run api:build` — PASS
+  - `npm run api:test` — PASS (3 files, 13 PostgreSQL integration tests including Phase 3 RBAC, scripted invalid-JSON retry recovery, 504 timeout + failed `AiRun` logging, 429 usage cap, CompanyLens 100% section coverage, broken/cyclic dependency 400 rejection, and idempotent transactional brief commit)
+  - `npm run build` — PASS
+  - `npm run test:e2e:api` — PASS (4/4 Playwright tests including Phase 3 end-to-end task refinement diff accept/reject and CompanyLens brief import with live card-removal dependency repair)
+  - `npm run test:e2e -- --project=chromium` — PASS (40/40 local-mode tests, 4 API tests skipped)
+- **Live integrations verified, simulated or unavailable**:
+  - Verified live: PostgreSQL `Task.acceptanceCriteria`, `TaskDependency`, `AiRun`, `ImportBatch` idempotent brief commit, Zod structured-output validation, retry & timeout handling, and Chromium E2E flows.
+  - Simulated / deterministic in local & CI runs: `StubAiProvider` (`AI_PROVIDER=stub`) exercises the full `AiModelProvider` interface, Zod schema validation, retry loop, timeout handling, and `AiRun` recording with zero external spend; `OpenAiModelProvider` is wired behind the same interface for optional live runs when `AI_PROVIDER=openai` and `OPENAI_API_KEY` are set.
+  - Not run in this session: Firefox and WebKit Playwright projects, live paid OpenAI API calls.
+- **One design decision and its trade-off**:
+  - **Shared pure brief parser + dependency graph validator (`shared/brief-validation.ts`) executed both client-side and authoritatively on the server**, rather than trusting LLM-generated `dependsOn` links or relying solely on browser checks. Running Kahn's algorithm + cycle path tracing in shared code gives instant live feedback in `BriefImportPanel` the moment a user deletes a prerequisite card, while re-running the exact same validator inside `AiService.commitBriefBoard` guarantees no cyclic or dangling `TaskDependency` row can ever be committed to PostgreSQL. Trade-off: any future validation rule lives in `shared/` and must stay pure TypeScript with zero Node/DOM dependencies so both Next.js and NestJS can bundle it cleanly.
+- **Manual demo steps**:
+  1. Start `npm run api:dev` and `npm run dev:api`, open `http://127.0.0.1:3000`, and sign in as `alice@folio.local` (`demo-password-123`).
+  2. Click any task card, optionally enter a refinement focus, click **Refine with AI**, uncheck one proposed subtask or criterion, and click **Apply selected changes** — reload to confirm only your accepted changes persisted.
+  3. Click **+ From brief** in the sidebar, upload `fixtures/companylens-brief.md` (or paste its Markdown), and click **Generate draft board** — inspect the `4/4 sections covered (100%)` telemetry bar and source badges.
+  4. Click **Remove card** on `Deliver Company profile` to see the live validation banner block commit (`depends on missing task "draft-2"`), then click `×` on the broken `draft-2 (missing)` pill under `Deliver Filing timeline` (or click **Back to brief** and regenerate all 4 cards) and click **Create board** — reload and open `Deliver Filing timeline` to confirm persisted acceptance criteria and `Depends on` links.
+- **Remaining issues and next phase**:
+  - Firefox and WebKit Playwright suites not run locally; live OpenAI provider not invoked (no API key configured in local `.env`).
+  - Next phase: **Phase 4 — Standard MCP for coding agents** (`mcp/` stdio server using the official TypeScript MCP SDK, scoped revocable `AgentToken`s, `get_next_task`, atomic `claim_task`, `submit_for_review`, and strict backend human-review boundary blocking agents from moving tasks to `DONE`).
+
+### Phase 4 — Standard MCP for coding agents
+- **Outcome and user-visible changes**:
+  - Added database support for `TaskPriority` (`LOW`, `MEDIUM`, `HIGH`, `URGENT`), task assignment/claim tracking (`assigneeType`, `assigneeId`, `assigneeLabel`, `claimedAt`), structured `TaskComment` records (human & agent attribution + JSON metadata), and workspace-scoped revocable Personal/Agent Access Tokens (`AgentToken` with SHA-256 `tokenHash`, `tokenPrefix`, `scopes`, `expiresAt`, `revokedAt`, `lastUsedAt`).
+  - Extended `SessionAuthGuard` and centralized `AccessPolicyService` (`api/src/auth/policies.ts`) to authenticate `Authorization: Bearer folio_pat_...` agent tokens alongside `kanban_session` human cookies, narrow permissions to the intersection of the issuing user's live workspace role and the token's granted scopes, enforce cross-workspace `404` isolation, prevent agent tokens from minting new tokens (`assertHumanActor`), and enforce the **human-review boundary** (`assertColumnTransitionAllowed`) so no agent token can create, update, or move a task into a `DONE` column (`403 Forbidden`).
+  - Implemented Phase 4 backend task workflow endpoints (`api/src/tasks/tasks.service.ts`, `api/src/tasks/tasks.controller.ts`): `GET /tasks/:taskId`, `GET /tasks/:taskId/dependencies`, deterministic SQL `GET /boards/:boardId/next-task` (`URGENT > HIGH > MEDIUM > LOW`, column order, task order, ID; excludes archived, assigned, `IN_PROGRESS`/`REVIEW`/`DONE`, and dependency-blocked tasks), atomic transactional `POST /tasks/:taskId/claim` (locks board row, re-verifies eligibility and incomplete blockers, assigns caller, moves to `IN_PROGRESS`), `GET/POST /tasks/:taskId/comments`, and `POST /tasks/:taskId/submit-for-review` (moves card to `REVIEW` — auto-creating a `Review` column if absent — and posts structured summary/tests/evidence comment).
+  - Created the standalone `mcp/` stdio server (`@modelcontextprotocol/sdk`, `StdioServerTransport`, diagnostics strictly on `stderr`, never `stdout`) exposing all 11 coding-agent tools: `list_boards`, `get_board`, `get_task`, `get_task_dependencies`, `get_next_task`, `claim_task`, `add_comment`, `submit_for_review`, `create_task`, `update_task`, and `move_task`.
+  - Added an **Agent tokens** tab inside `WorkspacePanel` (mint scoped tokens capped to the user's live role, copy one-time token + ready-to-paste Cursor MCP stdio JSON config snippet, inspect `lastUsedAt`, revoke immediately) and enhanced `TaskDetails` in API mode to show priority/assignee badges, agent/human comments & review evidence, and a quick comment form — keeping local browser-storage mode 100% untouched.
+- **Files or modules to review**:
+  - Schema & migration: `api/prisma/schema.prisma`, `api/prisma/migrations/20261230233000_phase4_agent_tokens_mcp/migration.sql`, `.env.example`, `package.json`
+  - Shared contracts: `shared/contracts.ts`
+  - Backend auth, tokens, workflow & audit: `api/src/auth/policies.ts`, `api/src/auth/session-auth.guard.ts`, `api/src/activity/activity.service.ts`, `api/src/boards/board-mapper.ts`, `api/src/workspaces/workspaces.service.ts`, `api/src/workspaces/workspaces.controller.ts`, `api/src/tasks/tasks.service.ts`, `api/src/tasks/tasks.controller.ts`
+  - Standalone MCP stdio server: `mcp/package.json`, `mcp/tsconfig.json`, `mcp/vitest.config.ts`, `mcp/src/api-client.ts`, `mcp/src/server.ts`, `mcp/src/index.ts`
+  - Frontend integration: `src/board/model.ts`, `src/board/apiClient.ts`, `src/board/WorkspacePanel.tsx`, `src/board/TaskDetails.tsx`, `src/board/board.css`
+  - Tests: `api/test/agent-tokens-and-mcp-api.integration.spec.ts`, `mcp/test/mcp-server.integration.spec.ts`, `tests/unit/apiStorage.test.ts`
+- **Setup, migration and run commands**:
+  - `npm run db:up`
+  - `npm run api:migrate`
+  - `npm run api:build`
+  - `npm run mcp:install`
+  - `npm run mcp:build`
+  - `npm run api:dev` (Terminal 1: NestJS API on `http://127.0.0.1:4000`)
+  - `npm run dev:api` (Terminal 2: Next.js on `http://127.0.0.1:3000` to mint a scoped `folio_pat_...` token in **Workspace & access -> Agent tokens**)
+  - Configure Cursor / Claude / Codex with `mcp/dist/index.js` over stdio (`KANBAN_API_URL=http://127.0.0.1:4000`, `KANBAN_AGENT_TOKEN=folio_pat_...`)
+- **Automated checks and results**:
+  - `npm run lint` — PASS (0 warnings)
+  - `npm run typecheck` — PASS
+  - `npm test` — PASS (5 files, 24 tests)
+  - `npm run api:typecheck` & `npm run api:build` — PASS
+  - `npm run api:test` — PASS (4 files, 15 PostgreSQL integration tests including Phase 4 scoped tokens, viewer scope capping, cross-workspace `404` isolation, immediate revocation, deterministic `get_next_task`, racing `claim_task` (`[200, 409]`), `submit_for_review`, and `403` human-review boundary across `moveTask`/`updateTask`/`createTask`)
+  - `npm run mcp:typecheck` & `npm run mcp:build` — PASS
+  - `npm run mcp:test` — PASS (1 file, 2 end-to-end live stdio MCP client/server integration tests with zero browser open: verifies all 11 registered tools, full autonomous `list_boards -> get_next_task -> claim_task -> add_comment -> submit_for_review` loop, concurrent racing `claim_task` across two MCP stdio clients, `403` human-review boundary on `DONE`, read-only token rejection, immediate revocation `401`, and strict JSON-RPC `stdout` cleanliness)
+  - `npm run build` — PASS
+  - `npm run test:e2e:api` — PASS (4/4 Playwright tests)
+  - `npm run test:e2e -- --project=chromium` — PASS (40/40 local-mode tests, 4 API tests skipped)
+- **Live integrations verified, simulated or unavailable**:
+  - Verified live: PostgreSQL `AgentToken`/`TaskComment`/`TaskPriority` tables, NestJS Bearer-token + cookie dual auth, real compiled `mcp/dist/index.js` child process over `StdioClientTransport` talking to a live NestJS HTTP server + PostgreSQL with no browser open, and Chromium E2E suites.
+  - Not run in this session: Firefox and WebKit Playwright projects.
+- **One design decision and its trade-off**:
+  - **Enforcing the human-review boundary (`DONE` column prohibition) and live role intersection centrally in backend policies (`api/src/auth/policies.ts`) rather than only inside MCP tool handlers**: even if a buggy agent or custom HTTP client calls `POST /tasks/:id/move`, `PATCH /tasks/:id`, or `POST /boards/:id/tasks` directly with a valid `task:write` agent token, the API rejects any transition into `WorkflowCategory.DONE` with `403 Forbidden`, and revoking either the `AgentToken` or the issuing user's workspace `Membership` takes effect on the very next request. Trade-off: `mcp/` remains a thin, stateless protocol adapter that depends on the NestJS API being reachable, and every agent request performs an indexed token + membership lookup in PostgreSQL.
+- **Manual demo steps**:
+  1. Start `npm run api:dev` and `npm run dev:api`, open `http://127.0.0.1:3000`, and sign in as `alice@folio.local` (`demo-password-123`).
+  2. Open **Workspace & access -> Agent tokens**, mint a token (e.g. `Cursor Coding Agent`), and copy the one-time `folio_pat_...` token and the generated Cursor MCP stdio JSON config snippet into `.cursor/mcp.json`.
+  3. Close the browser completely (or leave it open to observe afterwards) and instruct your coding agent: *"Use folio-kanban MCP tools to find the next unblocked task, claim it, add a progress comment, and submit it for human review."*
+  4. Re-open the browser (or reload) and click the task in **Review**: confirm the agent assignee badge, structured review comment with tests/evidence, and `Activity` log entries, then drag the card into **Done** as the human reviewer.
+- **Remaining issues and next phase**:
+  - Firefox and WebKit Playwright suites not run locally.
+  - **Release 1 (Phases 1–4) is now complete.** Next phase: **Phase 5 — Real-time collaboration with Socket.IO** (instant multi-tab/multi-user/agent-to-browser board synchronization, authenticated workspace/board rooms, and live reconnect recovery).

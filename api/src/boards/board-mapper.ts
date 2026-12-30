@@ -1,11 +1,15 @@
 import { ConflictException, NotFoundException } from "@nestjs/common";
 import {
+  ActorType as PrismaActorType,
   type Prisma,
   type PrismaClient,
+  TaskPriority as PrismaTaskPriority,
   WorkflowCategory as PrismaWorkflowCategory,
 } from "@prisma/client";
 import type {
+  ActorTypeDto,
   BoardDto,
+  TaskPriorityDto,
   WorkflowCategory,
 } from "../../../shared/contracts";
 
@@ -21,6 +25,9 @@ export const boardInclude = {
         include: {
           subtasks: {
             orderBy: { position: "asc" as const },
+          },
+          dependencies: {
+            select: { dependsOnTaskId: true },
           },
         },
       },
@@ -70,6 +77,49 @@ export function toPrismaCategory(
   }
 }
 
+export function fromPrismaPriority(
+  priority: PrismaTaskPriority,
+): TaskPriorityDto {
+  switch (priority) {
+    case PrismaTaskPriority.LOW:
+      return "low";
+    case PrismaTaskPriority.HIGH:
+      return "high";
+    case PrismaTaskPriority.URGENT:
+      return "urgent";
+    default:
+      return "medium";
+  }
+}
+
+export function toPrismaPriority(
+  priority: TaskPriorityDto,
+): PrismaTaskPriority {
+  switch (priority) {
+    case "low":
+      return PrismaTaskPriority.LOW;
+    case "high":
+      return PrismaTaskPriority.HIGH;
+    case "urgent":
+      return PrismaTaskPriority.URGENT;
+    default:
+      return PrismaTaskPriority.MEDIUM;
+  }
+}
+
+export function fromPrismaActorType(
+  actorType: PrismaActorType,
+): ActorTypeDto {
+  switch (actorType) {
+    case PrismaActorType.AGENT:
+      return "agent";
+    case PrismaActorType.SYSTEM:
+      return "system";
+    default:
+      return "user";
+  }
+}
+
 export function deriveKeyPrefix(boardName: string): string {
   const letters = boardName
     .split(/\s+/)
@@ -104,6 +154,15 @@ export function serializeBoard(board: BoardWithRelations): BoardDto {
         key: task.taskKey,
         title: task.title,
         description: task.description,
+        priority: fromPrismaPriority(task.priority),
+        assigneeType: task.assigneeType
+          ? fromPrismaActorType(task.assigneeType)
+          : null,
+        assigneeId: task.assigneeId ?? null,
+        assigneeLabel: task.assigneeLabel ?? null,
+        claimedAt: task.claimedAt ? task.claimedAt.toISOString() : null,
+        acceptanceCriteria: task.acceptanceCriteria,
+        dependsOnTaskIds: task.dependencies.map((d) => d.dependsOnTaskId),
         createdAt: task.createdAt.toISOString(),
         updatedAt: task.updatedAt.toISOString(),
         subtasks: task.subtasks.map((subtask) => ({

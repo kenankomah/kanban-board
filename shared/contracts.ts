@@ -45,11 +45,21 @@ export const subtaskDtoSchema = z.object({
 });
 export type SubtaskDto = z.infer<typeof subtaskDtoSchema>;
 
+export const taskPrioritySchema = z.enum(["low", "medium", "high", "urgent"]);
+export type TaskPriorityDto = z.infer<typeof taskPrioritySchema>;
+
 export const taskDtoSchema = z.object({
   id: z.string().min(1),
   key: z.string().min(1),
   title: trimmedNameSchema,
   description: z.string().max(20000),
+  priority: taskPrioritySchema.default("medium"),
+  assigneeType: z.enum(["user", "agent", "system"]).nullable().default(null),
+  assigneeId: z.string().nullable().default(null),
+  assigneeLabel: z.string().nullable().default(null),
+  claimedAt: z.string().nullable().default(null),
+  acceptanceCriteria: z.array(z.string()).default([]),
+  dependsOnTaskIds: z.array(z.string()).default([]),
   subtasks: z.array(subtaskDtoSchema),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -254,6 +264,8 @@ export const createTaskInputSchema = z.object({
   columnId: z.string().min(1),
   title: trimmedNameSchema,
   description: z.string().max(20000).default(""),
+  priority: taskPrioritySchema.optional(),
+  acceptanceCriteria: z.array(trimmedNameSchema.max(500)).max(50).optional(),
   subtasks: z.array(subtaskInputSchema).max(200).default([]),
   expectedBoardRevision: z.number().int().min(1).optional(),
 });
@@ -262,6 +274,8 @@ export type CreateTaskInput = z.infer<typeof createTaskInputSchema>;
 export const updateTaskInputSchema = z.object({
   title: trimmedNameSchema.optional(),
   description: z.string().max(20000).optional(),
+  priority: taskPrioritySchema.optional(),
+  acceptanceCriteria: z.array(trimmedNameSchema.max(500)).max(50).optional(),
   columnId: z.string().min(1).optional(),
   subtasks: z.array(subtaskInputSchema).max(200).optional(),
   expectedBoardRevision: z.number().int().min(1),
@@ -330,3 +344,373 @@ export const conflictErrorSchema = z.object({
   board: boardDtoSchema,
 });
 export type ConflictErrorPayload = z.infer<typeof conflictErrorSchema>;
+
+// --- Phase 3: AI Task Refinement & Brief Import ---
+
+export const aiUsageMetricsSchema = z.object({
+  provider: z.string().min(1),
+  model: z.string().min(1),
+  promptVersion: z.string().min(1),
+  latencyMs: z.number().int().min(0),
+  inputTokens: z.number().int().min(0),
+  outputTokens: z.number().int().min(0),
+  estimatedCostUsd: z.number().min(0),
+  attempts: z.number().int().min(1),
+});
+export type AiUsageMetrics = z.infer<typeof aiUsageMetricsSchema>;
+
+export const refineTaskInputSchema = z.object({
+  instruction: z.string().trim().max(1000).optional(),
+});
+export type RefineTaskInput = z.infer<typeof refineTaskInputSchema>;
+
+export const refineTaskProposalSchema = z.object({
+  description: z.string().trim().min(1).max(20000),
+  subtasks: z
+    .array(
+      z.object({
+        title: trimmedNameSchema,
+      }),
+    )
+    .max(30),
+  acceptanceCriteria: z.array(trimmedNameSchema.max(500)).min(1).max(20),
+  rationale: z.string().trim().max(2000).default(""),
+});
+export type RefineTaskProposal = z.infer<typeof refineTaskProposalSchema>;
+
+export const refineTaskResponseSchema = z.object({
+  taskId: z.string().min(1),
+  boardRevision: z.number().int().min(1),
+  original: z.object({
+    title: trimmedNameSchema,
+    description: z.string().max(20000),
+    subtasks: z.array(subtaskDtoSchema),
+    acceptanceCriteria: z.array(z.string()),
+  }),
+  proposal: refineTaskProposalSchema,
+  usage: aiUsageMetricsSchema,
+});
+export type RefineTaskResponse = z.infer<typeof refineTaskResponseSchema>;
+
+export const briefSectionSchema = z.object({
+  sourceId: z.string().min(1).max(80),
+  heading: trimmedNameSchema,
+  level: z.number().int().min(1).max(6),
+  content: z.string().max(25000),
+  order: z.number().int().min(0),
+});
+export type BriefSection = z.infer<typeof briefSectionSchema>;
+
+export const draftIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .regex(/^[a-zA-Z0-9_-]+$/, "draftId must be alphanumeric, dashes, or underscores.");
+
+export const draftTaskProposalSchema = z.object({
+  draftId: draftIdSchema,
+  title: trimmedNameSchema,
+  description: z.string().max(10000).default(""),
+  columnCategory: workflowCategorySchema.default("todo"),
+  subtasks: z
+    .array(
+      z.object({
+        title: trimmedNameSchema,
+      }),
+    )
+    .max(30)
+    .default([]),
+  acceptanceCriteria: z.array(trimmedNameSchema.max(500)).max(20).default([]),
+  sourceIds: z.array(z.string().min(1).max(80)).max(20).default([]),
+  dependsOn: z.array(draftIdSchema).max(20).default([]),
+  inferred: z.boolean().default(false),
+  possibleDuplicateOf: z.string().min(1).max(80).nullable().default(null),
+});
+export type DraftTaskProposal = z.infer<typeof draftTaskProposalSchema>;
+
+export const draftValidationIssueSchema = z.object({
+  code: z.enum([
+    "unknown_dependency",
+    "self_dependency",
+    "dependency_cycle",
+    "duplicate_draft_id",
+    "unknown_source_id",
+  ]),
+  draftId: z.string().min(1),
+  targetId: z.string().min(1).optional(),
+  cycle: z.array(z.string().min(1)).optional(),
+  message: z.string().min(1),
+});
+export type DraftValidationIssue = z.infer<typeof draftValidationIssueSchema>;
+
+export const briefValidationResultSchema = z.object({
+  valid: z.boolean(),
+  issues: z.array(draftValidationIssueSchema),
+  topologicalOrder: z.array(z.string()),
+});
+export type BriefValidationResult = z.infer<typeof briefValidationResultSchema>;
+
+export const briefCoverageMetricsSchema = z.object({
+  totalSections: z.number().int().min(0),
+  coveredSectionIds: z.array(z.string()),
+  uncoveredSectionIds: z.array(z.string()),
+  coverageRatio: z.number().min(0).max(1),
+  totalDraftTasks: z.number().int().min(0),
+  inferredTaskCount: z.number().int().min(0),
+  duplicateFlagCount: z.number().int().min(0),
+});
+export type BriefCoverageMetrics = z.infer<typeof briefCoverageMetricsSchema>;
+
+export const briefProposalInputSchema = z.object({
+  workspaceId: z.string().min(1).optional(),
+  boardName: trimmedNameSchema.max(120).optional(),
+  markdown: z.string().trim().min(10).max(50000),
+  existingBoardId: z.string().min(1).optional(),
+});
+export type BriefProposalInput = z.infer<typeof briefProposalInputSchema>;
+
+export const briefProposalModelOutputSchema = z.object({
+  boardName: trimmedNameSchema.max(120),
+  columns: z
+    .array(
+      z.object({
+        name: trimmedNameSchema,
+        category: workflowCategorySchema,
+      }),
+    )
+    .min(1)
+    .max(20)
+    .refine((cols) => !hasDuplicateColumnNames(cols.map((c) => c.name)), {
+      message: "Column names must be unique within a board.",
+    }),
+  tasks: z.array(draftTaskProposalSchema).min(1).max(100),
+});
+export type BriefProposalModelOutput = z.infer<
+  typeof briefProposalModelOutputSchema
+>;
+
+export const briefProposalResponseSchema = z.object({
+  boardName: trimmedNameSchema.max(120),
+  columns: z.array(
+    z.object({
+      name: trimmedNameSchema,
+      category: workflowCategorySchema,
+    }),
+  ),
+  sections: z.array(briefSectionSchema),
+  tasks: z.array(draftTaskProposalSchema),
+  validation: briefValidationResultSchema,
+  coverage: briefCoverageMetricsSchema,
+  usage: aiUsageMetricsSchema,
+});
+export type BriefProposalResponse = z.infer<typeof briefProposalResponseSchema>;
+
+export const validateBriefDraftInputSchema = z.object({
+  sections: z.array(briefSectionSchema).max(200),
+  tasks: z.array(draftTaskProposalSchema).max(100),
+});
+export type ValidateBriefDraftInput = z.infer<
+  typeof validateBriefDraftInputSchema
+>;
+
+export const validateBriefDraftResponseSchema = z.object({
+  validation: briefValidationResultSchema,
+  coverage: briefCoverageMetricsSchema,
+});
+export type ValidateBriefDraftResponse = z.infer<
+  typeof validateBriefDraftResponseSchema
+>;
+
+export const commitBriefBoardInputSchema = z.object({
+  workspaceId: z.string().min(1).optional(),
+  idempotencyKey: z.string().trim().min(1).max(128),
+  boardName: trimmedNameSchema.max(120),
+  columns: z
+    .array(
+      z.object({
+        name: trimmedNameSchema,
+        category: workflowCategorySchema,
+      }),
+    )
+    .min(1)
+    .max(20)
+    .refine((cols) => !hasDuplicateColumnNames(cols.map((c) => c.name)), {
+      message: "Column names must be unique within a board.",
+    }),
+  sections: z.array(briefSectionSchema).max(200).default([]),
+  tasks: z.array(draftTaskProposalSchema).min(1).max(100),
+});
+export type CommitBriefBoardInput = z.infer<typeof commitBriefBoardInputSchema>;
+
+export const commitBriefBoardResponseSchema = z.object({
+  duplicate: z.boolean(),
+  board: boardDtoSchema,
+  createdTaskCount: z.number().int().min(0),
+  dependencyCount: z.number().int().min(0),
+});
+export type CommitBriefBoardResponse = z.infer<
+  typeof commitBriefBoardResponseSchema
+>;
+
+export const aiRunDtoSchema = z.object({
+  id: z.string().min(1),
+  workspaceId: z.string().min(1),
+  boardId: z.string().nullable(),
+  taskId: z.string().nullable(),
+  actorUserId: z.string().nullable(),
+  operation: z.string(),
+  provider: z.string(),
+  model: z.string(),
+  promptVersion: z.string(),
+  status: z.string(),
+  latencyMs: z.number().int().min(0),
+  inputTokens: z.number().int().min(0),
+  outputTokens: z.number().int().min(0),
+  estimatedCostUsd: z.number().min(0),
+  metrics: z.record(z.string(), z.unknown()),
+  createdAt: z.string(),
+});
+export type AiRunDto = z.infer<typeof aiRunDtoSchema>;
+
+export const aiRunsListResponseSchema = z.object({
+  runs: z.array(aiRunDtoSchema),
+});
+export type AiRunsListResponse = z.infer<typeof aiRunsListResponseSchema>;
+
+// --- Phase 4: Agent Tokens, Task Comments, Claiming & MCP Workflow ---
+
+export const agentScopeSchema = z.enum([
+  "board:read",
+  "task:read",
+  "task:claim",
+  "task:comment",
+  "task:submit_review",
+  "task:write",
+]);
+export type AgentScopeDto = z.infer<typeof agentScopeSchema>;
+
+export const agentTokenDtoSchema = z.object({
+  id: z.string().min(1),
+  workspaceId: z.string().min(1),
+  userId: z.string().min(1),
+  ownerName: z.string(),
+  name: trimmedNameSchema,
+  tokenPrefix: z.string().min(1),
+  scopes: z.array(agentScopeSchema),
+  expiresAt: z.string().nullable(),
+  revokedAt: z.string().nullable(),
+  lastUsedAt: z.string().nullable(),
+  createdAt: z.string(),
+  status: z.enum(["active", "revoked", "expired"]),
+});
+export type AgentTokenDto = z.infer<typeof agentTokenDtoSchema>;
+
+export const createAgentTokenInputSchema = z.object({
+  name: trimmedNameSchema.max(120),
+  scopes: z.array(agentScopeSchema).min(1).max(10),
+  expiresInDays: z.number().min(1).max(365).nullable().optional(),
+});
+export type CreateAgentTokenInput = z.infer<typeof createAgentTokenInputSchema>;
+
+export const createAgentTokenResponseSchema = z.object({
+  agentToken: agentTokenDtoSchema,
+  token: z.string().min(1),
+});
+export type CreateAgentTokenResponse = z.infer<
+  typeof createAgentTokenResponseSchema
+>;
+
+export const taskCommentDtoSchema = z.object({
+  id: z.string().min(1),
+  boardId: z.string().min(1),
+  taskId: z.string().min(1),
+  authorUserId: z.string().nullable(),
+  authorType: actorTypeSchema,
+  authorLabel: z.string(),
+  body: z.string().min(1),
+  metadata: z.record(z.string(), z.unknown()).nullable().default(null),
+  createdAt: z.string(),
+});
+export type TaskCommentDto = z.infer<typeof taskCommentDtoSchema>;
+
+export const addTaskCommentInputSchema = z.object({
+  body: z.string().trim().min(1).max(10000),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+});
+export type AddTaskCommentInput = z.infer<typeof addTaskCommentInputSchema>;
+
+export const taskDependencySummarySchema = z.object({
+  id: z.string().min(1),
+  key: z.string().min(1),
+  title: trimmedNameSchema,
+  columnId: z.string().min(1),
+  columnName: trimmedNameSchema,
+  columnCategory: workflowCategorySchema,
+  isDone: z.boolean(),
+});
+export type TaskDependencySummaryDto = z.infer<
+  typeof taskDependencySummarySchema
+>;
+
+export const taskDependenciesResponseSchema = z.object({
+  taskId: z.string().min(1),
+  taskKey: z.string().min(1),
+  isBlocked: z.boolean(),
+  blockedBy: z.array(taskDependencySummarySchema),
+  dependencies: z.array(taskDependencySummarySchema),
+  dependents: z.array(taskDependencySummarySchema),
+});
+export type TaskDependenciesResponse = z.infer<
+  typeof taskDependenciesResponseSchema
+>;
+
+export const taskDetailDtoSchema = taskDtoSchema.extend({
+  boardId: z.string().min(1),
+  boardName: trimmedNameSchema,
+  boardRevision: z.number().int().min(1),
+  columnId: z.string().min(1),
+  columnName: trimmedNameSchema,
+  columnCategory: workflowCategorySchema,
+  isBlocked: z.boolean(),
+  dependencies: z.array(taskDependencySummarySchema),
+  comments: z.array(taskCommentDtoSchema),
+});
+export type TaskDetailDto = z.infer<typeof taskDetailDtoSchema>;
+
+export const nextTaskResponseSchema = z.object({
+  boardId: z.string().min(1),
+  boardRevision: z.number().int().min(1),
+  eligibleCount: z.number().int().min(0),
+  task: taskDetailDtoSchema.nullable(),
+});
+export type NextTaskResponse = z.infer<typeof nextTaskResponseSchema>;
+
+export const claimTaskInputSchema = z.object({
+  agentName: trimmedNameSchema.max(120).optional(),
+  expectedBoardRevision: z.number().int().min(1).optional(),
+});
+export type ClaimTaskInput = z.infer<typeof claimTaskInputSchema>;
+
+export const claimTaskResponseSchema = z.object({
+  task: taskDetailDtoSchema,
+  board: boardDtoSchema,
+});
+export type ClaimTaskResponse = z.infer<typeof claimTaskResponseSchema>;
+
+export const submitForReviewInputSchema = z.object({
+  summary: z.string().trim().min(1).max(10000),
+  testsRun: z.array(z.string().trim().min(1).max(500)).max(50).default([]),
+  evidence: z.array(z.string().trim().min(1).max(2000)).max(50).default([]),
+  expectedBoardRevision: z.number().int().min(1).optional(),
+});
+export type SubmitForReviewInput = z.infer<typeof submitForReviewInputSchema>;
+
+export const submitForReviewResponseSchema = z.object({
+  task: taskDetailDtoSchema,
+  comment: taskCommentDtoSchema,
+  board: boardDtoSchema,
+});
+export type SubmitForReviewResponse = z.infer<
+  typeof submitForReviewResponseSchema
+>;

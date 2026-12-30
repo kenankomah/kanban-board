@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { workflowCategorySchema } from "../../shared/contracts";
+import {
+  actorTypeSchema,
+  taskPrioritySchema,
+  workflowCategorySchema,
+} from "../../shared/contracts";
 import data from "./data.json";
 
 const name = z.string().trim().min(1);
@@ -9,6 +13,13 @@ const task = z.object({
   key: name.optional(),
   title: name,
   description: z.string(),
+  priority: taskPrioritySchema.optional(),
+  assigneeType: actorTypeSchema.nullable().optional(),
+  assigneeId: z.string().nullable().optional(),
+  assigneeLabel: z.string().nullable().optional(),
+  claimedAt: z.string().nullable().optional(),
+  acceptanceCriteria: z.array(z.string()).optional(),
+  dependsOnTaskIds: z.array(z.string()).optional(),
   subtasks: z.array(subtask),
 });
 const column = z.object({

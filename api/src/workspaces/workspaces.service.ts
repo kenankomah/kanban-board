@@ -10,6 +10,10 @@ import type {
   AcceptInvitationInput,
   AcceptInvitationResponse,
   ActivityListResponse,
+  AgentScopeDto,
+  AgentTokenDto,
+  CreateAgentTokenInput,
+  CreateAgentTokenResponse,
   CreateInvitationInput,
   CreateInvitationResponse,
   CreateWorkspaceInput,
@@ -27,9 +31,12 @@ import {
 } from "../auth/crypto.util";
 import {
   AccessPolicyService,
+  assertHumanActor,
+  canPerform,
   fromPrismaRole,
   toPrismaRole,
   type AuthenticatedActor,
+  type PolicyAction,
 } from "../auth/policies";
 import { PrismaService } from "../prisma/prisma.service";
 
@@ -489,5 +496,176 @@ export class WorkspacesService {
     );
     const events = await this.activity.listWorkspaceEvents(workspaceId, limit);
     return { events };
+  }
+
+  private serializeAgentToken(token: {
+    id: string;
+    workspaceId: string;
+    userId: string;
+    name: string;
+    tokenPrefix: string;
+    scopes: string[];
+    expiresAt: Date | null;
+    revokedAt: Date | null;
+    lastUsedAt: Date | null;
+    createdAt: Date;
+    user: { name: string };
+  }): AgentTokenDto {
+    let status: AgentTokenDto["status"] = "active";
+    if (token.revokedAt) status = "revoked";
+    else if (token.expiresAt && token.expiresAt.getTime() <= Date.now()) {
+      status = "expired";
+    }
+    return {
+      id: token.id,
+      workspaceId: token.workspaceId,
+      userId: token.userId,
+      ownerName: token.user.name,
+      name: token.name,
+      tokenPrefix: token.tokenPrefix,
+      scopes: token.scopes as AgentScopeDto[],
+      expiresAt: token.expiresAt ? token.expiresAt.toISOString() : null,
+      revokedAt: token.revokedAt ? token.revokedAt.toISOString() : null,
+      lastUsedAt: token.lastUsedAt ? token.lastUsedAt.toISOString() : null,
+      createdAt: token.createdAt.toISOString(),
+      status,
+    };
+  }
+
+  async listAgentTokens(
+    actor: AuthenticatedActor,
+    workspaceId: string,
+  ): Promise<AgentTokenDto[]> {
+    assertHumanActor(actor);
+    const { role } = await this.policy.requireWorkspaceAccess(
+      actor,
+      workspaceId,
+      "agent_token:manage",
+    );
+
+    const rows = await this.prisma.agentToken.findMany({
+      where:
+        role === WorkspaceRole.OWNER
+          ? { workspaceId }
+          : { workspaceId, userId: actor.id },
+      orderBy: { createdAt: "desc" },
+      include: { user: { select: { name: true } } },
+    });
+
+    return rows.map((row) => this.serializeAgentToken(row));
+  }
+
+  async createAgentToken(
+    actor: AuthenticatedActor,
+    workspaceId: string,
+    input: CreateAgentTokenInput,
+  ): Promise<CreateAgentTokenResponse> {
+    assertHumanActor(actor);
+    const { role } = await this.policy.requireWorkspaceAccess(
+      actor,
+      workspaceId,
+      "agent_token:manage",
+    );
+
+    const uniqueScopes = Array.from(new Set(input.scopes));
+    for (const scope of uniqueScopes) {
+      if (!canPerform(role, scope as PolicyAction)) {
+        throw new ForbiddenException(
+          `Cannot grant scope "${scope}" because your role "${fromPrismaRole(role)}" does not include it.`,
+        );
+      }
+    }
+
+    const rawToken = `folio_pat_${generateOpaqueToken(24)}`;
+    const tokenPrefix = rawToken.slice(0, 16);
+    const tokenHash = hashOpaqueToken(rawToken);
+    const expiresAt =
+      input.expiresInDays !== undefined && input.expiresInDays !== null
+        ? new Date(Date.now() + input.expiresInDays * 24 * 60 * 60 * 1000)
+        : null;
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const tokenRow = await tx.agentToken.create({
+        data: {
+          workspaceId,
+          userId: actor.id,
+          name: input.name.trim(),
+          tokenPrefix,
+          tokenHash,
+          scopes: uniqueScopes,
+          expiresAt,
+        },
+        include: { user: { select: { name: true } } },
+      });
+
+      await this.activity.record(tx, {
+        workspaceId,
+        actor,
+        entityType: "agent_token",
+        entityId: tokenRow.id,
+        action: "agent_token.created",
+        changes: {
+          name: tokenRow.name,
+          tokenPrefix,
+          scopes: uniqueScopes,
+          expiresAt: expiresAt ? expiresAt.toISOString() : null,
+        },
+      });
+
+      return tokenRow;
+    });
+
+    return {
+      agentToken: this.serializeAgentToken(created),
+      token: rawToken,
+    };
+  }
+
+  async revokeAgentToken(
+    actor: AuthenticatedActor,
+    workspaceId: string,
+    tokenId: string,
+  ): Promise<{ revokedId: string }> {
+    assertHumanActor(actor);
+    const { role } = await this.policy.requireWorkspaceAccess(
+      actor,
+      workspaceId,
+      "agent_token:manage",
+    );
+
+    await this.prisma.$transaction(async (tx) => {
+      const tokenRow = await tx.agentToken.findFirst({
+        where: { id: tokenId, workspaceId },
+      });
+      if (!tokenRow) {
+        throw new NotFoundException(`Agent token "${tokenId}" was not found.`);
+      }
+      if (role !== WorkspaceRole.OWNER && tokenRow.userId !== actor.id) {
+        throw new ForbiddenException(
+          "You can only revoke your own agent tokens.",
+        );
+      }
+
+      if (!tokenRow.revokedAt) {
+        await tx.agentToken.update({
+          where: { id: tokenRow.id },
+          data: { revokedAt: new Date() },
+        });
+      }
+
+      await this.activity.record(tx, {
+        workspaceId,
+        actor,
+        entityType: "agent_token",
+        entityId: tokenRow.id,
+        action: "agent_token.revoked",
+        changes: {
+          name: tokenRow.name,
+          tokenPrefix: tokenRow.tokenPrefix,
+        },
+      });
+    });
+
+    return { revokedId: tokenId };
   }
 }

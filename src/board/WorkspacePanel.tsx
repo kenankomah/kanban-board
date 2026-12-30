@@ -2,11 +2,34 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type {
   ActivityEventDto,
+  AgentScopeDto,
+  AgentTokenDto,
   InvitationDto,
   MemberDto,
   WorkspaceRoleDto,
 } from "../../shared/contracts";
 import { useWorkspace, useWorkspaceActions } from "./WorkspaceProvider";
+
+const ALL_AGENT_SCOPES: Array<{
+  scope: AgentScopeDto;
+  label: string;
+  writerOnly?: boolean;
+}> = [
+  { scope: "board:read", label: "Read boards" },
+  { scope: "task:read", label: "Read tasks & dependencies" },
+  { scope: "task:claim", label: "Claim tasks", writerOnly: true },
+  { scope: "task:comment", label: "Add comments", writerOnly: true },
+  {
+    scope: "task:submit_review",
+    label: "Submit for review",
+    writerOnly: true,
+  },
+  {
+    scope: "task:write",
+    label: "Create / update / move tasks (non-Done)",
+    writerOnly: true,
+  },
+];
 
 export function WorkspacePanel({ close }: { close: () => void }) {
   const store = useWorkspaceActions();
@@ -15,12 +38,14 @@ export function WorkspacePanel({ close }: { close: () => void }) {
   const workspaceId = auth?.activeWorkspaceId ?? null;
   const activeRole = auth?.activeRole ?? null;
   const isOwner = activeRole === "owner";
+  const canWrite = activeRole === "owner" || activeRole === "editor";
 
-  const [tab, setTab] = useState<"members" | "activity" | "workspaces">(
-    "members",
-  );
+  const [tab, setTab] = useState<
+    "members" | "agents" | "activity" | "workspaces"
+  >("members");
   const [members, setMembers] = useState<MemberDto[]>([]);
   const [invitations, setInvitations] = useState<InvitationDto[]>([]);
+  const [agentTokens, setAgentTokens] = useState<AgentTokenDto[]>([]);
   const [events, setEvents] = useState<ActivityEventDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -31,6 +56,22 @@ export function WorkspacePanel({ close }: { close: () => void }) {
   const [inviteRole, setInviteRole] = useState<WorkspaceRoleDto>("editor");
   const [inviteHours, setInviteHours] = useState("72");
   const [lastToken, setLastToken] = useState("");
+
+  const [agentTokenName, setAgentTokenName] = useState("Cursor Coding Agent");
+  const [agentTokenDays, setAgentTokenDays] = useState("30");
+  const [agentScopes, setAgentScopes] = useState<AgentScopeDto[]>(
+    canWrite
+      ? [
+          "board:read",
+          "task:read",
+          "task:claim",
+          "task:comment",
+          "task:submit_review",
+          "task:write",
+        ]
+      : ["board:read", "task:read"],
+  );
+  const [lastAgentToken, setLastAgentToken] = useState("");
 
   const [acceptToken, setAcceptToken] = useState("");
   const [newWorkspaceName, setNewWorkspaceName] = useState("");
@@ -47,14 +88,16 @@ export function WorkspacePanel({ close }: { close: () => void }) {
       client.listMembers(workspaceId),
       client.listWorkspaceActivity(workspaceId),
       isOwner ? client.listInvitations(workspaceId) : Promise.resolve([]),
+      client.listAgentTokens(workspaceId),
     ] as const;
 
     Promise.all(promises)
-      .then(([memberList, activityRes, invList]) => {
+      .then(([memberList, activityRes, invList, tokenList]) => {
         if (!active) return;
         setMembers(memberList);
         setEvents(activityRes.events);
         setInvitations(invList);
+        setAgentTokens(tokenList);
         setError("");
       })
       .catch((err) => {
@@ -100,6 +143,48 @@ export function WorkspacePanel({ close }: { close: () => void }) {
     }
   }
 
+  async function handleCreateAgentToken(event: FormEvent) {
+    event.preventDefault();
+    if (!client || !workspaceId) return;
+    const allowedScopes = agentScopes.filter((scope) => {
+      const meta = ALL_AGENT_SCOPES.find((item) => item.scope === scope);
+      return !meta?.writerOnly || canWrite;
+    });
+    if (allowedScopes.length === 0) {
+      setError("Select at least one token scope.");
+      return;
+    }
+
+    setError("");
+    setNotice("");
+    setLastAgentToken("");
+    try {
+      const days = Number(agentTokenDays);
+      const res = await client.createAgentToken(workspaceId, {
+        name: agentTokenName.trim(),
+        scopes: allowedScopes,
+        expiresInDays: Number.isFinite(days) && days > 0 ? days : 30,
+      });
+      setLastAgentToken(res.token);
+      setNotice(
+        `Created agent token "${res.agentToken.name}" (${res.agentToken.tokenPrefix}…). Copy it now — it will not be shown again.`,
+      );
+      reload();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not create agent token.",
+      );
+    }
+  }
+
+  function toggleScope(scope: AgentScopeDto) {
+    setAgentScopes((prev) =>
+      prev.includes(scope)
+        ? prev.filter((item) => item !== scope)
+        : [...prev, scope],
+    );
+  }
+
   async function handleAccept(event: FormEvent) {
     event.preventDefault();
     setError("");
@@ -142,6 +227,27 @@ export function WorkspacePanel({ close }: { close: () => void }) {
   }
 
   const activeWorkspace = auth.workspaces.find((w) => w.id === workspaceId);
+  const availableScopes = ALL_AGENT_SCOPES.filter(
+    (item) => !item.writerOnly || canWrite,
+  );
+  const mcpConfigSnippet = lastAgentToken
+    ? JSON.stringify(
+        {
+          mcpServers: {
+            "folio-kanban": {
+              command: "node",
+              args: ["<path-to-repo>/mcp/dist/index.js"],
+              env: {
+                KANBAN_API_URL: client?.getBaseUrl() ?? "http://127.0.0.1:4000",
+                KANBAN_AGENT_TOKEN: lastAgentToken,
+              },
+            },
+          },
+        },
+        null,
+        2,
+      )
+    : "";
 
   return (
     <div className="workspace-panel">
@@ -159,6 +265,15 @@ export function WorkspacePanel({ close }: { close: () => void }) {
           onClick={() => setTab("members")}
         >
           Members
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "agents"}
+          className={tab === "agents" ? "primary" : "secondary"}
+          onClick={() => setTab("agents")}
+        >
+          Agent tokens ({agentTokens.filter((t) => !t.revokedAt).length})
         </button>
         <button
           type="button"
@@ -352,6 +467,123 @@ export function WorkspacePanel({ close }: { close: () => void }) {
               )}
             </fieldset>
           )}
+        </>
+      )}
+
+      {tab === "agents" && (
+        <>
+          <fieldset>
+            <legend>Mint MCP agent token</legend>
+            <p className="summary">
+              Scoped tokens let coding agents (Cursor, Claude Code, Codex) talk
+              to Folio over standard MCP stdio. Agents can submit work to Review
+              but can never move cards to Done.
+            </p>
+            <form onSubmit={handleCreateAgentToken}>
+              <div className="row">
+                <label>
+                  Token name
+                  <input
+                    type="text"
+                    required
+                    value={agentTokenName}
+                    onChange={(e) => setAgentTokenName(e.target.value)}
+                    placeholder="e.g. Cursor Coding Agent"
+                  />
+                </label>
+                <label>
+                  Expires (days)
+                  <input
+                    type="number"
+                    min="1"
+                    max="365"
+                    value={agentTokenDays}
+                    onChange={(e) => setAgentTokenDays(e.target.value)}
+                  />
+                </label>
+              </div>
+              <div className="scope-grid">
+                {availableScopes.map((item) => (
+                  <label className="check" key={item.scope}>
+                    <input
+                      type="checkbox"
+                      checked={agentScopes.includes(item.scope)}
+                      onChange={() => toggleScope(item.scope)}
+                    />
+                    <span>{item.label}</span>
+                  </label>
+                ))}
+              </div>
+              <button type="submit" className="primary">
+                Create agent token
+              </button>
+            </form>
+
+            {lastAgentToken && (
+              <>
+                <label>
+                  One-time agent token
+                  <input
+                    type="text"
+                    readOnly
+                    value={lastAgentToken}
+                    onFocus={(e) => e.currentTarget.select()}
+                  />
+                </label>
+                <div>
+                  <small>MCP stdio config snippet (Cursor / Claude):</small>
+                  <pre className="mcp-config-pre">{mcpConfigSnippet}</pre>
+                </div>
+              </>
+            )}
+          </fieldset>
+
+          <fieldset>
+            <legend>Workspace agent tokens ({agentTokens.length})</legend>
+            {agentTokens.length === 0 ? (
+              <p>No agent tokens minted yet.</p>
+            ) : (
+              agentTokens.map((tok) => (
+                <div className="member-row" key={tok.id}>
+                  <div>
+                    <strong>{tok.name}</strong> ({tok.tokenPrefix}…)
+                    <small>
+                      {tok.scopes.join(", ")} ·{" "}
+                      {tok.revokedAt
+                        ? "Revoked"
+                        : tok.lastUsedAt
+                          ? `Last used ${new Date(tok.lastUsedAt).toLocaleString()}`
+                          : "Never used"}
+                    </small>
+                  </div>
+                  {!tok.revokedAt &&
+                    (isOwner || tok.userId === auth.user?.id) && (
+                      <button
+                        type="button"
+                        className="danger"
+                        onClick={async () => {
+                          if (!client) return;
+                          setError("");
+                          try {
+                            await client.revokeAgentToken(workspaceId, tok.id);
+                            setNotice(`Revoked agent token "${tok.name}".`);
+                            reload();
+                          } catch (err) {
+                            setError(
+                              err instanceof Error
+                                ? err.message
+                                : "Could not revoke agent token.",
+                            );
+                          }
+                        }}
+                      >
+                        Revoke
+                      </button>
+                    )}
+                </div>
+              ))
+            )}
+          </fieldset>
         </>
       )}
 

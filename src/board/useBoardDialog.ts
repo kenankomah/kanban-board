@@ -7,6 +7,7 @@ export type View =
         | "backups"
         | "board-actions"
         | "create-board"
+        | "create-from-brief"
         | "delete-board"
         | "workspace-access";
     }

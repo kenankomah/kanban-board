@@ -14,10 +14,12 @@ import {
 } from "@nestjs/common";
 import {
   acceptInvitationInputSchema,
+  createAgentTokenInputSchema,
   createInvitationInputSchema,
   createWorkspaceInputSchema,
   updateMemberRoleInputSchema,
   type AcceptInvitationInput,
+  type CreateAgentTokenInput,
   type CreateInvitationInput,
   type CreateWorkspaceInput,
   type UpdateMemberRoleInput,
@@ -137,6 +139,41 @@ export class WorkspacesController {
       req.actor,
       workspaceId,
       Number.isFinite(parsedLimit) ? parsedLimit : undefined,
+    );
+  }
+
+  @Get("workspaces/:workspaceId/agent-tokens")
+  listAgentTokens(
+    @Req() req: AuthenticatedRequest,
+    @Param("workspaceId") workspaceId: string,
+  ) {
+    return this.workspacesService.listAgentTokens(req.actor, workspaceId);
+  }
+
+  @Post("workspaces/:workspaceId/agent-tokens")
+  createAgentToken(
+    @Req() req: AuthenticatedRequest,
+    @Param("workspaceId") workspaceId: string,
+    @Body(new ZodValidationPipe(createAgentTokenInputSchema))
+    body: CreateAgentTokenInput,
+  ) {
+    return this.workspacesService.createAgentToken(
+      req.actor,
+      workspaceId,
+      body,
+    );
+  }
+
+  @Delete("workspaces/:workspaceId/agent-tokens/:tokenId")
+  revokeAgentToken(
+    @Req() req: AuthenticatedRequest,
+    @Param("workspaceId") workspaceId: string,
+    @Param("tokenId") tokenId: string,
+  ) {
+    return this.workspacesService.revokeAgentToken(
+      req.actor,
+      workspaceId,
+      tokenId,
     );
   }
 }

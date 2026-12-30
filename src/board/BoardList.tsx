@@ -70,6 +70,14 @@ export function BoardList({ open }: { open: Open }) {
           + New board
         </button>
       )}
+      {canWrite && auth?.status === "authenticated" && (
+        <button
+          className="create"
+          onClick={() => open({ type: "create-from-brief" })}
+        >
+          + From brief
+        </button>
+      )}
     </nav>
   );
 }

@@ -24,7 +24,12 @@
     "api:dev": "npm --prefix api run dev",
     "api:build": "npm --prefix api run build",
     "api:typecheck": "npm --prefix api run typecheck",
-    "api:test": "npm --prefix api test"
+    "api:test": "npm --prefix api test",
+    "mcp:install": "npm --prefix mcp install",
+    "mcp:build": "npm --prefix mcp run build",
+    "mcp:typecheck": "npm --prefix mcp run typecheck",
+    "mcp:start": "npm --prefix mcp run start",
+    "mcp:test": "npm --prefix mcp test"
   },
   "dependencies": {
     "@hello-pangea/dnd": "^18.0.1",

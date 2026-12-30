@@ -1,0 +1,483 @@
+"use client";
+import { useMemo, useState, type ChangeEvent } from "react";
+import {
+  computeBriefCoverage,
+  MAX_BRIEF_MARKDOWN_CHARS,
+  validateBriefDraft,
+} from "../../shared/brief-validation";
+import type {
+  BriefProposalResponse,
+  DraftTaskProposal,
+  WorkflowCategory,
+} from "../../shared/contracts";
+import { useWorkspace, useWorkspaceActions } from "./WorkspaceProvider";
+
+const workflowOptions: Array<{ value: WorkflowCategory; label: string }> = [
+  { value: "backlog", label: "Backlog" },
+  { value: "todo", label: "Todo" },
+  { value: "in_progress", label: "Doing" },
+  { value: "review", label: "Review" },
+  { value: "done", label: "Done" },
+];
+
+export function BriefImportPanel({
+  done,
+  close,
+}: {
+  done: (boardName: string) => void;
+  close: () => void;
+}) {
+  const store = useWorkspaceActions();
+  const { auth } = useWorkspace();
+
+  const [markdown, setMarkdown] = useState("");
+  const [boardNameOverride, setBoardNameOverride] = useState("");
+  const [fileName, setFileName] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [committing, setCommitting] = useState(false);
+  const [error, setError] = useState("");
+
+  const [proposal, setProposal] = useState<BriefProposalResponse | null>(null);
+  const [draftBoardName, setDraftBoardName] = useState("");
+  const [draftTasks, setDraftTasks] = useState<DraftTaskProposal[]>([]);
+  const [idempotencyKey, setIdempotencyKey] = useState("");
+
+  const liveValidation = useMemo(() => {
+    if (!proposal) return null;
+    return validateBriefDraft(draftTasks, proposal.sections);
+  }, [draftTasks, proposal]);
+
+  const liveCoverage = useMemo(() => {
+    if (!proposal) return null;
+    return computeBriefCoverage(draftTasks, proposal.sections);
+  }, [draftTasks, proposal]);
+
+  async function handleFileUpload(event: ChangeEvent<HTMLInputElement>) {
+    setError("");
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_BRIEF_MARKDOWN_CHARS) {
+      setError(
+        `File "${file.name}" exceeds the ${(MAX_BRIEF_MARKDOWN_CHARS / 1000).toFixed(0)} KB size limit.`,
+      );
+      event.target.value = "";
+      return;
+    }
+    try {
+      const text = await file.text();
+      if (text.length > MAX_BRIEF_MARKDOWN_CHARS) {
+        setError(
+          `Brief content exceeds ${MAX_BRIEF_MARKDOWN_CHARS.toLocaleString()} characters.`,
+        );
+        return;
+      }
+      setMarkdown(text);
+      setFileName(file.name);
+    } catch {
+      setError("Could not read the selected Markdown file.");
+    }
+  }
+
+  async function generateProposal() {
+    if (!store.apiClient) return;
+    const trimmed = markdown.trim();
+    if (trimmed.length < 10) {
+      setError("Paste or upload a Markdown brief (at least 10 characters).");
+      return;
+    }
+    if (trimmed.length > MAX_BRIEF_MARKDOWN_CHARS) {
+      setError(
+        `Brief exceeds maximum size of ${MAX_BRIEF_MARKDOWN_CHARS.toLocaleString()} characters.`,
+      );
+      return;
+    }
+
+    setError("");
+    setGenerating(true);
+    try {
+      const result = await store.apiClient.proposeBoardFromBrief({
+        workspaceId: auth?.activeWorkspaceId ?? undefined,
+        boardName: boardNameOverride.trim() || undefined,
+        markdown: trimmed,
+      });
+      setProposal(result);
+      setDraftBoardName(result.boardName);
+      setDraftTasks(result.tasks);
+      setIdempotencyKey(
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? `brief-${crypto.randomUUID()}`
+          : `brief-${Date.now()}`,
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not generate a board proposal from this brief.",
+      );
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  function updateDraftTask(
+    draftId: string,
+    updater: (task: DraftTaskProposal) => DraftTaskProposal,
+  ) {
+    setDraftTasks((prev) =>
+      prev.map((task) => (task.draftId === draftId ? updater(task) : task)),
+    );
+  }
+
+  function removeDraftTask(draftId: string) {
+    setDraftTasks((prev) => prev.filter((task) => task.draftId !== draftId));
+  }
+
+  function removeDependency(draftId: string, depId: string) {
+    updateDraftTask(draftId, (task) => ({
+      ...task,
+      dependsOn: task.dependsOn.filter((id) => id !== depId),
+    }));
+  }
+
+  function addDependency(draftId: string, depId: string) {
+    if (!depId) return;
+    updateDraftTask(draftId, (task) => ({
+      ...task,
+      dependsOn: task.dependsOn.includes(depId)
+        ? task.dependsOn
+        : [...task.dependsOn, depId],
+    }));
+  }
+
+  async function commitBoard() {
+    if (!store.apiClient || !proposal || !liveValidation?.valid) return;
+    if (draftTasks.length === 0) {
+      setError("Keep at least one draft card to create a board.");
+      return;
+    }
+    setError("");
+    setCommitting(true);
+    try {
+      const committed = await store.apiClient.commitBriefBoard({
+        workspaceId: auth?.activeWorkspaceId ?? undefined,
+        idempotencyKey,
+        boardName: draftBoardName.trim() || proposal.boardName,
+        columns: proposal.columns,
+        sections: proposal.sections,
+        tasks: draftTasks,
+      });
+      store.syncBoardFromServer?.(committed.board, { select: true });
+      done(committed.board.name);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not commit the draft board.",
+      );
+    } finally {
+      setCommitting(false);
+    }
+  }
+
+  if (!proposal) {
+    return (
+      <div className="brief-panel">
+        <p className="summary">
+          Paste a Markdown specification or upload a <code>.md</code> file (max{" "}
+          {(MAX_BRIEF_MARKDOWN_CHARS / 1000).toFixed(0)} KB). Headings become
+          stable source references for the generated cards and dependency graph.
+        </p>
+
+        <label>
+          Board name (optional — defaults to first H1 heading)
+          <input
+            type="text"
+            value={boardNameOverride}
+            onChange={(e) => setBoardNameOverride(e.target.value)}
+            placeholder="e.g. CompanyLens"
+          />
+        </label>
+
+        <label>
+          Upload Markdown file
+          <input
+            type="file"
+            accept=".md,.markdown,.txt,text/markdown,text/plain"
+            onChange={(e) => void handleFileUpload(e)}
+          />
+          {fileName && <small className="telemetry-meta">Loaded: {fileName}</small>}
+        </label>
+
+        <label>
+          Markdown brief ({markdown.length.toLocaleString()} /{" "}
+          {MAX_BRIEF_MARKDOWN_CHARS.toLocaleString()} chars)
+          <textarea
+            rows={10}
+            value={markdown}
+            onChange={(e) => setMarkdown(e.target.value)}
+            placeholder={"# Project Name\n\n## Core feature\nDescribe requirements and ordering constraints..."}
+          />
+        </label>
+
+        {error && <p role="alert">{error}</p>}
+
+        <div className="row">
+          <button type="button" className="secondary" onClick={close}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="primary"
+            disabled={generating || markdown.trim().length < 10}
+            onClick={() => void generateProposal()}
+          >
+            {generating ? "Generating draft…" : "Generate draft board"}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const allDraftIds = draftTasks.map((t) => t.draftId);
+  const validDraftIdSet = new Set(allDraftIds);
+
+  return (
+    <div className="brief-panel">
+      <label>
+        Board name
+        <input
+          type="text"
+          value={draftBoardName}
+          onChange={(e) => setDraftBoardName(e.target.value)}
+        />
+      </label>
+
+      {liveCoverage && (
+        <div className="brief-metrics" aria-label="Brief coverage summary">
+          <span>
+            <strong>
+              {liveCoverage.coveredSectionIds.length}/
+              {liveCoverage.totalSections}
+            </strong>{" "}
+            sections covered ({Math.round(liveCoverage.coverageRatio * 100)}%)
+          </span>
+          <span>· {liveCoverage.totalDraftTasks} tasks</span>
+          <span>· {liveCoverage.inferredTaskCount} inferred</span>
+          <span>· {liveCoverage.duplicateFlagCount} duplicates</span>
+          <small className="telemetry-meta">
+            {proposal.usage.provider} · {proposal.usage.model} ·{" "}
+            {proposal.usage.latencyMs}ms ·{" "}
+            {proposal.usage.inputTokens + proposal.usage.outputTokens} tokens ·
+            ${proposal.usage.estimatedCostUsd.toFixed(4)}
+          </small>
+        </div>
+      )}
+
+      <div className="brief-sections" aria-label="Parsed brief sections">
+        {proposal.sections.map((section) => {
+          const isCovered = liveCoverage?.coveredSectionIds.includes(
+            section.sourceId,
+          );
+          return (
+            <span
+              key={section.sourceId}
+              className={isCovered ? "badge badge-ok" : "badge badge-warn"}
+              title={section.heading}
+            >
+              {section.sourceId}
+            </span>
+          );
+        })}
+      </div>
+
+      {liveValidation && !liveValidation.valid && (
+        <div className="validation-alert" role="alert">
+          <strong>Resolve validation issues before creating the board:</strong>
+          <ul>
+            {liveValidation.issues.map((issue, idx) => (
+              <li key={`${issue.code}-${issue.draftId}-${idx}`}>
+                {issue.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="brief-card-list">
+        {draftTasks.map((task) => {
+          const availableDeps = draftTasks.filter(
+            (other) =>
+              other.draftId !== task.draftId &&
+              !task.dependsOn.includes(other.draftId),
+          );
+          return (
+            <article className="brief-card" key={task.draftId}>
+              <div className="brief-card-top">
+                <div className="brief-badges">
+                  <span className="badge">{task.draftId}</span>
+                  {task.sourceIds.map((src) => (
+                    <span className="badge badge-ok" key={src}>
+                      {src}
+                    </span>
+                  ))}
+                  {task.inferred && (
+                    <span className="badge badge-inferred">Inferred</span>
+                  )}
+                  {task.possibleDuplicateOf && (
+                    <span className="badge badge-warn">
+                      Possible duplicate of {task.possibleDuplicateOf}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="danger brief-remove"
+                  aria-label={`Remove draft card ${task.title}`}
+                  onClick={() => removeDraftTask(task.draftId)}
+                >
+                  Remove card
+                </button>
+              </div>
+
+              <label>
+                Title
+                <input
+                  type="text"
+                  value={task.title}
+                  onChange={(e) =>
+                    updateDraftTask(task.draftId, (t) => ({
+                      ...t,
+                      title: e.target.value,
+                    }))
+                  }
+                />
+              </label>
+
+              <label>
+                Column
+                <select
+                  value={task.columnCategory}
+                  onChange={(e) =>
+                    updateDraftTask(task.draftId, (t) => ({
+                      ...t,
+                      columnCategory: e.target.value as WorkflowCategory,
+                    }))
+                  }
+                >
+                  {workflowOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Description
+                <textarea
+                  rows={2}
+                  value={task.description}
+                  onChange={(e) =>
+                    updateDraftTask(task.draftId, (t) => ({
+                      ...t,
+                      description: e.target.value,
+                    }))
+                  }
+                />
+              </label>
+
+              <div className="brief-deps">
+                <span>Dependencies:</span>
+                {task.dependsOn.length === 0 ? (
+                  <small className="telemetry-meta">None</small>
+                ) : (
+                  task.dependsOn.map((depId) => {
+                    const missing = !validDraftIdSet.has(depId);
+                    return (
+                      <span
+                        key={depId}
+                        className={missing ? "badge badge-error" : "badge"}
+                      >
+                        {depId}
+                        {missing ? " (missing)" : ""}
+                        <button
+                          type="button"
+                          className="badge-close"
+                          aria-label={`Remove dependency ${depId} from ${task.draftId}`}
+                          onClick={() => removeDependency(task.draftId, depId)}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    );
+                  })
+                )}
+                {availableDeps.length > 0 && (
+                  <select
+                    aria-label={`Add dependency for ${task.draftId}`}
+                    value=""
+                    onChange={(e) =>
+                      addDependency(task.draftId, e.target.value)
+                    }
+                  >
+                    <option value="">+ Add dependency…</option>
+                    {availableDeps.map((other) => (
+                      <option key={other.draftId} value={other.draftId}>
+                        {other.draftId}: {other.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              {task.subtasks.length > 0 && (
+                <small className="telemetry-meta">
+                  Subtasks ({task.subtasks.length}):{" "}
+                  {task.subtasks.map((s) => s.title).join(" · ")}
+                </small>
+              )}
+
+              {task.acceptanceCriteria.length > 0 && (
+                <small className="telemetry-meta">
+                  Acceptance criteria ({task.acceptanceCriteria.length}):{" "}
+                  {task.acceptanceCriteria.join(" · ")}
+                </small>
+              )}
+            </article>
+          );
+        })}
+      </div>
+
+      {error && <p role="alert">{error}</p>}
+
+      <div className="row">
+        <button
+          type="button"
+          className="secondary"
+          disabled={committing}
+          onClick={() => {
+            setProposal(null);
+            setError("");
+          }}
+        >
+          Back to brief
+        </button>
+        <button
+          type="button"
+          className="primary"
+          disabled={
+            committing ||
+            draftTasks.length === 0 ||
+            !liveValidation?.valid ||
+            !draftBoardName.trim()
+          }
+          onClick={() => void commitBoard()}
+        >
+          {committing
+            ? "Creating board…"
+            : `Create board (${draftTasks.length} ${draftTasks.length === 1 ? "task" : "tasks"})`}
+        </button>
+      </div>
+    </div>
+  );
+}

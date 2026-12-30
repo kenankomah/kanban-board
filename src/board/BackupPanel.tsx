@@ -39,7 +39,7 @@ export function BackupPanel({ done }: { done: () => void }) {
     } catch {
       if (id !== previewId.current) return;
       setError(
-        "Choose a supported Kanban JSON backup containing at least one board.",
+        "Choose a supported JSON backup containing at least one board.",
       );
     }
   }

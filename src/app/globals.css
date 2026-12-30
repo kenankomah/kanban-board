@@ -2,16 +2,21 @@
   box-sizing: border-box;
 }
 :root {
-  --purple: #635fc7;
-  --muted: #58647a;
-  --paper: #f4f7fd;
-  --line: #e4ebfa;
-  --ink: #101124;
+  --accent: #b84025;
+  --muted: #646559;
+  --paper: #f6f3ea;
+  --surface: #fffef9;
+  --line: #d8d6c9;
+  --ink: #27291f;
+  --serif: Georgia, "Times New Roman", serif;
+  --mono: "Courier New", monospace;
+  --gutter: clamp(18px, 3.4vw, 56px);
 }
 body {
   margin: 0;
   font:
-    500 15px/1.5 system-ui,
+    400 15px/1.45 "Segoe UI",
+    Arial,
     sans-serif;
   color: var(--ink);
   background: var(--paper);

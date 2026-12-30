@@ -8,14 +8,159 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".workspace:not([inert])")).toBeVisible();
 });
-test("sidebar toggles and task status support keyboard exploration", async ({
+test("keyboard expansion reveals the first hidden card and collapse keeps focus visible", async ({
   page,
 }) => {
-  await button(page, "Hide Sidebar").focus();
+  const lane = page.locator(".lane").last();
+  const toggle = lane.locator(".more");
+  await toggle.press("Enter");
+  const firstRevealed = lane.locator(".card").nth(3);
+  await expect(firstRevealed).toBeFocused();
+  await expect(firstRevealed).toBeInViewport({ ratio: 0.95 });
+  await page.keyboard.press("Tab");
+  await expect(lane.locator(".card").nth(4)).toBeFocused();
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toBeInViewport({ ratio: 0.95 });
+});
+
+test("the left sidebar switches and creates boards and gives way to the phone picker", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const sidebar = page.getByRole("navigation", { name: "Project boards" });
+  const panel = await sidebar.boundingBox();
+  const board = await page.getByRole("main").boundingBox();
+  expect(panel && board && panel.x + panel.width <= board.x).toBe(true);
+  await sidebar.getByRole("button", { name: "Roadmap" }).press("Enter");
+  await expect(page.locator("h1")).toHaveText("Roadmap");
+  await sidebar.getByRole("button", { name: "+ New board" }).click();
+  await page.getByLabel("Board name").fill("Next release");
+  await page.getByRole("textbox", { name: "Column 1" }).fill("Ideas");
+  await button(page, "Create board").click();
+  await expect(sidebar.locator('[aria-current="page"]')).toContainText(
+    "Next release",
+  );
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(sidebar).toBeHidden();
+  await button(page, "Folio — Choose board").click();
+  await expect(button(page, "Next release")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
+test("desktop compact mode leaves the mobile header and board picker available", async ({
+  page,
+}) => {
+  await button(page, "Hide navigation").click();
+  await expect(page.locator(".summary")).toBeHidden();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(page.locator(".summary")).toBeVisible();
+  await expect(page.locator(".eyebrow")).toBeVisible();
+  await button(page, "Folio — Choose board").click();
+  await button(page, "Marketing Plan").click();
+  await expect(page.locator("h1")).toHaveText("Marketing Plan");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator(".summary")).toBeHidden();
+  await button(page, "Show navigation").click();
+  await expect(button(page, "Marketing Plan")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
+test("column previews expand and quick add reveals the task in its column", async ({
+  page,
+}) => {
+  const doing = page.locator(".lane").nth(1);
+  await expect(doing.locator(".card")).toHaveCount(3);
+  await button(page, "Show 3 more ↓").click();
+  await expect(doing.locator(".card")).toHaveCount(6);
+  await button(page, "Show fewer ↑").click();
+  await expect(doing.locator(".card")).toHaveCount(3);
+  await button(page, "Add task to Doing").click();
+  await expect(page.getByLabel("Status")).toHaveValue("0-1");
+  await page.getByLabel("Title").fill("Column shortcut");
+  await button(page, "Create task").click();
+  await expect(doing.locator(".card").last()).toBeFocused();
+  await expect(doing.locator(".card").last()).toContainText("Column shortcut");
+  await expect(page.locator(".summary")).toContainText("18 tasks");
+});
+
+test("editing a column targets its name and preserves its tasks", async ({
+  page,
+}) => {
+  const lane = page.locator(".lane").nth(1);
+  const tasks = await lane.locator(".card").allTextContents();
+  await button(page, "Edit column Doing").press("Enter");
+  const field = page.getByRole("textbox", { name: "Column 2" });
+  await expect(field).toBeFocused();
+  await page.keyboard.type("Todo");
+  await expect(button(page, "Save changes")).toBeDisabled();
+  await field.fill("In progress");
+  await button(page, "Save changes").click();
+  await expect(button(page, "Edit column In progress")).toBeFocused();
+  await page.reload();
+  await expect(lane.getByRole("heading")).toHaveText("In progress (6)");
+  await expect(lane.locator(".card")).toHaveText(tasks);
+});
+
+for (const width of [320, 1280]) {
+  test(`header adds a column at ${width}px without changing existing tasks`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 720 });
+    const shortcut = button(page, "Add new column");
+    await expect(shortcut).toBeInViewport({ ratio: 1 });
+    await shortcut.press("Enter");
+    const field = page.getByRole("textbox", { name: "Column 4" });
+    await expect(field).toBeFocused();
+    await field.fill("Review");
+    await button(page, "Save changes").click();
+    const addTask = button(page, "Add task to Review");
+    await expect(addTask).toBeFocused();
+    await expect(addTask).toBeInViewport();
+    await expect(page.locator(".lane").first()).toContainText(
+      "Build UI for onboarding flow",
+    );
+    await page.reload();
+    await expect(
+      page.getByRole("heading", { name: "Review (0)" }),
+    ).toBeVisible();
+  });
+}
+
+test("Folio picker creates a project and board actions add a column", async ({
+  page,
+}) => {
+  await button(page, "Folio — Choose board").click();
+  await button(page, "+ Create New Board").click();
+  await page.getByLabel("Board name").fill("New project");
+  await page.getByRole("textbox", { name: "Column 1" }).fill("Ideas");
+  await button(page, "Create board").click();
+  await expect(button(page, "New project")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await button(page, "Board actions").click();
+  await button(page, "+ New Column").click();
+  await page.getByRole("textbox", { name: "Column 2" }).fill("Drafts");
+  await button(page, "Save changes").click();
+  await expect(button(page, "Add task to Drafts")).toBeVisible();
+});
+
+test("navigation toggles and task status support keyboard exploration", async ({
+  page,
+}) => {
+  await button(page, "Hide navigation").focus();
   await page.keyboard.press("Enter");
-  await expect(button(page, "Show sidebar")).toBeFocused();
+  await expect(button(page, "Show navigation")).toBeFocused();
+  await expect(page.getByRole("navigation")).toHaveCount(0);
   await page.keyboard.press("Enter");
-  await expect(button(page, "Hide Sidebar")).toBeFocused();
+  await expect(button(page, "Hide navigation")).toBeFocused();
+  await expect(page.getByRole("navigation")).toBeVisible();
   await page.locator(".card").first().click();
   const status = page.getByLabel("Status");
   await status.focus();
@@ -83,7 +228,9 @@ test("editing rejects duplicate columns including case and whitespace", async ({
   await expect(button(page, "Save changes")).toBeDisabled();
   await input.fill("Working");
   await button(page, "Save changes").click();
-  await expect(page.getByText("Working (6)")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Working (6)" }),
+  ).toBeVisible();
 });
 test("duplicate columns remain readable in old saves but block new imports", async ({
   page,
@@ -201,7 +348,7 @@ test("backups validate input and import a copy without replacing boards", async 
   await button(page, "Download backup").click();
   await upload.setInputFiles(await (await download).path());
   await button(page, "Import as copies").click();
-  await expect(page.getByText("All boards (6)")).toBeVisible();
+  await expect(page.locator(".sidebar button:not(.create)")).toHaveCount(6);
   await expect(page.locator("h1")).toHaveText("Platform Launch (copy 1)");
   await expect
     .poll(() => page.evaluate((k) => localStorage.getItem(k), key))

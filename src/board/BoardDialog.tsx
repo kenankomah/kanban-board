@@ -85,7 +85,12 @@ export function BoardDialog({
       case "edit-board":
         return (
           board && (
-            <BoardForm board={board} close={() => complete("Board updated")} />
+            <BoardForm
+              board={board}
+              addColumn={view.addColumn}
+              editColumnId={view.editColumnId}
+              close={() => complete("Board updated")}
+            />
           )
         );
       case "board-actions":
@@ -96,6 +101,12 @@ export function BoardDialog({
               onClick={() => open({ type: "edit-board" })}
             >
               Edit board
+            </button>
+            <button
+              className="secondary"
+              onClick={() => open({ type: "edit-board", addColumn: true })}
+            >
+              + New Column
             </button>
             <button
               className="danger"
@@ -133,7 +144,10 @@ export function BoardDialog({
         return board?.columns.length ? (
           <TaskForm
             board={board}
-            column={board.columns[0]}
+            column={
+              board.columns.find((c) => c.id === view.columnId) ??
+              board.columns[0]
+            }
             complete={complete}
           />
         ) : null;

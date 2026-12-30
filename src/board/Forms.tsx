@@ -1,12 +1,19 @@
 import { columnKey, duplicateColumnIndex } from "./model";
 import { useDraftGuard } from "./Dialog";
 import type { Complete } from "./useBoardDialog";
-import { useRef, useLayoutEffect, useState, type FormEvent } from "react";
+import {
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  type FormEvent,
+} from "react";
 import { type Board, type Task, type Subtask, type Column } from "./model";
 import { useWorkspaceActions } from "./WorkspaceProvider";
 
 type Row = { id: string; title: string };
 function Rows({
+  focusId,
   duplicate,
   label,
   rows,
@@ -14,6 +21,7 @@ function Rows({
   update,
   remove,
 }: {
+  focusId?: string;
   duplicate?: number;
   label: string;
   rows: Row[];
@@ -23,6 +31,11 @@ function Rows({
 }) {
   const fields = useRef<HTMLFieldSetElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  const target = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    target.current?.focus();
+    target.current?.select();
+  }, [focusId]);
   function removeRow(index: number) {
     const inputs = fields.current!.querySelectorAll("input");
     const target = inputs[index + 1] ?? inputs[index - 1] ?? addButton.current;
@@ -35,6 +48,7 @@ function Rows({
       {rows.map(({ id, title }, index) => (
         <div className="row" key={id}>
           <input
+            ref={id === focusId ? target : undefined}
             aria-invalid={index === duplicate || undefined}
             aria-describedby={index === duplicate ? "column-error" : undefined}
             aria-label={label + " " + (index + 1)}
@@ -69,19 +83,23 @@ function Rows({
 
 export function BoardForm({
   board,
+  addColumn,
+  editColumnId,
   close,
 }: {
   board?: Board;
+  addColumn?: boolean;
+  editColumnId?: string;
   close: () => void;
 }) {
   const { dispatch } = useWorkspaceActions();
   const [name, setName] = useState(board?.name ?? "");
-  const [initialColumns] = useState<Row[]>(
-    () =>
-      board?.columns.map(({ id, name }) => ({ id, title: name })) ?? [
-        { id: crypto.randomUUID(), title: "" },
-      ],
-  );
+  const [initialColumns] = useState<Row[]>(() => {
+    const rows =
+      board?.columns.map(({ id, name }) => ({ id, title: name })) ?? [];
+    if (!board || addColumn) rows.push({ id: crypto.randomUUID(), title: "" });
+    return rows;
+  });
   const [columns, setColumns] = useState(initialColumns);
   useDraftGuard(
     name !== (board?.name ?? "") ||
@@ -160,6 +178,7 @@ export function BoardForm({
       </label>
       <Rows
         label="Column"
+        focusId={addColumn ? initialColumns.at(-1)?.id : editColumnId}
         duplicate={duplicate}
         rows={columns}
         add={() =>

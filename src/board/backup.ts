@@ -32,7 +32,7 @@ export function downloadCopy(workspace: Workspace) {
   if (
     file.size > maxImportBytes &&
     !window.confirm(
-      `This backup exceeds the ${maxImportMiB} MiB import limit. You won't be able to import it into Kanban as-is. Download it anyway?`,
+      `This backup exceeds the ${maxImportMiB} MiB import limit. You won't be able to import it into Folio as-is. Download it anyway?`,
     )
   )
     return;

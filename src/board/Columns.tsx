@@ -1,15 +1,22 @@
 import {
   pageSize,
+  previewSize,
+  taskPage,
   lastPage,
   type Pages,
   type ShowPage,
 } from "./useColumnPages";
-import { memo } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   DragDropContext,
   Droppable,
   Draggable,
   type DropResult,
+  type SensorAPI,
+  useKeyboardSensor,
+  useMouseSensor,
+  useTouchSensor,
 } from "@hello-pangea/dnd";
 import type { Task, Board } from "./model";
 import { useWorkspaceActions } from "./WorkspaceProvider";
@@ -18,10 +25,12 @@ import { type Open, taskElementId } from "./useBoardDialog";
 import { TaskProgress } from "./TaskProgress";
 const Card = memo(function Card({
   task,
+  prefix,
   index,
   open,
 }: {
   task: Task;
+  prefix: string;
   index: number;
   open: Open;
 }) {
@@ -31,18 +40,21 @@ const Card = memo(function Card({
       index={index}
       disableInteractiveElementBlocking
     >
-      {(provided) => (
+      {(provided, { isDropAnimating }) => (
         <button
           id={taskElementId(task.id)}
-          className="card"
+          className={isDropAnimating ? "card dropping" : "card"}
           ref={provided.innerRef}
           {...provided.draggableProps}
           {...provided.dragHandleProps}
           onClick={() => open({ type: "view-task", id: task.id })}
         >
-          {task.title}
+          <span>{task.title}</span>
           <small>
-            <TaskProgress task={task} />
+            <TaskProgress task={task} compact />
+            <span className="reference" aria-hidden="true">
+              {prefix}-{task.id.replaceAll("-", "").slice(0, 5).toUpperCase()}
+            </span>
           </small>
         </button>
       )}
@@ -62,11 +74,57 @@ export const Columns = memo(function Columns({
   open: Open;
 }) {
   const { dispatch, setEditing } = useWorkspaceActions();
+  const [keyboardDrag, setKeyboardDrag] = useState(false);
+  const focusTarget = useRef<string | null>(null);
+  const sensors = useMemo(() => {
+    function useBoardKeyboard(api: SensorAPI) {
+      const keyboard = useMemo<SensorAPI>(
+        () => ({
+          ...api,
+          tryGetLock(id, ...args) {
+            const lock = api.tryGetLock(id, ...args);
+            if (lock) {
+              // The sensor measures the card before onBeforeCapture runs.
+              focusTarget.current = taskElementId(id);
+              flushSync(() => setKeyboardDrag(true));
+            }
+            return lock;
+          },
+        }),
+        [api],
+      );
+      useKeyboardSensor(keyboard);
+    }
+    return [useMouseSensor, useTouchSensor, useBoardKeyboard];
+  }, []);
+  useLayoutEffect(() => {
+    if (!focusTarget.current) return;
+    const target = document.getElementById(focusTarget.current);
+    focusTarget.current = null;
+    target?.focus({ preventScroll: true });
+    if (keyboardDrag) {
+      target?.scrollIntoView({ block: "nearest", inline: "center" });
+    } else {
+      // On cancellation the drag library can still have the card fixed in place.
+      const frame = requestAnimationFrame(() =>
+        target?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+      );
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [pages, keyboardDrag]);
+
+  const prefix = board.name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0])
+    .join("")
+    .toUpperCase();
   const lanes = board.columns.map((column) => {
     const page = Math.min(pages[column.id] ?? 0, lastPage(column));
     const start = Math.max(page, 0) * pageSize;
+    const size = lastPage(column) ? pageSize : previewSize;
     const visible =
-      page === -1 ? column.tasks : column.tasks.slice(start, start + pageSize);
+      page === -1 ? column.tasks : column.tasks.slice(start, start + size);
     return { column, page, start, visible };
   });
   function move({ source, destination, draggableId }: DropResult) {
@@ -80,7 +138,14 @@ export const Columns = memo(function Columns({
     if (!lane) return;
     const index = lane.start + destination.index;
     if (lane.page !== -1)
-      showPage(lane.column.id, Math.floor(index / pageSize));
+      showPage(
+        lane.column.id,
+        taskPage(
+          index,
+          lane.column.tasks.length +
+            Number(source.droppableId !== destination.droppableId),
+        ),
+      );
     dispatch({
       type: "move",
       id: draggableId,
@@ -90,18 +155,73 @@ export const Columns = memo(function Columns({
   }
   return (
     <DragDropContext
+      enableDefaultSensors={false}
+      sensors={sensors}
       onBeforeCapture={() => setEditing(true)}
+      onDragUpdate={({ mode, destination }) => {
+        // The keyboard sensor can only move to visible targets.
+        if (mode !== "SNAP" || !destination) return;
+        const lane = document.getElementById(`lane-${destination.droppableId}`);
+        const columns = lane?.parentElement;
+        if (!lane || !columns) return;
+        // Preserve vertical scrolling when moving through a long task list.
+        const { left, width } = lane.getBoundingClientRect();
+        columns.scrollBy({
+          left:
+            left -
+            columns.getBoundingClientRect().left +
+            (width - columns.clientWidth) / 2,
+        });
+      }}
       onDragEnd={(result) => {
+        if (result.mode === "SNAP") {
+          focusTarget.current = taskElementId(result.draggableId);
+          setKeyboardDrag(false);
+        }
         move(result);
         setEditing(false);
       }}
     >
-      <div className="columns">
+      <div className={keyboardDrag ? "columns keyboard-drag" : "columns"}>
         {lanes.map(({ column, page, visible }) => (
-          <section className="lane" key={column.id}>
-            <h2>
-              {column.name} ({column.tasks.length})
-            </h2>
+          <section className="lane" key={column.id} id={`lane-${column.id}`}>
+            <div className="lane-heading">
+              <h2>
+                {column.name} <span>({column.tasks.length})</span>
+              </h2>
+              <button
+                className="icon"
+                id={`edit-column-${column.id}`}
+                aria-label={`Edit column ${column.name}`}
+                title="Edit column"
+                onClick={() =>
+                  open({ type: "edit-board", editColumnId: column.id })
+                }
+              >
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 16 17 3a2 2 0 0 1 3 3L7 19l-5 2 2-5Z" />
+                  <path d="m14 6 4 4" />
+                </svg>
+              </button>
+              <button
+                className="icon add-task"
+                aria-label={`Add task to ${column.name}`}
+                onClick={() =>
+                  open({ type: "create-task", columnId: column.id })
+                }
+              >
+                +
+              </button>
+            </div>
             {lastPage(column) > 0 && (
               <select
                 className="page-select"
@@ -126,20 +246,38 @@ export const Columns = memo(function Columns({
                   {...provided.droppableProps}
                 >
                   {visible.map((task, index) => (
-                    <Card key={task.id} task={task} index={index} open={open} />
+                    <Card
+                      key={task.id}
+                      task={task}
+                      prefix={prefix}
+                      index={index}
+                      open={open}
+                    />
                   ))}
                   {provided.placeholder}
                 </div>
               )}
             </Droppable>
+            {!lastPage(column) && column.tasks.length > previewSize && (
+              <button
+                className="more"
+                id={`more-${column.id}`}
+                aria-expanded={page === -1}
+                onClick={(event) => {
+                  focusTarget.current =
+                    page === -1
+                      ? event.currentTarget.id
+                      : taskElementId(column.tasks[previewSize].id);
+                  showPage(column.id, page === -1 ? 0 : -1);
+                }}
+              >
+                {page === -1
+                  ? "Show fewer ↑"
+                  : `Show ${column.tasks.length - previewSize} more ↓`}
+              </button>
+            )}
           </section>
         ))}
-        <button
-          className="new-column"
-          onClick={() => open({ type: "edit-board" })}
-        >
-          + New Column
-        </button>
       </div>
     </DragDropContext>
   );

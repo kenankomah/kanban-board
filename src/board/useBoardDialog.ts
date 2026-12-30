@@ -8,10 +8,10 @@ export type View =
         | "boards"
         | "board-actions"
         | "create-board"
-        | "edit-board"
-        | "delete-board"
-        | "create-task";
+        | "delete-board";
     }
+  | { type: "edit-board"; addColumn?: boolean; editColumnId?: string }
+  | { type: "create-task"; columnId?: string }
   | { type: "view-task" | "edit-task" | "delete-task"; id: string };
 export type Open = (view: View | null) => void;
 export type Complete = (message: string, taskId?: string) => void;
@@ -21,7 +21,7 @@ export function useBoardDialog(reveal: (id: string) => void) {
   const { setEditing } = useWorkspaceActions();
   const [view, setView] = useState<View | null>(null);
   const [announcement, announce] = useState("");
-  const target = useRef<string | null>(null);
+  const target = useRef<(() => HTMLElement | null) | null>(null);
   const open = useCallback<Open>(
     (next) => {
       setEditing(next !== null);
@@ -32,15 +32,25 @@ export function useBoardDialog(reveal: (id: string) => void) {
   );
   const complete: Complete = (message, id) => {
     if (id) reveal(id);
-    target.current = id ? taskElementId(id) : "board-heading";
+    target.current = () => {
+      if (id) return document.getElementById(taskElementId(id));
+      if (view?.type === "edit-board") {
+        if (view.editColumnId)
+          return document.getElementById(`edit-column-${view.editColumnId}`);
+        if (view.addColumn)
+          return document.querySelector<HTMLButtonElement>(
+            ".lane:last-child .add-task",
+          );
+      }
+      return null;
+    };
     announce(message);
     open(null);
   };
   useLayoutEffect(() => {
     if (view || !target.current) return;
     const element =
-      document.getElementById(target.current) ??
-      document.getElementById("board-heading");
+      target.current() ?? document.getElementById("board-heading");
     target.current = null;
     element?.focus({ preventScroll: true });
     element?.scrollIntoView({ block: "nearest", inline: "nearest" });

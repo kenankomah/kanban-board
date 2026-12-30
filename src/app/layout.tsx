@@ -3,7 +3,8 @@ import "./globals.css";
 import "../board/board.css";
 
 export const metadata: Metadata = {
-  title: "Kanban | Project boards",
+  title: "Folio | Project boards",
+  icons: { icon: "/folio.svg" },
   description:
     "Organize tasks, follow progress and manage subtasks across project boards.",
 };

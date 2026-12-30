@@ -27,6 +27,7 @@ test("board selection stays local and idle tabs receive updates", async ({
   await load(other);
   await add(page, "Shared change");
   await saved(page, "Shared change");
+  await button(other, "Show 2 more ↓").click();
   await expect(
     other.locator(".card").filter({ hasText: "Shared change" }),
   ).toBeVisible();
@@ -38,6 +39,7 @@ test("board selection stays local and idle tabs receive updates", async ({
     before,
   );
   await page.reload();
+  await button(page, "Show 2 more ↓").click();
   await expect(
     page.locator(".card").filter({ hasText: "Shared change" }),
   ).toBeVisible();
@@ -60,12 +62,14 @@ test("other tabs adopt a repair or preserve their unsaved edits as copies", asyn
   await add(page, "Repaired work");
   page.once("dialog", (dialog) => dialog.accept());
   await button(page, "Archive and repair").click();
+  await button(idle, "Show 2 more ↓").click();
   await expect(idle.getByText("Repaired work")).toBeVisible();
   await expect(idle.locator(".warning")).toHaveCount(0);
   await expect(editing.getByText("Local work")).toBeVisible();
   await button(editing, "Keep changed boards as copies").click();
   await expect(editing.locator(".warning")).toHaveCount(0);
-  await expect(editing.getByText("All boards (4)")).toBeVisible();
+  await expect(editing.locator(".sidebar button:not(.create)")).toHaveCount(4);
+  await button(editing, "Show 2 more ↓").click();
   await expect(editing.getByText("Local work")).toBeVisible();
   await button(editing, "Platform Launch").click();
   await expect(editing.getByText("Repaired work")).toBeVisible();
@@ -101,6 +105,7 @@ test("an open draft cannot overwrite a newer save", async ({
   await expect(button(other, "Platform Launch")).toBeVisible();
   await other.reload();
   await expect(other.locator("h1")).toHaveText("Platform Launch (copy 1)");
+  await button(other, "Show 2 more ↓").click();
   await expect(other.getByText("Unmerged change")).toBeVisible();
   await expect(page.locator("h1")).toHaveText("Platform Launch");
 });
@@ -166,7 +171,7 @@ test("destructive confirmations default to going back", async ({ page }) => {
   await expect(button(page, "Save changes")).toBeFocused();
   await page.keyboard.press("Escape");
   await button(page, "Discard changes").click();
-  await expect(page.getByText("Todo (4)")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Todo (4)" })).toBeVisible();
 });
 
 test("focus follows a moved card, then its neighbor after deletion", async ({

@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Kanban board
 
-## Getting Started
+A Next.js application for managing boards, columns, tasks and subtasks. Use the sidebar or the mobile board picker to switch projects. Open a task to edit its details or choose its status. To drag with the keyboard, focus a card, press Space, move with the arrow keys, then press Space again to drop or Escape to cancel.
 
-First, run the development server:
+## Local development
 
-```bash
+Use Node 22.13 or newer and npm. Keep dependencies available locally if your project directory syncs to cloud storage.
+
+```sh
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open the address printed by Next.js. The first visit starts with the example boards from `src/board/data.json`. Changes persist in this browser under `kanban.workspace.v1`. Each origin has its own data. There is no server backup or multi-tab merge. Clearing site data deletes saved changes. Invalid saved data is left untouched and a warning appears.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Structure
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+- `src/app` contains the server layout, route, fallback and responsive styles.
+- `src/board/model.ts` defines the storage schema and pure board operations. Stable IDs are independent of names and positions. A task's containing column determines its status.
+- `WorkspaceProvider.tsx` loads and validates browser storage after hydration. Forms own their drafts until submission.
+- `BoardView.tsx` selects one native dialog at a time. `Columns.tsx` handles drag events. Dragging and status selection share the reducer.
+- `tests/fixtures/large-board.json` is the larger sample used by the schema tests.
 
-## Learn More
+## Verification
 
-To learn more about Next.js, take a look at the following resources:
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+Playwright launches the production build on port 3187. Set `CHROME_CHANNEL=chrome` to use an installed Chrome browser. Browser tests include axe accessibility checks. CI repeats the checks on pushes and pull requests.

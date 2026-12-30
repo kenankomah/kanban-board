@@ -10,7 +10,7 @@ import { columnKey } from "./model";
 
 function BoardView() {
   const { pages, showPage, reveal } = useColumnPages();
-  const { board, boards } = useWorkspace();
+  const { board, boards, auth, canWrite } = useWorkspace();
   const [compact, setCompact] = useState(false);
   const total = board?.columns.reduce((sum, c) => sum + c.tasks.length, 0) ?? 0;
   const done =
@@ -46,7 +46,7 @@ function BoardView() {
           </button>
         </div>
         <div className="tools">
-          {board && board.columns.length > 0 && (
+          {board && board.columns.length > 0 && canWrite && (
             <button
               className="secondary add"
               aria-label="Add new column"
@@ -58,7 +58,7 @@ function BoardView() {
           <button
             className="primary add"
             aria-label="Add new task"
-            disabled={!board?.columns.length}
+            disabled={!canWrite || !board?.columns.length}
             onClick={() => open({ type: "create-task" })}
           >
             + <span>New </span>task
@@ -93,6 +93,9 @@ function BoardView() {
                 {done
                   ? `${done.tasks.length} completed`
                   : `${board.columns.length} ${board.columns.length === 1 ? "column" : "columns"}`}
+                {auth?.activeRole === "viewer" && (
+                  <> &nbsp;·&nbsp; Read-only viewer</>
+                )}
               </p>
             )}
           </div>
@@ -109,21 +112,25 @@ function BoardView() {
               <p>
                 {board
                   ? "This board is empty. Create a column to get started."
-                  : "Create a board to get started."}
+                  : canWrite
+                    ? "Create a board to get started."
+                    : "No boards in this workspace yet."}
               </p>
-              <button
-                className="primary"
-                onClick={() =>
-                  open(
-                    board
-                      ? { type: "edit-board", addColumn: true }
-                      : { type: "create-board" },
-                  )
-                }
-              >
-                {board ? "+ Add New Column" : "+ Create New Board"}
-              </button>
-              {!board && (
+              {canWrite && (
+                <button
+                  className="primary"
+                  onClick={() =>
+                    open(
+                      board
+                        ? { type: "edit-board", addColumn: true }
+                        : { type: "create-board" },
+                    )
+                  }
+                >
+                  {board ? "+ Add New Column" : "+ Create New Board"}
+                </button>
+              )}
+              {!board && canWrite && (
                 <button
                   className="secondary"
                   onClick={() => open({ type: "backups" })}

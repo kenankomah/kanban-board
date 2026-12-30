@@ -80,12 +80,137 @@ export const boardsListResponseSchema = z.object({
     id: z.string().min(1),
     slug: z.string().min(1),
     name: z.string().min(1),
+    role: z.enum(["owner", "editor", "viewer"]).optional(),
   }),
   boards: z.array(boardDtoSchema),
 });
 export type BoardsListResponse = z.infer<typeof boardsListResponseSchema>;
 
+export const workspaceRoleSchema = z.enum(["owner", "editor", "viewer"]);
+export type WorkspaceRoleDto = z.infer<typeof workspaceRoleSchema>;
+
+export const actorTypeSchema = z.enum(["user", "agent", "system"]);
+export type ActorTypeDto = z.infer<typeof actorTypeSchema>;
+
+export const userDtoSchema = z.object({
+  id: z.string().min(1),
+  email: z.string().email(),
+  name: trimmedNameSchema,
+});
+export type UserDto = z.infer<typeof userDtoSchema>;
+
+export const workspaceSummaryDtoSchema = z.object({
+  id: z.string().min(1),
+  slug: z.string().min(1),
+  name: trimmedNameSchema,
+  role: workspaceRoleSchema,
+  boardCount: z.number().int().min(0),
+});
+export type WorkspaceSummaryDto = z.infer<typeof workspaceSummaryDtoSchema>;
+
+export const authSessionResponseSchema = z.object({
+  user: userDtoSchema,
+  workspaces: z.array(workspaceSummaryDtoSchema),
+});
+export type AuthSessionResponse = z.infer<typeof authSessionResponseSchema>;
+
+export const registerInputSchema = z.object({
+  email: z.string().trim().email().max(254),
+  name: trimmedNameSchema.max(120),
+  password: z.string().min(8).max(128),
+  workspaceName: trimmedNameSchema.max(120).optional(),
+});
+export type RegisterInput = z.infer<typeof registerInputSchema>;
+
+export const loginInputSchema = z.object({
+  email: z.string().trim().email().max(254),
+  password: z.string().min(1).max(128),
+});
+export type LoginInput = z.infer<typeof loginInputSchema>;
+
+export const createWorkspaceInputSchema = z.object({
+  name: trimmedNameSchema.max(120),
+});
+export type CreateWorkspaceInput = z.infer<typeof createWorkspaceInputSchema>;
+
+export const memberDtoSchema = z.object({
+  userId: z.string().min(1),
+  email: z.string().email(),
+  name: trimmedNameSchema,
+  role: workspaceRoleSchema,
+  joinedAt: z.string(),
+});
+export type MemberDto = z.infer<typeof memberDtoSchema>;
+
+export const updateMemberRoleInputSchema = z.object({
+  role: workspaceRoleSchema,
+});
+export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleInputSchema>;
+
+export const invitationDtoSchema = z.object({
+  id: z.string().min(1),
+  workspaceId: z.string().min(1),
+  email: z.string().email(),
+  role: workspaceRoleSchema,
+  invitedByName: z.string(),
+  expiresAt: z.string(),
+  acceptedAt: z.string().nullable(),
+  revokedAt: z.string().nullable(),
+  createdAt: z.string(),
+  status: z.enum(["pending", "accepted", "revoked", "expired"]),
+});
+export type InvitationDto = z.infer<typeof invitationDtoSchema>;
+
+export const createInvitationInputSchema = z.object({
+  email: z.string().trim().email().max(254),
+  role: workspaceRoleSchema,
+  expiresInHours: z.number().min(0.01).max(24 * 30).default(72),
+});
+export type CreateInvitationInput = z.infer<typeof createInvitationInputSchema>;
+
+export const createInvitationResponseSchema = z.object({
+  invitation: invitationDtoSchema,
+  token: z.string().min(1),
+});
+export type CreateInvitationResponse = z.infer<
+  typeof createInvitationResponseSchema
+>;
+
+export const acceptInvitationInputSchema = z.object({
+  token: z.string().trim().min(1).max(256),
+});
+export type AcceptInvitationInput = z.infer<typeof acceptInvitationInputSchema>;
+
+export const acceptInvitationResponseSchema = z.object({
+  workspace: workspaceSummaryDtoSchema,
+});
+export type AcceptInvitationResponse = z.infer<
+  typeof acceptInvitationResponseSchema
+>;
+
+export const activityEventDtoSchema = z.object({
+  id: z.string().min(1),
+  workspaceId: z.string().min(1),
+  boardId: z.string().nullable(),
+  taskId: z.string().nullable(),
+  actorUserId: z.string().nullable(),
+  actorType: actorTypeSchema,
+  actorLabel: z.string(),
+  entityType: z.string(),
+  entityId: z.string(),
+  action: z.string(),
+  changes: z.record(z.string(), z.unknown()),
+  createdAt: z.string(),
+});
+export type ActivityEventDto = z.infer<typeof activityEventDtoSchema>;
+
+export const activityListResponseSchema = z.object({
+  events: z.array(activityEventDtoSchema),
+});
+export type ActivityListResponse = z.infer<typeof activityListResponseSchema>;
+
 export const createBoardInputSchema = z.object({
+  workspaceId: z.string().min(1).optional(),
   name: trimmedNameSchema,
   columns: z
     .array(
@@ -185,6 +310,7 @@ export const importBoardPayloadSchema = z.object({
 });
 
 export const importBoardsInputSchema = z.object({
+  workspaceId: z.string().min(1).optional(),
   idempotencyKey: z.string().trim().min(1).max(128),
   boards: z.array(importBoardPayloadSchema).min(1).max(50),
 });

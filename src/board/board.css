@@ -633,3 +633,98 @@
   top: 0;
   z-index: 1;
 }
+
+.kanban .auth-shell {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.kanban .auth-card {
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+
+.kanban .auth-card form,
+.kanban .workspace-panel,
+.kanban .workspace-panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.kanban .workspace-switcher {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.kanban .workspace-switcher select {
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.kanban .workspace-switcher .account-meta {
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.kanban .workspace-switcher-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.kanban .workspace-switcher-actions button {
+  flex: 1;
+  min-height: 36px;
+  padding: 6px 8px;
+  text-align: center;
+  border-bottom: 0;
+}
+
+.kanban .member-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.kanban .member-row small {
+  display: block;
+  opacity: 0.75;
+}
+
+.kanban .activity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow: auto;
+}
+
+.kanban .activity-list li {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.kanban .activity-list small {
+  display: block;
+  opacity: 0.75;
+}

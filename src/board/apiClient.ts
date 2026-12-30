@@ -1,18 +1,38 @@
 import {
+  acceptInvitationResponseSchema,
+  activityListResponseSchema,
+  authSessionResponseSchema,
   boardDtoSchema,
   boardsListResponseSchema,
   conflictErrorSchema,
+  createInvitationResponseSchema,
   importBoardsResponseSchema,
+  invitationDtoSchema,
+  memberDtoSchema,
+  workspaceSummaryDtoSchema,
+  type AcceptInvitationInput,
+  type AcceptInvitationResponse,
+  type ActivityListResponse,
+  type AuthSessionResponse,
   type BoardDto,
   type BoardsListResponse,
   type CreateBoardInput,
+  type CreateInvitationInput,
+  type CreateInvitationResponse,
   type CreateTaskInput,
+  type CreateWorkspaceInput,
   type ImportBoardsInput,
   type ImportBoardsResponse,
+  type InvitationDto,
+  type LoginInput,
+  type MemberDto,
   type MoveTaskInput,
+  type RegisterInput,
   type ToggleSubtaskInput,
   type UpdateBoardInput,
+  type UpdateMemberRoleInput,
   type UpdateTaskInput,
+  type WorkspaceSummaryDto,
 } from "../../shared/contracts";
 import type { Board } from "./model";
 import { z } from "zod";
@@ -84,6 +104,7 @@ export class KanbanApiClient {
   ): Promise<T> {
     const response = await fetch(`${this.baseUrl}${path}`, {
       ...init,
+      credentials: "include",
       headers: {
         "Content-Type": "application/json",
         ...(init.headers ?? {}),
@@ -127,8 +148,140 @@ export class KanbanApiClient {
     return schema.parse(payload);
   }
 
-  listBoards(): Promise<BoardsListResponse> {
-    return this.request("/boards", { method: "GET" }, boardsListResponseSchema);
+  me(): Promise<AuthSessionResponse> {
+    return this.request("/auth/me", { method: "GET" }, authSessionResponseSchema);
+  }
+
+  register(input: RegisterInput): Promise<AuthSessionResponse> {
+    return this.request(
+      "/auth/register",
+      { method: "POST", body: JSON.stringify(input) },
+      authSessionResponseSchema,
+    );
+  }
+
+  login(input: LoginInput): Promise<AuthSessionResponse> {
+    return this.request(
+      "/auth/login",
+      { method: "POST", body: JSON.stringify(input) },
+      authSessionResponseSchema,
+    );
+  }
+
+  logout(): Promise<{ ok: true }> {
+    return this.request("/auth/logout", { method: "POST" });
+  }
+
+  listWorkspaces(): Promise<WorkspaceSummaryDto[]> {
+    return this.request(
+      "/workspaces",
+      { method: "GET" },
+      z.array(workspaceSummaryDtoSchema),
+    );
+  }
+
+  createWorkspace(input: CreateWorkspaceInput): Promise<WorkspaceSummaryDto> {
+    return this.request(
+      "/workspaces",
+      { method: "POST", body: JSON.stringify(input) },
+      workspaceSummaryDtoSchema,
+    );
+  }
+
+  listMembers(workspaceId: string): Promise<MemberDto[]> {
+    return this.request(
+      `/workspaces/${encodeURIComponent(workspaceId)}/members`,
+      { method: "GET" },
+      z.array(memberDtoSchema),
+    );
+  }
+
+  updateMemberRole(
+    workspaceId: string,
+    userId: string,
+    input: UpdateMemberRoleInput,
+  ): Promise<MemberDto> {
+    return this.request(
+      `/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+      memberDtoSchema,
+    );
+  }
+
+  removeMember(
+    workspaceId: string,
+    userId: string,
+  ): Promise<{ removedUserId: string }> {
+    return this.request(
+      `/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}`,
+      { method: "DELETE" },
+    );
+  }
+
+  listInvitations(workspaceId: string): Promise<InvitationDto[]> {
+    return this.request(
+      `/workspaces/${encodeURIComponent(workspaceId)}/invitations`,
+      { method: "GET" },
+      z.array(invitationDtoSchema),
+    );
+  }
+
+  createInvitation(
+    workspaceId: string,
+    input: CreateInvitationInput,
+  ): Promise<CreateInvitationResponse> {
+    return this.request(
+      `/workspaces/${encodeURIComponent(workspaceId)}/invitations`,
+      { method: "POST", body: JSON.stringify(input) },
+      createInvitationResponseSchema,
+    );
+  }
+
+  revokeInvitation(
+    workspaceId: string,
+    invitationId: string,
+  ): Promise<{ revokedId: string }> {
+    return this.request(
+      `/workspaces/${encodeURIComponent(workspaceId)}/invitations/${encodeURIComponent(invitationId)}`,
+      { method: "DELETE" },
+    );
+  }
+
+  acceptInvitation(
+    input: AcceptInvitationInput,
+  ): Promise<AcceptInvitationResponse> {
+    return this.request(
+      "/invitations/accept",
+      { method: "POST", body: JSON.stringify(input) },
+      acceptInvitationResponseSchema,
+    );
+  }
+
+  listWorkspaceActivity(workspaceId: string): Promise<ActivityListResponse> {
+    return this.request(
+      `/workspaces/${encodeURIComponent(workspaceId)}/activity`,
+      { method: "GET" },
+      activityListResponseSchema,
+    );
+  }
+
+  listBoardActivity(boardId: string): Promise<ActivityListResponse> {
+    return this.request(
+      `/boards/${encodeURIComponent(boardId)}/activity`,
+      { method: "GET" },
+      activityListResponseSchema,
+    );
+  }
+
+  listBoards(workspaceId?: string): Promise<BoardsListResponse> {
+    const query = workspaceId
+      ? `?workspaceId=${encodeURIComponent(workspaceId)}`
+      : "";
+    return this.request(
+      `/boards${query}`,
+      { method: "GET" },
+      boardsListResponseSchema,
+    );
   }
 
   getBoard(boardId: string): Promise<BoardDto> {

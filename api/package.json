@@ -6,7 +6,7 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "dev": "tsx watch src/main.ts",
+    "dev": "node scripts/dev.mjs",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/api/src/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",

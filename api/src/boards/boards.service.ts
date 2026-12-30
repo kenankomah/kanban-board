@@ -6,6 +6,7 @@ import {
 import {
   inferColumnCategory,
   normalizeColumnKey,
+  type ActivityListResponse,
   type BoardDto,
   type BoardsListResponse,
   type CreateBoardInput,
@@ -13,6 +14,12 @@ import {
   type ImportBoardsResponse,
   type UpdateBoardInput,
 } from "../../../shared/contracts";
+import { ActivityService } from "../activity/activity.service";
+import {
+  AccessPolicyService,
+  fromPrismaRole,
+  type AuthenticatedActor,
+} from "../auth/policies";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   boardInclude,
@@ -25,32 +32,91 @@ import {
 
 @Injectable()
 export class BoardsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly policy: AccessPolicyService,
+    private readonly activity: ActivityService,
+  ) {}
 
-  async listBoards(workspace: {
-    id: string;
-    slug: string;
-    name: string;
-  }): Promise<BoardsListResponse> {
+  async listBoards(
+    actor: AuthenticatedActor,
+    requestedWorkspaceId?: string,
+  ): Promise<BoardsListResponse> {
+    const workspaceId =
+      requestedWorkspaceId ??
+      (await this.policy.resolveDefaultWorkspaceId(actor));
+    const { role } = await this.policy.requireWorkspaceAccess(
+      actor,
+      workspaceId,
+      "board:read",
+    );
+
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { id: true, slug: true, name: true },
+    });
+    if (!workspace) {
+      throw new NotFoundException(`Workspace "${workspaceId}" was not found.`);
+    }
+
     const boards = await this.prisma.board.findMany({
-      where: { workspaceId: workspace.id },
+      where: { workspaceId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       include: boardInclude,
     });
+
     return {
-      workspace,
+      workspace: {
+        ...workspace,
+        role: fromPrismaRole(role),
+      },
       boards: boards.map(serializeBoard),
     };
   }
 
-  async getBoard(workspaceId: string, boardId: string): Promise<BoardDto> {
+  async getBoard(
+    actor: AuthenticatedActor,
+    boardId: string,
+  ): Promise<BoardDto> {
+    const { workspaceId } = await this.policy.requireBoardAccess(
+      actor,
+      boardId,
+      "board:read",
+    );
     return loadBoardOrThrow(this.prisma, workspaceId, boardId);
   }
 
+  async listBoardActivity(
+    actor: AuthenticatedActor,
+    boardId: string,
+    limit?: number,
+  ): Promise<ActivityListResponse> {
+    const { workspaceId } = await this.policy.requireBoardAccess(
+      actor,
+      boardId,
+      "activity:read",
+    );
+    const events = await this.activity.listBoardEvents(
+      workspaceId,
+      boardId,
+      limit,
+    );
+    return { events };
+  }
+
   async createBoard(
-    workspaceId: string,
+    actor: AuthenticatedActor,
     input: CreateBoardInput,
   ): Promise<BoardDto> {
+    const workspaceId =
+      input.workspaceId ??
+      (await this.policy.resolveDefaultWorkspaceId(actor));
+    await this.policy.requireWorkspaceAccess(
+      actor,
+      workspaceId,
+      "board:create",
+    );
+
     const keyPrefix = deriveKeyPrefix(input.name);
     const created = await this.prisma.$transaction(async (tx) => {
       const agg = await tx.board.aggregate({
@@ -59,7 +125,7 @@ export class BoardsService {
       });
       const nextPosition = (agg._max.position ?? -1) + 1;
 
-      return tx.board.create({
+      const board = await tx.board.create({
         data: {
           workspaceId,
           name: input.name.trim(),
@@ -80,23 +146,36 @@ export class BoardsService {
         },
         include: boardInclude,
       });
+
+      await this.activity.record(tx, {
+        workspaceId,
+        boardId: board.id,
+        actor,
+        entityType: "board",
+        entityId: board.id,
+        action: "board.created",
+        changes: {
+          name: board.name,
+          columnCount: board.columns.length,
+        },
+      });
+
+      return board;
     });
 
     return serializeBoard(created);
   }
 
   async updateBoard(
-    workspaceId: string,
+    actor: AuthenticatedActor,
     boardId: string,
     input: UpdateBoardInput,
   ): Promise<BoardDto> {
-    const existingBoard = await this.prisma.board.findFirst({
-      where: { id: boardId, workspaceId },
-      select: { id: true },
-    });
-    if (!existingBoard) {
-      throw new NotFoundException(`Board "${boardId}" was not found.`);
-    }
+    const { workspaceId } = await this.policy.requireBoardAccess(
+      actor,
+      boardId,
+      "board:update",
+    );
 
     const result = await this.prisma.$transaction(async (tx) => {
       const locked = await tx.board.updateMany({
@@ -137,8 +216,6 @@ export class BoardsService {
         });
       }
 
-      // Assign temporary normalized names before applying final names so swapping
-      // two column names in a single edit cannot collide on the unique index.
       for (const id of keptIds) {
         await tx.column.update({
           where: { id },
@@ -158,7 +235,6 @@ export class BoardsService {
               name: trimmedName,
               normalizedName,
               position: index,
-              // Preserve workflow category across column renames unless explicitly changed.
               category: col.category
                 ? toPrismaCategory(col.category)
                 : existing.category,
@@ -179,7 +255,23 @@ export class BoardsService {
         }
       }
 
-      return loadBoardOrThrow(tx, workspaceId, boardId);
+      const updatedBoard = await loadBoardOrThrow(tx, workspaceId, boardId);
+
+      await this.activity.record(tx, {
+        workspaceId,
+        boardId,
+        actor,
+        entityType: "board",
+        entityId: boardId,
+        action: "board.updated",
+        changes: {
+          name: updatedBoard.name,
+          revision: updatedBoard.revision,
+          columnNames: updatedBoard.columns.map((c) => c.name),
+        },
+      });
+
+      return updatedBoard;
     });
 
     if (!result) {
@@ -195,25 +287,56 @@ export class BoardsService {
   }
 
   async deleteBoard(
-    workspaceId: string,
+    actor: AuthenticatedActor,
     boardId: string,
   ): Promise<{ deletedId: string }> {
-    const deleted = await this.prisma.board.deleteMany({
-      where: { id: boardId, workspaceId },
+    const { workspaceId } = await this.policy.requireBoardAccess(
+      actor,
+      boardId,
+      "board:delete",
+    );
+
+    await this.prisma.$transaction(async (tx) => {
+      const board = await tx.board.findFirst({
+        where: { id: boardId, workspaceId },
+        select: { id: true, name: true },
+      });
+      if (!board) {
+        throw new NotFoundException(`Board "${boardId}" was not found.`);
+      }
+
+      await tx.board.delete({ where: { id: board.id } });
+
+      await this.activity.record(tx, {
+        workspaceId,
+        boardId: null,
+        actor,
+        entityType: "board",
+        entityId: board.id,
+        action: "board.deleted",
+        changes: { name: board.name },
+      });
     });
-    if (deleted.count === 0) {
-      throw new NotFoundException(`Board "${boardId}" was not found.`);
-    }
+
     return { deletedId: boardId };
   }
 
   async importBoards(
-    workspaceId: string,
+    actor: AuthenticatedActor,
     input: ImportBoardsInput,
   ): Promise<ImportBoardsResponse> {
     if (input.boards.length === 0) {
       throw new BadRequestException("At least one board is required.");
     }
+
+    const workspaceId =
+      input.workspaceId ??
+      (await this.policy.resolveDefaultWorkspaceId(actor));
+    await this.policy.requireWorkspaceAccess(
+      actor,
+      workspaceId,
+      "board:import",
+    );
 
     return this.prisma.$transaction(async (tx) => {
       const existingBatch = await tx.importBatch.findUnique({
@@ -335,6 +458,18 @@ export class BoardsService {
         where: { workspaceId, id: { in: createdIds } },
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
         include: boardInclude,
+      });
+
+      await this.activity.record(tx, {
+        workspaceId,
+        actor,
+        entityType: "board",
+        entityId: createdIds[0] ?? workspaceId,
+        action: "board.imported",
+        changes: {
+          count: createdBoards.length,
+          names: createdBoards.map((b) => b.name),
+        },
       });
 
       return {

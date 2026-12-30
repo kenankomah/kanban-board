@@ -11,28 +11,35 @@ import type {
   ToggleSubtaskInput,
   UpdateTaskInput,
 } from "../../../shared/contracts";
-import { PrismaService } from "../prisma/prisma.service";
+import { ActivityService } from "../activity/activity.service";
+import {
+  AccessPolicyService,
+  type AuthenticatedActor,
+} from "../auth/policies";
 import {
   loadBoardOrThrow,
   throwBoardRevisionConflict,
 } from "../boards/board-mapper";
+import { PrismaService } from "../prisma/prisma.service";
 
 @Injectable()
 export class TasksService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly policy: AccessPolicyService,
+    private readonly activity: ActivityService,
+  ) {}
 
   async createTask(
-    workspaceId: string,
+    actor: AuthenticatedActor,
     boardId: string,
     input: CreateTaskInput,
   ): Promise<{ board: BoardDto; createdTaskId: string }> {
-    const existingBoard = await this.prisma.board.findFirst({
-      where: { id: boardId, workspaceId },
-      select: { id: true },
-    });
-    if (!existingBoard) {
-      throw new NotFoundException(`Board "${boardId}" was not found.`);
-    }
+    const { workspaceId } = await this.policy.requireBoardAccess(
+      actor,
+      boardId,
+      "task:write",
+    );
 
     const result = await this.prisma.$transaction(async (tx) => {
       const boardWhere: Prisma.BoardWhereInput = {
@@ -61,7 +68,7 @@ export class TasksService {
 
       const column = await tx.column.findFirst({
         where: { id: input.columnId, boardId },
-        select: { id: true },
+        select: { id: true, name: true },
       });
       if (!column) {
         throw new BadRequestException(
@@ -93,7 +100,22 @@ export class TasksService {
             })),
           },
         },
-        select: { id: true },
+        select: { id: true, taskKey: true, title: true },
+      });
+
+      await this.activity.record(tx, {
+        workspaceId,
+        boardId,
+        taskId: created.id,
+        actor,
+        entityType: "task",
+        entityId: created.id,
+        action: "task.created",
+        changes: {
+          taskKey: created.taskKey,
+          title: created.title,
+          columnName: column.name,
+        },
       });
 
       return {
@@ -115,22 +137,20 @@ export class TasksService {
   }
 
   async updateTask(
-    workspaceId: string,
+    actor: AuthenticatedActor,
     taskId: string,
     input: UpdateTaskInput,
   ): Promise<BoardDto> {
-    const initial = await this.prisma.task.findFirst({
-      where: { id: taskId, archivedAt: null, board: { workspaceId } },
-      select: { id: true, boardId: true },
-    });
-    if (!initial) {
-      throw new NotFoundException(`Task "${taskId}" was not found.`);
-    }
+    const { workspaceId, boardId } = await this.policy.requireTaskAccess(
+      actor,
+      taskId,
+      "task:write",
+    );
 
     const result = await this.prisma.$transaction(async (tx) => {
       const locked = await tx.board.updateMany({
         where: {
-          id: initial.boardId,
+          id: boardId,
           workspaceId,
           revision: input.expectedBoardRevision,
         },
@@ -141,8 +161,14 @@ export class TasksService {
       }
 
       const task = await tx.task.findFirst({
-        where: { id: taskId, boardId: initial.boardId, archivedAt: null },
-        select: { id: true, columnId: true },
+        where: { id: taskId, boardId, archivedAt: null },
+        select: {
+          id: true,
+          taskKey: true,
+          title: true,
+          description: true,
+          columnId: true,
+        },
       });
       if (!task) {
         throw new NotFoundException(`Task "${taskId}" was not found.`);
@@ -153,12 +179,12 @@ export class TasksService {
 
       if (input.columnId && input.columnId !== task.columnId) {
         const destColumn = await tx.column.findFirst({
-          where: { id: input.columnId, boardId: initial.boardId },
+          where: { id: input.columnId, boardId },
           select: { id: true },
         });
         if (!destColumn) {
           throw new BadRequestException(
-            `Target column "${input.columnId}" does not belong to board "${initial.boardId}".`,
+            `Target column "${input.columnId}" does not belong to board "${boardId}".`,
           );
         }
         nextColumnId = destColumn.id;
@@ -169,12 +195,17 @@ export class TasksService {
         nextPosition = (posAgg._max.position ?? -1) + 1;
       }
 
+      const nextTitle =
+        input.title !== undefined ? input.title.trim() : task.title;
+      const nextDescription =
+        input.description !== undefined ? input.description : task.description;
+
       await tx.task.update({
         where: { id: task.id },
         data: {
-          ...(input.title !== undefined ? { title: input.title.trim() } : {}),
+          ...(input.title !== undefined ? { title: nextTitle } : {}),
           ...(input.description !== undefined
-            ? { description: input.description }
+            ? { description: nextDescription }
             : {}),
           ...(nextColumnId !== task.columnId
             ? { columnId: nextColumnId, position: nextPosition }
@@ -231,14 +262,39 @@ export class TasksService {
         }
       }
 
-      return loadBoardOrThrow(tx, workspaceId, initial.boardId);
+      const changes: Record<string, unknown> = { taskKey: task.taskKey };
+      if (nextTitle !== task.title) {
+        changes.title = { from: task.title, to: nextTitle };
+      }
+      if (nextDescription !== task.description) {
+        changes.descriptionUpdated = true;
+      }
+      if (nextColumnId !== task.columnId) {
+        changes.columnId = { from: task.columnId, to: nextColumnId };
+      }
+      if (input.subtasks !== undefined) {
+        changes.subtaskCount = input.subtasks.length;
+      }
+
+      await this.activity.record(tx, {
+        workspaceId,
+        boardId,
+        taskId: task.id,
+        actor,
+        entityType: "task",
+        entityId: task.id,
+        action: "task.updated",
+        changes,
+      });
+
+      return loadBoardOrThrow(tx, workspaceId, boardId);
     });
 
     if (!result) {
       await throwBoardRevisionConflict(
         this.prisma,
         workspaceId,
-        initial.boardId,
+        boardId,
         input.expectedBoardRevision,
       );
     }
@@ -247,7 +303,7 @@ export class TasksService {
   }
 
   async moveTask(
-    workspaceId: string,
+    actor: AuthenticatedActor,
     taskId: string,
     input: MoveTaskInput,
   ): Promise<BoardDto> {
@@ -255,20 +311,16 @@ export class TasksService {
       throw new BadRequestException("A task cannot be placed before itself.");
     }
 
-    const initial = await this.prisma.task.findFirst({
-      where: { id: taskId, archivedAt: null, board: { workspaceId } },
-      select: { id: true, boardId: true },
-    });
-    if (!initial) {
-      throw new NotFoundException(`Task "${taskId}" was not found.`);
-    }
+    const { workspaceId, boardId } = await this.policy.requireTaskAccess(
+      actor,
+      taskId,
+      "task:write",
+    );
 
     const result = await this.prisma.$transaction(async (tx) => {
-      // Conditionally increment Board.revision first to acquire a PostgreSQL
-      // row lock on the board and reject stale concurrent writes atomically.
       const locked = await tx.board.updateMany({
         where: {
-          id: initial.boardId,
+          id: boardId,
           workspaceId,
           revision: input.expectedBoardRevision,
         },
@@ -279,20 +331,26 @@ export class TasksService {
       }
 
       const task = await tx.task.findFirst({
-        where: { id: taskId, boardId: initial.boardId, archivedAt: null },
-        select: { id: true, columnId: true },
+        where: { id: taskId, boardId, archivedAt: null },
+        select: {
+          id: true,
+          taskKey: true,
+          title: true,
+          columnId: true,
+          column: { select: { name: true } },
+        },
       });
       if (!task) {
         throw new NotFoundException(`Task "${taskId}" was not found.`);
       }
 
       const targetColumn = await tx.column.findFirst({
-        where: { id: input.targetColumnId, boardId: initial.boardId },
-        select: { id: true },
+        where: { id: input.targetColumnId, boardId },
+        select: { id: true, name: true },
       });
       if (!targetColumn) {
         throw new BadRequestException(
-          `Target column "${input.targetColumnId}" does not belong to board "${initial.boardId}".`,
+          `Target column "${input.targetColumnId}" does not belong to board "${boardId}".`,
         );
       }
 
@@ -300,7 +358,7 @@ export class TasksService {
         const anchor = await tx.task.findFirst({
           where: {
             id: input.beforeTaskId,
-            boardId: initial.boardId,
+            boardId,
             columnId: targetColumn.id,
             archivedAt: null,
           },
@@ -353,14 +411,30 @@ export class TasksService {
         await this.compactColumn(tx, sourceColumnId);
       }
 
-      return loadBoardOrThrow(tx, workspaceId, initial.boardId);
+      await this.activity.record(tx, {
+        workspaceId,
+        boardId,
+        taskId: task.id,
+        actor,
+        entityType: "task",
+        entityId: task.id,
+        action: "task.moved",
+        changes: {
+          taskKey: task.taskKey,
+          title: task.title,
+          fromColumn: task.column.name,
+          toColumn: targetColumn.name,
+        },
+      });
+
+      return loadBoardOrThrow(tx, workspaceId, boardId);
     });
 
     if (!result) {
       await throwBoardRevisionConflict(
         this.prisma,
         workspaceId,
-        initial.boardId,
+        boardId,
         input.expectedBoardRevision,
       );
     }
@@ -369,23 +443,21 @@ export class TasksService {
   }
 
   async toggleSubtask(
-    workspaceId: string,
+    actor: AuthenticatedActor,
     taskId: string,
     subtaskId: string,
     input: ToggleSubtaskInput,
   ): Promise<BoardDto> {
-    const initial = await this.prisma.task.findFirst({
-      where: { id: taskId, archivedAt: null, board: { workspaceId } },
-      select: { id: true, boardId: true },
-    });
-    if (!initial) {
-      throw new NotFoundException(`Task "${taskId}" was not found.`);
-    }
+    const { workspaceId, boardId } = await this.policy.requireTaskAccess(
+      actor,
+      taskId,
+      "task:write",
+    );
 
     const result = await this.prisma.$transaction(async (tx) => {
       const locked = await tx.board.updateMany({
         where: {
-          id: initial.boardId,
+          id: boardId,
           workspaceId,
           revision: input.expectedBoardRevision,
         },
@@ -395,22 +467,42 @@ export class TasksService {
         return null;
       }
 
-      const updated = await tx.subtask.updateMany({
+      const subtask = await tx.subtask.findFirst({
         where: { id: subtaskId, taskId },
-        data: { isCompleted: input.isCompleted },
+        include: { task: { select: { taskKey: true } } },
       });
-      if (updated.count === 0) {
+      if (!subtask) {
         throw new NotFoundException(`Subtask "${subtaskId}" was not found.`);
       }
 
-      return loadBoardOrThrow(tx, workspaceId, initial.boardId);
+      await tx.subtask.update({
+        where: { id: subtask.id },
+        data: { isCompleted: input.isCompleted },
+      });
+
+      await this.activity.record(tx, {
+        workspaceId,
+        boardId,
+        taskId,
+        actor,
+        entityType: "subtask",
+        entityId: subtask.id,
+        action: "subtask.toggled",
+        changes: {
+          taskKey: subtask.task.taskKey,
+          title: subtask.title,
+          isCompleted: input.isCompleted,
+        },
+      });
+
+      return loadBoardOrThrow(tx, workspaceId, boardId);
     });
 
     if (!result) {
       await throwBoardRevisionConflict(
         this.prisma,
         workspaceId,
-        initial.boardId,
+        boardId,
         input.expectedBoardRevision,
       );
     }
@@ -419,22 +511,20 @@ export class TasksService {
   }
 
   async deleteTask(
-    workspaceId: string,
+    actor: AuthenticatedActor,
     taskId: string,
     expectedBoardRevision?: number,
   ): Promise<BoardDto> {
-    const initial = await this.prisma.task.findFirst({
-      where: { id: taskId, archivedAt: null, board: { workspaceId } },
-      select: { id: true, boardId: true },
-    });
-    if (!initial) {
-      throw new NotFoundException(`Task "${taskId}" was not found.`);
-    }
+    const { workspaceId, boardId } = await this.policy.requireTaskAccess(
+      actor,
+      taskId,
+      "task:delete",
+    );
 
     const result = await this.prisma.$transaction(async (tx) => {
       const locked = await tx.board.updateMany({
         where: {
-          id: initial.boardId,
+          id: boardId,
           workspaceId,
           ...(expectedBoardRevision !== undefined
             ? { revision: expectedBoardRevision }
@@ -447,8 +537,8 @@ export class TasksService {
       }
 
       const task = await tx.task.findFirst({
-        where: { id: taskId, boardId: initial.boardId, archivedAt: null },
-        select: { id: true, columnId: true },
+        where: { id: taskId, boardId, archivedAt: null },
+        select: { id: true, taskKey: true, title: true, columnId: true },
       });
       if (!task) {
         throw new NotFoundException(`Task "${taskId}" was not found.`);
@@ -457,14 +547,28 @@ export class TasksService {
       await tx.task.delete({ where: { id: task.id } });
       await this.compactColumn(tx, task.columnId);
 
-      return loadBoardOrThrow(tx, workspaceId, initial.boardId);
+      await this.activity.record(tx, {
+        workspaceId,
+        boardId,
+        taskId: null,
+        actor,
+        entityType: "task",
+        entityId: task.id,
+        action: "task.deleted",
+        changes: {
+          taskKey: task.taskKey,
+          title: task.title,
+        },
+      });
+
+      return loadBoardOrThrow(tx, workspaceId, boardId);
     });
 
     if (!result) {
       await throwBoardRevisionConflict(
         this.prisma,
         workspaceId,
-        initial.boardId,
+        boardId,
         expectedBoardRevision ?? 0,
       );
     }

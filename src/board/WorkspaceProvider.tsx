@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { ApiWorkspaceStore } from "./apiStorage";
+import { AuthScreen } from "./AuthScreen";
 import { BackupDownload } from "./BackupDownload";
 import { WorkspaceStore } from "./storage";
 import type { BoardStore, StoreMode } from "./storeTypes";
@@ -22,17 +23,23 @@ export function useWorkspaceActions() {
 
 export function useWorkspace() {
   const store = useWorkspaceActions();
-  const workspace = useSyncExternalStore(
+  const snapshot = useSyncExternalStore(
     store.subscribe,
-    store.getWorkspace,
-    store.getServerWorkspace,
+    store.getSnapshot,
+    store.getServerSnapshot,
   );
-  const { boards, activeId } = workspace;
+  const { boards, activeId } = snapshot.workspace;
+  const auth = snapshot.auth;
+  const canWrite = !auth || auth.activeRole !== "viewer";
+  const canDeleteBoard = !auth || auth.activeRole === "owner";
   return {
     boards,
     board: boards.find((b) => b.id === activeId),
     dispatch: store.dispatch,
     setEditing: store.setEditing,
+    auth,
+    canWrite,
+    canDeleteBoard,
   };
 }
 
@@ -110,12 +117,16 @@ export function WorkspaceProvider({
   apiUrl?: string;
 }) {
   const [store] = useState<BoardStore>(() => createStore(apiUrl));
-  const { status, workspace, errorMessage } = useSyncExternalStore(
+  const { status, workspace, errorMessage, auth } = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
     store.getServerSnapshot,
   );
   useEffect(() => store.connect(), [store]);
+
+  const needsAuth =
+    store.mode === "api" && auth?.status === "unauthenticated";
+
   return (
     <WorkspaceContext.Provider value={store}>
       <div className="kanban">
@@ -146,9 +157,13 @@ export function WorkspaceProvider({
             )}
           </aside>
         )}
-        <div className="workspace" inert={status === "loading"}>
-          {children}
-        </div>
+        {needsAuth ? (
+          <AuthScreen />
+        ) : (
+          <div className="workspace" inert={status === "loading"}>
+            {children}
+          </div>
+        )}
       </div>
     </WorkspaceContext.Provider>
   );

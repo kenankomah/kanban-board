@@ -1,8 +1,8 @@
 # AI Kanban — Implementation Progress Log
 
 ## Current Status
-- **Completed**: Stage 0 (Baseline Review) and Stage 1 (Phase 1 — Persist the existing board)
-- **Next phase**: Phase 2 — Identity, workspaces and access (Stage 2)
+- **Completed**: Stage 0 (Baseline Review), Stage 1 (Phase 1 — Persist the existing board), and Phase 2 (Identity, workspaces and access)
+- **Next phase**: Phase 3 — AI task refinement and specification import (Stage 2)
 - **Branch**: `main`
 - **Environment**: Windows 11, Node `v22.23.4`, npm, Docker Desktop `29.9.2` (`pgvector/pgvector:pg16`)
 
@@ -64,3 +64,48 @@
 - **Remaining issues and next phase**:
   - Firefox and WebKit full E2E matrix not re-run locally (CI runs all three browsers).
   - `LocalDemoGuard` is intentionally local-only (`127.0.0.1`); Phase 2 will replace it with real session authentication, workspace memberships (`OWNER`/`EDITOR`/`VIEWER`), expiring invitations, and `ActivityEvent` audit logging.
+
+### Phase 2 — Identity, workspaces and access
+- **Outcome and user-visible changes**:
+  - Replaced `LocalDemoGuard` with verified server-side session authentication (`User`, `Session`, `HttpOnly; SameSite=Lax` cookie `kanban_session`, `scrypt` password hashing with per-user salt and `timingSafeEqual`). Every private API endpoint now enforces `SessionAuthGuard` and live PostgreSQL `Membership` checks.
+  - Added three workspace roles (`OWNER`, `EDITOR`, `VIEWER`) enforced via centralized policy functions (`api/src/auth/policies.ts`) supporting optional narrower `agentScopes` subsets for Phase 4. Owners manage memberships, invitations, and board deletion; Editors manage boards/tasks/imports; Viewers have read-only access.
+  - Added expiring, single-use, email-bound workspace invitations (`Invitation`), multi-workspace switching, and durable `ActivityEvent` audit logging across board, task, subtask, membership, and invitation mutations.
+  - Added API-mode Sign in / Create account screen (`src/board/AuthScreen.tsx`), sidebar workspace switcher & Sign out (`src/board/BoardList.tsx`), and **Workspace & access** modal (`src/board/WorkspacePanel.tsx`) with Members, Activity, and Join/Create tabs while keeping local browser-storage mode 100% unchanged.
+- **Files or modules to review**:
+  - Schema & seed: `api/prisma/schema.prisma`, `api/prisma/migrations/20261230203000_phase2_identity_access/migration.sql`, `api/prisma/seed.ts`, `.env.example`
+  - Shared contracts: `shared/contracts.ts`
+  - Backend auth, policies, workspaces, activity: `api/src/auth/crypto.util.ts`, `api/src/auth/policies.ts`, `api/src/auth/session-auth.guard.ts`, `api/src/auth/auth.service.ts`, `api/src/auth/auth.controller.ts`, `api/src/auth/auth.module.ts`, `api/src/workspaces/workspaces.service.ts`, `api/src/workspaces/workspaces.controller.ts`, `api/src/workspaces/workspaces.module.ts`, `api/src/activity/activity.service.ts`, `api/src/activity/activity.module.ts`
+  - Protected board/task modules: `api/src/boards/boards.service.ts`, `api/src/boards/boards.controller.ts`, `api/src/tasks/tasks.service.ts`, `api/src/tasks/tasks.controller.ts`, `api/src/app.module.ts`
+  - Frontend auth & role UI: `src/board/storeTypes.ts`, `src/board/apiClient.ts`, `src/board/apiStorage.ts`, `src/board/AuthScreen.tsx`, `src/board/WorkspacePanel.tsx`, `src/board/WorkspaceProvider.tsx`, `src/board/BoardList.tsx`, `src/board/BoardView.tsx`, `src/board/BoardDialog.tsx`, `src/board/Columns.tsx`, `src/board/TaskDetails.tsx`, `src/board/useBoardDialog.ts`, `src/board/board.css`
+  - Tests: `api/test/identity-and-access.integration.spec.ts`, `api/test/boards-and-tasks.integration.spec.ts`, `tests/unit/apiStorage.test.ts`, `tests/browser/api-persistence.spec.ts`
+- **Setup, migration and run commands**:
+  - `npm run db:up`
+  - `npm run api:generate`
+  - `npm run api:migrate`
+  - `npm run api:seed` (ensures dev demo accounts `alice@folio.local` and `bob@folio.local`, password `demo-password-123`)
+  - `npm run api:dev` (Terminal 1: NestJS API on `http://127.0.0.1:4000`)
+  - `$env:NEXT_PUBLIC_API_URL="http://127.0.0.1:4000"; npm run dev` (Terminal 2: open `http://127.0.0.1:3000` so host matches API for `SameSite=Lax` cookies)
+- **Automated checks and results**:
+  - `npm run lint` — PASS (0 warnings)
+  - `npm run typecheck` — PASS
+  - `npm test` — PASS (4 files, 19 tests)
+  - `npm run api:typecheck` & `npm run api:build` — PASS
+  - `npm run api:test` — PASS (2 files, 10 tests: Phase 1 concurrency/persistence + Phase 2 auth, RBAC, cross-workspace 404 isolation, immediate membership revocation, expired/reused/revoked/wrong-email invitations, agent scope narrowing, and activity logging)
+  - `npm run build` — PASS
+  - `npm run test:e2e:api` — PASS (3/3 Playwright tests including two-user invitation, editor edits/moves, activity log inspection, and viewer downgrade across independent browser contexts)
+  - `npm run test:e2e -- --project=chromium` — PASS (40/40 local-mode tests, 3 API tests skipped)
+- **Live integrations verified, simulated or unavailable**:
+  - Verified live: PostgreSQL `User`/`Session`/`Membership`/`Invitation`/`ActivityEvent` tables, `HttpOnly` cookie session flow across Chromium browser contexts, NestJS policy enforcement.
+  - Not run in this session: Firefox and WebKit Playwright projects.
+  - No external email delivery yet (invitations surface a one-time token in the UI for local sharing; Phase 10 keeps outbound email disabled for demo visitors).
+- **One design decision and its trade-off**:
+  - **Opaque database-backed sessions + live `Membership` lookup returning `404 Not Found` for non-members** instead of stateless JWTs with embedded roles. Revoking a user's membership or logging out takes effect on the very next HTTP request with zero token-expiry drift, and returning `404` (rather than `403`) when a caller lacks membership in a resource's workspace prevents ID enumeration across workspaces. Trade-off: each API request performs a fast indexed lookup on `Session` and `Membership` in PostgreSQL (easily cached later if scale ever demands it, while guaranteeing strict correctness now).
+- **Manual demo steps**:
+  1. Run `npm run db:up`, `npm run api:migrate`, `npm run api:seed`, `npm run api:dev`, and start Next.js on `http://127.0.0.1:3000` with `NEXT_PUBLIC_API_URL=http://127.0.0.1:4000`.
+  2. Sign in as `alice@folio.local` (`demo-password-123`) in Window 1 and open **Workspace & access -> Members** to invite `bob@folio.local` as **Editor**; copy the generated one-time invitation token.
+  3. Open an incognito window (Window 2), sign in as `bob@folio.local` (`demo-password-123`), open **Workspace & access -> Join / Create**, and paste the token to join Alice's workspace.
+  4. As Bob, edit and move a task on Alice's shared board; reload Window 1 and open **Workspace & access -> Activity** to confirm Bob's email, action, and timestamp are recorded.
+  5. Change Bob's role to **Viewer** (or click **Revoke**) in Window 1, then reload Window 2 to see read-only mode (or immediate loss of access).
+- **Remaining issues and next phase**:
+  - Firefox and WebKit Playwright suites not run locally.
+  - Next phase: **Phase 3 — AI task refinement and specification import** (server-side model adapter with Zod structured outputs, deterministic stub, **Refine with AI**, and **Create board from brief** using `fixtures/companylens-brief.md`).

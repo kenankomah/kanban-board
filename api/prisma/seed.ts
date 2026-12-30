@@ -1,12 +1,17 @@
 import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
-import { PrismaClient, WorkflowCategory } from "@prisma/client";
+import {
+  PrismaClient,
+  WorkflowCategory,
+  WorkspaceRole,
+} from "@prisma/client";
 import {
   inferColumnCategory,
   normalizeColumnKey,
   type WorkflowCategory as SharedWorkflowCategory,
 } from "../../shared/contracts";
+import { hashPassword, normalizeEmail } from "../src/auth/crypto.util";
 
 type SeedFile = {
   boards: Array<{
@@ -66,12 +71,68 @@ export async function seedDemoWorkspace(
   const raw = fs.readFileSync(dataPath, "utf8");
   const seedData = JSON.parse(raw) as SeedFile;
 
+  // Seed two local development accounts so two-user collaboration and
+  // cross-workspace isolation can be exercised immediately.
+  const demoPassword = process.env.DEMO_USER_PASSWORD ?? "demo-password-123";
+  const alice = await prisma.user.upsert({
+    where: { email: normalizeEmail("alice@folio.local") },
+    update: {},
+    create: {
+      email: normalizeEmail("alice@folio.local"),
+      name: "Alice Owner",
+      passwordHash: hashPassword(demoPassword),
+    },
+  });
+
+  const bob = await prisma.user.upsert({
+    where: { email: normalizeEmail("bob@folio.local") },
+    update: {},
+    create: {
+      email: normalizeEmail("bob@folio.local"),
+      name: "Bob Collaborator",
+      passwordHash: hashPassword(demoPassword),
+    },
+  });
+
   const workspace = await prisma.workspace.upsert({
     where: { slug },
     update: {},
     create: {
       slug,
       name: "Local Demo Workspace",
+    },
+  });
+
+  await prisma.membership.upsert({
+    where: {
+      workspaceId_userId: { workspaceId: workspace.id, userId: alice.id },
+    },
+    update: {},
+    create: {
+      workspaceId: workspace.id,
+      userId: alice.id,
+      role: WorkspaceRole.OWNER,
+    },
+  });
+
+  const bobWorkspace = await prisma.workspace.upsert({
+    where: { slug: "bob-private" },
+    update: {},
+    create: {
+      slug: "bob-private",
+      name: "Bob Private Workspace",
+    },
+  });
+
+  await prisma.membership.upsert({
+    where: {
+      workspaceId_userId: { workspaceId: bobWorkspace.id, userId: bob.id },
+    },
+    update: {},
+    create: {
+      workspaceId: bobWorkspace.id,
+      userId: bob.id,
+      role: WorkspaceRole.OWNER,
     },
   });
 
@@ -162,8 +223,8 @@ if (require.main === module) {
     .then((result) => {
       console.log(
         result.skipped
-          ? `Seed skipped: workspace "${result.workspace.slug}" already has boards.`
-          : `Seeded ${result.seededBoards} boards into workspace "${result.workspace.slug}".`,
+          ? `Seed skipped: workspace "${result.workspace.slug}" already has boards. Demo accounts ensured (alice@folio.local, bob@folio.local).`
+          : `Seeded ${result.seededBoards} boards into workspace "${result.workspace.slug}" with demo accounts (alice@folio.local, bob@folio.local).`,
       );
     })
     .catch((error) => {

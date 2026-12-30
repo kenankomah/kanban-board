@@ -23,58 +23,58 @@ import {
   type UpdateTaskInput,
 } from "../../../shared/contracts";
 import {
-  LocalDemoGuard,
-  type DemoWorkspaceRequest,
-} from "../common/local-demo.guard";
+  SessionAuthGuard,
+  type AuthenticatedRequest,
+} from "../auth/session-auth.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { TasksService } from "./tasks.service";
 
 @Controller()
-@UseGuards(LocalDemoGuard)
+@UseGuards(SessionAuthGuard)
 export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
 
   @Post("boards/:boardId/tasks")
   createTask(
-    @Req() req: DemoWorkspaceRequest,
+    @Req() req: AuthenticatedRequest,
     @Param("boardId") boardId: string,
     @Body(new ZodValidationPipe(createTaskInputSchema))
     body: CreateTaskInput,
   ) {
-    return this.tasksService.createTask(req.workspace.id, boardId, body);
+    return this.tasksService.createTask(req.actor, boardId, body);
   }
 
   @Patch("tasks/:taskId")
   updateTask(
-    @Req() req: DemoWorkspaceRequest,
+    @Req() req: AuthenticatedRequest,
     @Param("taskId") taskId: string,
     @Body(new ZodValidationPipe(updateTaskInputSchema))
     body: UpdateTaskInput,
   ) {
-    return this.tasksService.updateTask(req.workspace.id, taskId, body);
+    return this.tasksService.updateTask(req.actor, taskId, body);
   }
 
   @Post("tasks/:taskId/move")
   @HttpCode(HttpStatus.OK)
   moveTask(
-    @Req() req: DemoWorkspaceRequest,
+    @Req() req: AuthenticatedRequest,
     @Param("taskId") taskId: string,
     @Body(new ZodValidationPipe(moveTaskInputSchema))
     body: MoveTaskInput,
   ) {
-    return this.tasksService.moveTask(req.workspace.id, taskId, body);
+    return this.tasksService.moveTask(req.actor, taskId, body);
   }
 
   @Patch("tasks/:taskId/subtasks/:subtaskId")
   toggleSubtask(
-    @Req() req: DemoWorkspaceRequest,
+    @Req() req: AuthenticatedRequest,
     @Param("taskId") taskId: string,
     @Param("subtaskId") subtaskId: string,
     @Body(new ZodValidationPipe(toggleSubtaskInputSchema))
     body: ToggleSubtaskInput,
   ) {
     return this.tasksService.toggleSubtask(
-      req.workspace.id,
+      req.actor,
       taskId,
       subtaskId,
       body,
@@ -83,7 +83,7 @@ export class TasksController {
 
   @Delete("tasks/:taskId")
   deleteTask(
-    @Req() req: DemoWorkspaceRequest,
+    @Req() req: AuthenticatedRequest,
     @Param("taskId") taskId: string,
     @Query("expectedBoardRevision") expectedRevisionRaw?: string,
   ) {
@@ -98,7 +98,7 @@ export class TasksController {
       expectedBoardRevision = parsed;
     }
     return this.tasksService.deleteTask(
-      req.workspace.id,
+      req.actor,
       taskId,
       expectedBoardRevision,
     );

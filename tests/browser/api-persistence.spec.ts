@@ -5,33 +5,53 @@ const apiEnabled =
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
-test.describe("Phase 1 PostgreSQL + NestJS API persistence", () => {
+async function registerUser(
+  page: Page,
+  opts: { name: string; email: string; password: string; workspace?: string },
+) {
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Create account" }).click();
+  await page.getByLabel("Full name").fill(opts.name);
+  await page.getByLabel("Email").fill(opts.email);
+  await page.getByLabel("Password").fill(opts.password);
+  if (opts.workspace) {
+    await page.getByLabel("Workspace name (optional)").fill(opts.workspace);
+  }
+  await button(page, "Create account").click();
+  await expect(page.locator(".workspace:not([inert])")).toBeVisible();
+}
+
+test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () => {
   test.skip(
     !apiEnabled,
-    "Skipped in local storage mode (run npm run test:e2e:api for API persistence checks).",
+    "Skipped in local storage mode (run npm run test:e2e:api for API checks).",
   );
 
-  test("create, edit, move into an empty column, and verify identical order in a second independent browser session", async ({
+  test("two users collaborate via invitation with editor edits, activity audit, and viewer downgrade", async ({
     browser,
     page,
   }) => {
-    const runTag = Date.now().toString(36);
-    const boardName = `Phase1 Sync ${runTag}`;
-    await page.goto("/");
-    await expect(page.locator(".workspace:not([inert])")).toBeVisible();
+    const tag = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const ownerEmail = `owner-${tag}@e2e.local`;
+    const collabEmail = `collab-${tag}@e2e.local`;
+    const boardName = `Sync Board ${tag}`;
 
-    // Create a dedicated board with an empty column.
+    await registerUser(page, {
+      name: "Alice Owner",
+      email: ownerEmail,
+      password: "password-1234",
+      workspace: `Alice Space ${tag}`,
+    });
+
+    // Create a board with an empty column and two tasks.
     await button(page, "+ New board").click();
     await page.getByLabel("Board name", { exact: true }).fill(boardName);
     await page.getByLabel("Column 1", { exact: true }).fill("Todo");
     await button(page, "+ Add Column").click();
     await page.getByLabel("Column 2", { exact: true }).fill("Empty Review");
     await button(page, "Create board").click();
-    await expect(
-      page.getByRole("heading", { name: boardName }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: boardName })).toBeVisible();
 
-    // Create two tasks in Todo.
     await button(page, "Add new task").click();
     await page.getByLabel("Title").fill("Card Alpha");
     await page.getByLabel("Description").fill("Initial description");
@@ -43,62 +63,104 @@ test.describe("Phase 1 PostgreSQL + NestJS API persistence", () => {
     await button(page, "Create task").click();
     await expect(page.locator(".card", { hasText: "Card Beta" })).toBeVisible();
 
-    // Edit Card Alpha and move it into the empty column via the keyboard-accessible TaskDetails control.
-    await page.locator(".card", { hasText: "Card Alpha" }).click();
-    await button(page, "Edit task").click();
-    await page.getByLabel("Title").fill("Card Alpha Edited");
-    await button(page, "Save changes").click();
-    await expect(
-      page.locator(".card", { hasText: "Card Alpha Edited" }),
-    ).toBeVisible();
+    // Invite collaborator as editor via Workspace & access dialog.
+    await button(page, "Workspace & access").click();
+    await page.getByLabel("Collaborator email").fill(collabEmail);
+    await page
+      .getByRole("combobox", { name: "Role", exact: true })
+      .selectOption("editor");
+    await button(page, "Create invitation").click();
+    const tokenInput = page.getByLabel("One-time invitation token");
+    await expect(tokenInput).toBeVisible();
+    const inviteToken = await tokenInput.inputValue();
+    expect(inviteToken.length).toBeGreaterThan(10);
+    await page.keyboard.press("Escape");
 
-    await page.locator(".card", { hasText: "Card Alpha Edited" }).click();
-    await page.getByLabel("Status").selectOption({ label: "Empty Review" });
-    await button(page, "Move task").click();
-
-    await expect(page.locator(".lane").nth(1)).toContainText(
-      "Card Alpha Edited",
-    );
-    // Wait until server key badge (e.g., PS-1) is rendered so persistence is confirmed.
-    await expect(
-      page.locator(".lane").nth(1).locator(".reference"),
-    ).toContainText(/^[A-Z0-9]+-\d+$/);
-
-    // Open a completely separate browser context (no shared cookies, sessionStorage, or localStorage).
+    // Second independent browser context registers as Bob, accepts invite, edits and moves Card Alpha.
     const secondContext = await browser.newContext();
     const secondPage = await secondContext.newPage();
-    await secondPage.goto("/");
-    await expect(secondPage.locator(".workspace:not([inert])")).toBeVisible();
-    await button(secondPage, boardName).click();
+    await registerUser(secondPage, {
+      name: "Bob Editor",
+      email: collabEmail,
+      password: "password-1234",
+      workspace: `Bob Private ${tag}`,
+    });
 
-    await expect(secondPage.locator(".lane").nth(0)).toContainText("Card Beta");
+    await button(secondPage, "Workspace & access").click();
+    await secondPage.getByRole("tab", { name: "Join / Create" }).click();
+    await secondPage.getByLabel("Invitation token").fill(inviteToken);
+    await button(secondPage, "Accept invitation").click();
+
+    // Bob now sees Alice's shared board.
+    await expect(
+      secondPage.getByRole("heading", { name: boardName }),
+    ).toBeVisible();
+
+    await secondPage.locator(".card", { hasText: "Card Alpha" }).click();
+    await button(secondPage, "Edit task").click();
+    await secondPage.getByLabel("Title").fill("Card Alpha Edited");
+    await button(secondPage, "Save changes").click();
+    await expect(
+      secondPage.locator(".card", { hasText: "Card Alpha Edited" }),
+    ).toBeVisible();
+
+    await secondPage.locator(".card", { hasText: "Card Alpha Edited" }).click();
+    await secondPage
+      .getByLabel("Status")
+      .selectOption({ label: "Empty Review" });
+    await button(secondPage, "Move task").click();
+
     await expect(secondPage.locator(".lane").nth(1)).toContainText(
       "Card Alpha Edited",
     );
     await expect(
       secondPage.locator(".lane").nth(1).locator(".reference"),
     ).toContainText(/^[A-Z0-9]+-\d+$/);
+
+    // Owner reloads and sees Bob's persisted move + Activity entry + downgrades Bob to viewer.
+    await page.reload();
+    await expect(page.locator(".workspace:not([inert])")).toBeVisible();
+    await expect(page.locator(".lane").nth(0)).toContainText("Card Beta");
+    await expect(page.locator(".lane").nth(1)).toContainText(
+      "Card Alpha Edited",
+    );
+
+    await button(page, "Workspace & access").click();
+    await page.getByRole("tab", { name: /^Activity/ }).click();
+    await expect(page.locator(".activity-list")).toContainText("task.updated");
+    await expect(page.locator(".activity-list")).toContainText(collabEmail);
+
+    await page.getByRole("tab", { name: "Members" }).click();
+    await page
+      .getByRole("combobox", { name: `Role for ${collabEmail}`, exact: true })
+      .selectOption("viewer");
+
+    // Bob reloads and now sees read-only viewer UI.
+    await secondPage.reload();
+    await expect(secondPage.locator(".workspace:not([inert])")).toBeVisible();
+    await expect(secondPage.getByText("Read-only viewer")).toBeVisible();
+    await expect(button(secondPage, "Add new task")).toBeDisabled();
+
     await secondContext.close();
   });
 
   test("recovers from a simulated failed save via Retry saving without losing edits", async ({
     page,
   }) => {
-    const cardTitle = `Recovered After 500 ${Date.now().toString(36)}`;
-    await page.goto("/");
-    await expect(page.locator(".workspace:not([inert])")).toBeVisible();
+    const tag = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    await registerUser(page, {
+      name: "Retry Tester",
+      email: `retry-${tag}@e2e.local`,
+      password: "password-1234",
+    });
 
-    if (await button(page, "Add new task").isDisabled()) {
-      await button(page, "+ New board").click();
-      await page
-        .getByLabel("Board name", { exact: true })
-        .fill("Recovery Test Board");
-      await page.getByLabel("Column 1", { exact: true }).fill("Todo");
-      await button(page, "Create board").click();
-      await expect(
-        page.getByRole("heading", { name: "Recovery Test Board" }),
-      ).toBeVisible();
-    }
+    await button(page, "+ New board").click();
+    await page.getByLabel("Board name", { exact: true }).fill("Recovery Board");
+    await page.getByLabel("Column 1", { exact: true }).fill("Todo");
+    await button(page, "Create board").click();
+    await expect(
+      page.getByRole("heading", { name: "Recovery Board" }),
+    ).toBeVisible();
 
     let failOnce = true;
     await page.route("**/boards/*/tasks", async (route) => {
@@ -114,6 +176,7 @@ test.describe("Phase 1 PostgreSQL + NestJS API persistence", () => {
       await route.continue();
     });
 
+    const cardTitle = `Recovered After 500 ${tag}`;
     await button(page, "Add new task").click();
     await page.getByLabel("Title").fill(cardTitle);
     await button(page, "Create task").click();
@@ -126,35 +189,31 @@ test.describe("Phase 1 PostgreSQL + NestJS API persistence", () => {
 
     await page.reload();
     await expect(page.locator(".workspace:not([inert])")).toBeVisible();
-    const more = page.locator("button.more").first();
-    if ((await more.count()) > 0 && (await more.isVisible())) {
-      await more.click();
-    }
     await expect(page.locator(".card", { hasText: cardTitle })).toBeVisible();
   });
 
   test("explicit localStorage import previews saved boards, avoids duplicates on repeat, and leaves localStorage untouched", async ({
     page,
   }) => {
-    const runTag = Date.now().toString(36);
+    const tag = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     const localPayload = JSON.stringify({
       version: 1,
       boards: [
         {
-          id: `local-b1-${runTag}`,
-          name: `Legacy Browser Board ${runTag}`,
+          id: `local-b1-${tag}`,
+          name: `Legacy Browser Board ${tag}`,
           columns: [
             {
-              id: `local-c1-${runTag}`,
+              id: `local-c1-${tag}`,
               name: "Todo",
               tasks: [
                 {
-                  id: `local-t1-${runTag}`,
+                  id: `local-t1-${tag}`,
                   title: "Keep local data safe",
                   description: "Migrated from localStorage",
                   subtasks: [
                     {
-                      id: `local-s1-${runTag}`,
+                      id: `local-s1-${tag}`,
                       title: "Preview first",
                       isCompleted: true,
                     },
@@ -171,12 +230,12 @@ test.describe("Phase 1 PostgreSQL + NestJS API persistence", () => {
       localStorage.setItem("kanban.workspace.v1", raw);
     }, localPayload);
 
-    await page.goto("/");
-    await expect(page.locator(".workspace:not([inert])")).toBeVisible();
+    await registerUser(page, {
+      name: "Import Tester",
+      email: `import-${tag}@e2e.local`,
+      password: "password-1234",
+    });
 
-    if ((await button(page, "Board actions").count()) > 0) {
-      await button(page, "Board actions").click();
-    }
     await button(page, "Backups").click();
 
     await expect(page.getByText("Saved browser boards")).toBeVisible();
@@ -184,19 +243,14 @@ test.describe("Phase 1 PostgreSQL + NestJS API persistence", () => {
       page.getByText("Found 1 board(s), 1 column(s), and 1 task(s)"),
     ).toBeVisible();
 
-    // First import creates the board on the server.
     await button(page, "Import browser boards").click();
     await expect(
       page.getByText("Imported 1 board(s) to the server."),
     ).toBeVisible();
 
-    // Second import with the same local data detects the prior batch and does not duplicate.
     await button(page, "Import browser boards").click();
-    await expect(
-      page.getByText(/already imported earlier/i),
-    ).toBeVisible();
+    await expect(page.getByText(/already imported earlier/i)).toBeVisible();
 
-    // Local browser storage remains untouched.
     const stillLocal = await page.evaluate(() =>
       localStorage.getItem("kanban.workspace.v1"),
     );

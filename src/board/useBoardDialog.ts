@@ -7,7 +7,8 @@ export type View =
         | "backups"
         | "board-actions"
         | "create-board"
-        | "delete-board";
+        | "delete-board"
+        | "workspace-access";
     }
   | { type: "edit-board"; addColumn?: boolean; editColumnId?: string }
   | { type: "create-task"; columnId?: string }

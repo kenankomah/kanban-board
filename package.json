@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "next dev",
+    "dev:api": "node scripts/dev-api.mjs",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint src tests playwright.config.ts playwright.api.config.ts --max-warnings=0",

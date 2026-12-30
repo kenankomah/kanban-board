@@ -1,3 +1,9 @@
+import type {
+  AuthSessionResponse,
+  LoginInput,
+  RegisterInput,
+  WorkspaceSummaryDto,
+} from "../../shared/contracts";
 import {
   initialWorkspace,
   locate,
@@ -15,6 +21,7 @@ import {
   KanbanApiClient,
 } from "./apiClient";
 import type {
+  AuthState,
   BoardStore,
   ImportBoardsResult,
   StoreSnapshot,
@@ -22,21 +29,53 @@ import type {
 } from "./storeTypes";
 
 const selectionKey = "kanban.selectedBoard";
+const workspaceSelectionKey = "kanban.selectedWorkspace";
+
+const checkingAuth: AuthState = {
+  status: "checking",
+  user: null,
+  workspaces: [],
+  activeWorkspaceId: null,
+  activeRole: null,
+};
+
+const unauthenticatedAuth: AuthState = {
+  status: "unauthenticated",
+  user: null,
+  workspaces: [],
+  activeWorkspaceId: null,
+  activeRole: null,
+};
+
 const initialSnapshot: StoreSnapshot = {
   workspace: initialWorkspace,
   status: "loading",
+  auth: checkingAuth,
 };
 
-function readSelectedBoard(): string | null {
+function readSessionValue(key: string): string | null {
   try {
-    return sessionStorage.getItem(selectionKey);
+    return sessionStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
+function writeSessionValue(key: string, value: string): void {
+  try {
+    sessionStorage.setItem(key, value);
+  } catch {
+    /* Selection persistence is optional. */
+  }
+}
+
 type QueuedOp =
-  | { kind: "createBoard"; tempBoardId: string; draft: BoardDraft }
+  | {
+      kind: "createBoard";
+      workspaceId: string;
+      tempBoardId: string;
+      draft: BoardDraft;
+    }
   | { kind: "updateBoard"; boardId: string; draft: BoardDraft }
   | { kind: "deleteBoard"; boardId: string }
   | {
@@ -65,8 +104,8 @@ type QueuedOp =
 
 export class ApiWorkspaceStore implements BoardStore {
   readonly mode = "api" as const;
+  readonly apiClient: KanbanApiClient;
 
-  private readonly client: KanbanApiClient;
   private snapshot: StoreSnapshot = initialSnapshot;
   private listeners = new Set<() => void>();
   private serverBoards: Board[] = [];
@@ -77,7 +116,7 @@ export class ApiWorkspaceStore implements BoardStore {
   private conflictServerBoard: Board | null = null;
 
   constructor(baseUrl: string) {
-    this.client = new KanbanApiClient(baseUrl);
+    this.apiClient = new KanbanApiClient(baseUrl);
   }
 
   getWorkspace = () => this.snapshot.workspace;
@@ -96,15 +135,15 @@ export class ApiWorkspaceStore implements BoardStore {
     status: StoreStatus,
     workspace = this.snapshot.workspace,
     errorMessage?: string,
+    auth: AuthState = this.snapshot.auth ?? checkingAuth,
   ) {
     if (workspace.activeId !== this.snapshot.workspace.activeId) {
-      try {
-        sessionStorage.setItem(selectionKey, workspace.activeId ?? "");
-      } catch {
-        /* Selection persistence is optional. */
-      }
+      writeSessionValue(selectionKey, workspace.activeId ?? "");
     }
-    this.snapshot = { workspace, status, errorMessage };
+    if (auth.activeWorkspaceId) {
+      writeSessionValue(workspaceSelectionKey, auth.activeWorkspaceId);
+    }
+    this.snapshot = { workspace, status, errorMessage, auth };
     this.listeners.forEach((listener) => listener());
   }
 
@@ -117,15 +156,192 @@ export class ApiWorkspaceStore implements BoardStore {
 
   connect = () => {
     window.addEventListener("beforeunload", this.guard);
-    void this.loadFromServer();
+    void this.restoreSession();
     return () => {
       window.removeEventListener("beforeunload", this.guard);
     };
   };
 
-  // Editing state is tracked locally; server sync uses explicit revisions.
   setEditing = () => {
-    /* no-op for REST polling in Phase 1; Phase 5 sockets will defer live updates */
+    /* REST mode uses explicit board revisions; Phase 5 sockets will defer live updates. */
+  };
+
+  private buildAuthState(
+    session: AuthSessionResponse,
+    preferredWorkspaceId?: string | null,
+  ): AuthState {
+    const selectedId =
+      preferredWorkspaceId &&
+      session.workspaces.some((w) => w.id === preferredWorkspaceId)
+        ? preferredWorkspaceId
+        : (session.workspaces[0]?.id ?? null);
+    const activeWorkspace = session.workspaces.find((w) => w.id === selectedId);
+    return {
+      status: "authenticated",
+      user: session.user,
+      workspaces: session.workspaces,
+      activeWorkspaceId: selectedId,
+      activeRole: activeWorkspace?.role ?? null,
+    };
+  }
+
+  private async restoreSession(): Promise<boolean> {
+    try {
+      const session = await this.apiClient.me();
+      const preferred = readSessionValue(workspaceSelectionKey);
+      const auth = this.buildAuthState(session, preferred);
+      if (!auth.activeWorkspaceId) {
+        this.serverBoards = [];
+        this.loaded = true;
+        this.publish("ready", { boards: [], activeId: null }, undefined, auth);
+        return true;
+      }
+      this.publish("loading", this.snapshot.workspace, undefined, auth);
+      return await this.loadFromServer(auth.activeWorkspaceId, auth);
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.statusCode === 401) {
+        this.serverBoards = [];
+        this.pendingOps = [];
+        this.loaded = false;
+        this.publish(
+          "ready",
+          { boards: [], activeId: null },
+          undefined,
+          unauthenticatedAuth,
+        );
+        return false;
+      }
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Could not reach the board API.";
+      this.publish("failed", this.snapshot.workspace, message, checkingAuth);
+      return false;
+    }
+  }
+
+  login = async (input: LoginInput): Promise<void> => {
+    const session = await this.apiClient.login(input);
+    const auth = this.buildAuthState(session, null);
+    this.pendingOps = [];
+    this.idMap.clear();
+    if (!auth.activeWorkspaceId) {
+      this.serverBoards = [];
+      this.loaded = true;
+      this.publish("ready", { boards: [], activeId: null }, undefined, auth);
+      return;
+    }
+    const loaded = await this.loadFromServer(auth.activeWorkspaceId, auth);
+    if (!loaded && this.snapshot.auth?.status === "unauthenticated") {
+      throw new Error(
+        "Sign-in succeeded, but the browser did not retain the session cookie. Open the app using the same host as the API (for example http://127.0.0.1:3000 instead of http://localhost:3000).",
+      );
+    }
+  };
+
+  register = async (input: RegisterInput): Promise<void> => {
+    const session = await this.apiClient.register(input);
+    const auth = this.buildAuthState(session, null);
+    this.pendingOps = [];
+    this.idMap.clear();
+    if (!auth.activeWorkspaceId) {
+      this.serverBoards = [];
+      this.loaded = true;
+      this.publish("ready", { boards: [], activeId: null }, undefined, auth);
+      return;
+    }
+    const loaded = await this.loadFromServer(auth.activeWorkspaceId, auth);
+    if (!loaded && this.snapshot.auth?.status === "unauthenticated") {
+      throw new Error(
+        "Account created, but the browser did not retain the session cookie. Open the app using the same host as the API (for example http://127.0.0.1:3000 instead of http://localhost:3000).",
+      );
+    }
+  };
+
+  logout = async (): Promise<void> => {
+    try {
+      await this.apiClient.logout();
+    } catch {
+      /* Clear local state even if session already expired. */
+    }
+    this.serverBoards = [];
+    this.pendingOps = [];
+    this.idMap.clear();
+    this.loaded = false;
+    this.conflictServerBoard = null;
+    this.publish(
+      "ready",
+      { boards: [], activeId: null },
+      undefined,
+      unauthenticatedAuth,
+    );
+  };
+
+  selectWorkspace = async (workspaceId: string): Promise<void> => {
+    const currentAuth = this.snapshot.auth;
+    if (!currentAuth || currentAuth.status !== "authenticated") return;
+    const target = currentAuth.workspaces.find((w) => w.id === workspaceId);
+    if (!target) return;
+
+    this.pendingOps = [];
+    this.idMap.clear();
+    this.conflictServerBoard = null;
+    const nextAuth: AuthState = {
+      ...currentAuth,
+      activeWorkspaceId: target.id,
+      activeRole: target.role,
+    };
+    this.publish(
+      "loading",
+      { boards: [], activeId: null },
+      undefined,
+      nextAuth,
+    );
+    await this.loadFromServer(target.id, nextAuth);
+  };
+
+  createWorkspace = async (name: string): Promise<WorkspaceSummaryDto> => {
+    const created = await this.apiClient.createWorkspace({ name });
+    const session = await this.apiClient.me();
+    const nextAuth = this.buildAuthState(session, created.id);
+    this.pendingOps = [];
+    this.idMap.clear();
+    this.publish("loading", { boards: [], activeId: null }, undefined, nextAuth);
+    await this.loadFromServer(created.id, nextAuth);
+    return created;
+  };
+
+  acceptInvitation = async (token: string): Promise<WorkspaceSummaryDto> => {
+    const { workspace } = await this.apiClient.acceptInvitation({ token });
+    const session = await this.apiClient.me();
+    const nextAuth = this.buildAuthState(session, workspace.id);
+    this.pendingOps = [];
+    this.idMap.clear();
+    this.publish("loading", { boards: [], activeId: null }, undefined, nextAuth);
+    await this.loadFromServer(workspace.id, nextAuth);
+    return workspace;
+  };
+
+  refreshWorkspaces = async (): Promise<void> => {
+    const currentAuth = this.snapshot.auth;
+    if (!currentAuth || currentAuth.status !== "authenticated") return;
+    const session = await this.apiClient.me();
+    const nextAuth = this.buildAuthState(session, currentAuth.activeWorkspaceId);
+    if (nextAuth.activeWorkspaceId !== currentAuth.activeWorkspaceId) {
+      if (nextAuth.activeWorkspaceId) {
+        await this.loadFromServer(nextAuth.activeWorkspaceId, nextAuth);
+      } else {
+        this.serverBoards = [];
+        this.publish("ready", { boards: [], activeId: null }, undefined, nextAuth);
+      }
+      return;
+    }
+    this.publish(
+      this.snapshot.status,
+      this.snapshot.workspace,
+      this.snapshot.errorMessage,
+      nextAuth,
+    );
   };
 
   private resolveId(id: string): string {
@@ -169,31 +385,60 @@ export class ApiWorkspaceStore implements BoardStore {
     }
   }
 
-  private async loadFromServer(): Promise<boolean> {
+  private async loadFromServer(
+    workspaceId = this.snapshot.auth?.activeWorkspaceId ?? undefined,
+    authOverride?: AuthState,
+  ): Promise<boolean> {
     try {
-      const response = await this.client.listBoards();
+      const response = await this.apiClient.listBoards(workspaceId);
       const boards = response.boards.map(dtoToBoard);
       this.serverBoards = boards;
       this.loaded = true;
       this.conflictServerBoard = null;
       this.idMap.clear();
 
+      const baseAuth = authOverride ?? this.snapshot.auth ?? checkingAuth;
+      const updatedAuth: AuthState =
+        baseAuth.status === "authenticated"
+          ? {
+              ...baseAuth,
+              activeWorkspaceId: response.workspace.id,
+              activeRole: response.workspace.role ?? baseAuth.activeRole,
+            }
+          : baseAuth;
+
       const preferred =
         this.snapshot.status === "loading"
-          ? readSelectedBoard()
+          ? readSessionValue(selectionKey)
           : this.snapshot.workspace.activeId;
       const activeId = boards.some((b) => b.id === preferred)
         ? preferred
         : (boards[0]?.id ?? null);
 
-      this.publish("ready", { boards, activeId });
+      this.publish("ready", { boards, activeId }, undefined, updatedAuth);
       return true;
     } catch (error) {
+      if (error instanceof ApiRequestError && error.statusCode === 401) {
+        this.serverBoards = [];
+        this.pendingOps = [];
+        this.publish(
+          "ready",
+          { boards: [], activeId: null },
+          undefined,
+          unauthenticatedAuth,
+        );
+        return false;
+      }
       const message =
         error instanceof Error
           ? error.message
           : "Could not reach the board API.";
-      this.publish("failed", this.snapshot.workspace, message);
+      this.publish(
+        "failed",
+        this.snapshot.workspace,
+        message,
+        authOverride ?? this.snapshot.auth,
+      );
       return false;
     }
   }
@@ -249,6 +494,19 @@ export class ApiWorkspaceStore implements BoardStore {
   dispatch = (rawAction: Action) => {
     const action = this.resolveActionIds(rawAction);
     const current = this.snapshot.workspace;
+
+    if (
+      action.type !== "select" &&
+      this.snapshot.auth?.activeRole === "viewer"
+    ) {
+      this.publish(
+        "failed",
+        current,
+        "Viewers have read-only access to this workspace.",
+      );
+      return;
+    }
+
     const next = reducer(current, action);
     if (next === current) return;
 
@@ -284,23 +542,27 @@ export class ApiWorkspaceStore implements BoardStore {
   ): QueuedOp | null {
     const activeBefore = before.boards.find((b) => b.id === before.activeId);
     const activeAfter = after.boards.find((b) => b.id === after.activeId);
+    const workspaceId = this.snapshot.auth?.activeWorkspaceId;
 
     switch (action.type) {
       case "select":
         return null;
       case "saveBoard": {
         const exists = before.boards.some((b) => b.id === action.board.id);
-        return exists
-          ? {
-              kind: "updateBoard",
-              boardId: action.board.id,
-              draft: action.board,
-            }
-          : {
-              kind: "createBoard",
-              tempBoardId: action.board.id,
-              draft: action.board,
-            };
+        if (exists) {
+          return {
+            kind: "updateBoard",
+            boardId: action.board.id,
+            draft: action.board,
+          };
+        }
+        if (!workspaceId) return null;
+        return {
+          kind: "createBoard",
+          workspaceId,
+          tempBoardId: action.board.id,
+          draft: action.board,
+        };
       }
       case "deleteBoard":
         return { kind: "deleteBoard", boardId: action.id };
@@ -381,7 +643,16 @@ export class ApiWorkspaceStore implements BoardStore {
         : (this.serverBoards[0]?.id ?? null);
       this.publish("ready", { boards: this.serverBoards, activeId });
     } catch (error) {
-      if (error instanceof ApiConflictError) {
+      if (error instanceof ApiRequestError && error.statusCode === 401) {
+        this.pendingOps = [];
+        this.serverBoards = [];
+        this.publish(
+          "ready",
+          { boards: [], activeId: null },
+          undefined,
+          unauthenticatedAuth,
+        );
+      } else if (error instanceof ApiConflictError) {
         this.conflictServerBoard = dtoToBoard(error.board);
         this.publish("conflict", this.snapshot.workspace, error.message);
       } else {
@@ -410,7 +681,8 @@ export class ApiWorkspaceStore implements BoardStore {
   private async executeOp(op: QueuedOp): Promise<void> {
     switch (op.kind) {
       case "createBoard": {
-        const createdDto = await this.client.createBoard({
+        const createdDto = await this.apiClient.createBoard({
+          workspaceId: op.workspaceId,
           name: op.draft.name,
           columns: op.draft.columns.map((c) => ({ name: c.name })),
         });
@@ -430,7 +702,7 @@ export class ApiWorkspaceStore implements BoardStore {
         const existingColIds = new Set(
           serverBoard?.columns.map((c) => c.id) ?? [],
         );
-        const updatedDto = await this.client.updateBoard(boardId, {
+        const updatedDto = await this.apiClient.updateBoard(boardId, {
           name: op.draft.name,
           expectedBoardRevision: revision,
           columns: op.draft.columns.map((c) => {
@@ -450,7 +722,7 @@ export class ApiWorkspaceStore implements BoardStore {
       }
       case "deleteBoard": {
         const boardId = this.resolveId(op.boardId);
-        await this.client.deleteBoard(boardId);
+        await this.apiClient.deleteBoard(boardId);
         this.serverBoards = this.serverBoards.filter((b) => b.id !== boardId);
         return;
       }
@@ -458,9 +730,8 @@ export class ApiWorkspaceStore implements BoardStore {
         const boardId = this.resolveId(op.boardId);
         const columnId = this.resolveId(op.columnId);
         const revision = this.findServerRevision(boardId);
-        const { createdTaskId, board: boardDto } = await this.client.createTask(
-          boardId,
-          {
+        const { createdTaskId, board: boardDto } =
+          await this.apiClient.createTask(boardId, {
             columnId,
             title: op.task.title,
             description: op.task.description,
@@ -469,8 +740,7 @@ export class ApiWorkspaceStore implements BoardStore {
               isCompleted: s.isCompleted,
             })),
             expectedBoardRevision: revision,
-          },
-        );
+          });
         const updated = dtoToBoard(boardDto);
         this.idMap.set(op.tempTaskId, createdTaskId);
         const createdTask = locate(updated, createdTaskId)?.task;
@@ -495,7 +765,7 @@ export class ApiWorkspaceStore implements BoardStore {
             (s) => s.id,
           ) ?? [],
         );
-        const updatedDto = await this.client.updateTask(taskId, {
+        const updatedDto = await this.apiClient.updateTask(taskId, {
           title: op.task.title,
           description: op.task.description,
           columnId,
@@ -529,7 +799,7 @@ export class ApiWorkspaceStore implements BoardStore {
         const beforeTaskId =
           op.beforeTaskId !== null ? this.resolveId(op.beforeTaskId) : null;
         const revision = this.findServerRevision(boardId);
-        const updatedDto = await this.client.moveTask(taskId, {
+        const updatedDto = await this.apiClient.moveTask(taskId, {
           targetColumnId,
           beforeTaskId,
           expectedBoardRevision: revision,
@@ -541,7 +811,7 @@ export class ApiWorkspaceStore implements BoardStore {
         const boardId = this.resolveId(op.boardId);
         const taskId = this.resolveId(op.taskId);
         const revision = this.findServerRevision(boardId);
-        const updatedDto = await this.client.deleteTask(taskId, revision);
+        const updatedDto = await this.apiClient.deleteTask(taskId, revision);
         this.applyServerBoard(dtoToBoard(updatedDto));
         return;
       }
@@ -550,10 +820,14 @@ export class ApiWorkspaceStore implements BoardStore {
         const taskId = this.resolveId(op.taskId);
         const subtaskId = this.resolveId(op.subtaskId);
         const revision = this.findServerRevision(boardId);
-        const updatedDto = await this.client.toggleSubtask(taskId, subtaskId, {
-          isCompleted: op.isCompleted,
-          expectedBoardRevision: revision,
-        });
+        const updatedDto = await this.apiClient.toggleSubtask(
+          taskId,
+          subtaskId,
+          {
+            isCompleted: op.isCompleted,
+            expectedBoardRevision: revision,
+          },
+        );
         this.applyServerBoard(dtoToBoard(updatedDto));
         return;
       }
@@ -574,7 +848,8 @@ export class ApiWorkspaceStore implements BoardStore {
     try {
       this.publish("saving", this.snapshot.workspace);
       const idempotencyKey = options?.idempotencyKey ?? crypto.randomUUID();
-      const response = await this.client.importBoards({
+      const response = await this.apiClient.importBoards({
+        workspaceId: this.snapshot.auth?.activeWorkspaceId ?? undefined,
         idempotencyKey,
         boards: boards.map((board) => ({
           name: board.name,
@@ -629,7 +904,8 @@ export class ApiWorkspaceStore implements BoardStore {
       });
 
       if (changedBoards.length > 0) {
-        await this.client.importBoards({
+        await this.apiClient.importBoards({
+          workspaceId: this.snapshot.auth?.activeWorkspaceId ?? undefined,
           idempotencyKey: `conflict-copy-${crypto.randomUUID()}`,
           boards: changedBoards.map((board) => ({
             name: board.name,
@@ -675,6 +951,11 @@ export class ApiWorkspaceStore implements BoardStore {
 
   retry = () => {
     if (this.snapshot.status !== "failed") return;
+    if (this.snapshot.auth?.status === "checking") {
+      this.publish("loading");
+      void this.restoreSession();
+      return;
+    }
     if (!this.loaded) {
       this.publish("loading");
       void this.loadFromServer();

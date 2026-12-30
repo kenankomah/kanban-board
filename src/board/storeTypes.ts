@@ -1,3 +1,11 @@
+import type {
+  LoginInput,
+  RegisterInput,
+  UserDto,
+  WorkspaceRoleDto,
+  WorkspaceSummaryDto,
+} from "../../shared/contracts";
+import type { KanbanApiClient } from "./apiClient";
 import type { Action, Board, Workspace } from "./model";
 
 export type StoreMode = "local" | "api";
@@ -10,10 +18,19 @@ export type StoreStatus =
   | "failed"
   | "invalid";
 
+export type AuthState = {
+  status: "checking" | "authenticated" | "unauthenticated";
+  user: UserDto | null;
+  workspaces: WorkspaceSummaryDto[];
+  activeWorkspaceId: string | null;
+  activeRole: WorkspaceRoleDto | null;
+};
+
 export type StoreSnapshot = {
   workspace: Workspace;
   status: StoreStatus;
   errorMessage?: string;
+  auth?: AuthState;
 };
 
 export type ImportBoardsResult = {
@@ -24,6 +41,7 @@ export type ImportBoardsResult = {
 
 export interface BoardStore {
   readonly mode: StoreMode;
+  readonly apiClient?: KanbanApiClient;
   getWorkspace: () => Workspace;
   getServerWorkspace: () => Workspace;
   getSnapshot: () => StoreSnapshot;
@@ -39,4 +57,11 @@ export interface BoardStore {
   recover: () => Promise<boolean>;
   discard: () => void;
   retry: () => void;
+  login?: (input: LoginInput) => Promise<void>;
+  register?: (input: RegisterInput) => Promise<void>;
+  logout?: () => Promise<void>;
+  selectWorkspace?: (workspaceId: string) => Promise<void>;
+  createWorkspace?: (name: string) => Promise<WorkspaceSummaryDto>;
+  acceptInvitation?: (token: string) => Promise<WorkspaceSummaryDto>;
+  refreshWorkspaces?: () => Promise<void>;
 }

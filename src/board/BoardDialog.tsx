@@ -1,6 +1,7 @@
 import { BackupPanel } from "./BackupPanel";
 import { Dialog } from "./Dialog";
 import { TaskDetails } from "./TaskDetails";
+import { WorkspacePanel } from "./WorkspacePanel";
 import { BoardForm, TaskForm } from "./Forms";
 import { locate, type Board, type Task } from "./model";
 import { useWorkspaceActions, useWorkspace } from "./WorkspaceProvider";
@@ -16,6 +17,7 @@ const titles = {
   "edit-task": "Edit task",
   "delete-task": "Delete task",
   "view-task": "View task",
+  "workspace-access": "Workspace & access",
 } satisfies Record<View["type"], string>;
 
 function ConfirmDelete({
@@ -69,11 +71,13 @@ export function BoardDialog({
   open: Open;
   complete: Complete;
 }) {
-  const { board } = useWorkspace();
+  const { board, canWrite, canDeleteBoard } = useWorkspace();
   const close = () => open(null);
   const found = board && "id" in view ? locate(board, view.id) : undefined;
   function content() {
     switch (view.type) {
+      case "workspace-access":
+        return <WorkspacePanel close={close} />;
       case "backups":
         return <BackupPanel done={() => complete("Boards imported")} />;
       case "create-board":
@@ -92,24 +96,30 @@ export function BoardDialog({
       case "board-actions":
         return (
           <>
-            <button
-              className="secondary"
-              onClick={() => open({ type: "edit-board" })}
-            >
-              Edit board
-            </button>
-            <button
-              className="secondary"
-              onClick={() => open({ type: "edit-board", addColumn: true })}
-            >
-              + New Column
-            </button>
-            <button
-              className="danger"
-              onClick={() => open({ type: "delete-board" })}
-            >
-              Delete board
-            </button>
+            {canWrite && (
+              <>
+                <button
+                  className="secondary"
+                  onClick={() => open({ type: "edit-board" })}
+                >
+                  Edit board
+                </button>
+                <button
+                  className="secondary"
+                  onClick={() => open({ type: "edit-board", addColumn: true })}
+                >
+                  + New Column
+                </button>
+              </>
+            )}
+            {canDeleteBoard && (
+              <button
+                className="danger"
+                onClick={() => open({ type: "delete-board" })}
+              >
+                Delete board
+              </button>
+            )}
             <button
               className="secondary"
               onClick={() => open({ type: "backups" })}

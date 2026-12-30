@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiWorkspaceStore } from "../../src/board/apiStorage";
-import type { BoardDto } from "../../shared/contracts";
+import type { BoardDto, WorkspaceRoleDto } from "../../shared/contracts";
 
 function makeBoardDto(revision = 1, todoIds = ["t1", "t2"]): BoardDto {
   const now = "2026-12-30T00:00:00.000Z";
@@ -31,6 +31,21 @@ function makeBoardDto(revision = 1, todoIds = ["t1", "t2"]): BoardDto {
         name: "Done",
         category: "done",
         tasks: [],
+      },
+    ],
+  };
+}
+
+function makeAuthSession(role: WorkspaceRoleDto = "owner") {
+  return {
+    user: { id: "u1", email: "alice@folio.local", name: "Alice" },
+    workspaces: [
+      {
+        id: "w1",
+        slug: "demo-local",
+        name: "Demo",
+        role,
+        boardCount: 1,
       },
     ],
   };
@@ -75,9 +90,12 @@ test("ApiWorkspaceStore chains rapid moves using each returned revision", async 
 
   const moveRevisions: number[] = [];
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url.endsWith("/boards") && init?.method === "GET") {
+    if (url.endsWith("/auth/me") && init?.method === "GET") {
+      return jsonResponse(makeAuthSession("owner"));
+    }
+    if (url.includes("/boards") && init?.method === "GET") {
       return jsonResponse({
-        workspace: { id: "w1", slug: "demo-local", name: "Demo" },
+        workspace: { id: "w1", slug: "demo-local", name: "Demo", role: "owner" },
         boards: [rev1],
       });
     }
@@ -124,9 +142,17 @@ test("ApiWorkspaceStore recovers from failed save via retry and from 409 via dis
   let failFirstMove = true;
   let currentServerBoard = rev1;
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url.endsWith("/boards") && init?.method === "GET") {
+    if (url.endsWith("/auth/me") && init?.method === "GET") {
+      return jsonResponse(makeAuthSession("editor"));
+    }
+    if (url.includes("/boards") && init?.method === "GET") {
       return jsonResponse({
-        workspace: { id: "w1", slug: "demo-local", name: "Demo" },
+        workspace: {
+          id: "w1",
+          slug: "demo-local",
+          name: "Demo",
+          role: "editor",
+        },
         boards: [currentServerBoard],
       });
     }
@@ -180,9 +206,12 @@ test("ApiWorkspaceStore remaps stale temp column IDs captured before POST /board
   const createdBoard = makeBoardDto(1, []);
   const afterTask = makeBoardDto(2, ["srv-t1"]);
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url.endsWith("/boards") && init?.method === "GET") {
+    if (url.endsWith("/auth/me") && init?.method === "GET") {
+      return jsonResponse(makeAuthSession("owner"));
+    }
+    if (url.includes("/boards") && init?.method === "GET") {
       return jsonResponse({
-        workspace: { id: "w1", slug: "demo-local", name: "Demo" },
+        workspace: { id: "w1", slug: "demo-local", name: "Demo", role: "owner" },
         boards: [],
       });
     }
@@ -215,7 +244,6 @@ test("ApiWorkspaceStore remaps stale temp column IDs captured before POST /board
   });
   await vi.waitFor(() => expect(store.getSnapshot().status).toBe("ready"));
 
-  // Simulate an open TaskForm submitting with the temporary column ID captured before POST /boards resolved.
   store.dispatch({
     type: "saveTask",
     to: "temp-c1",
@@ -223,4 +251,43 @@ test("ApiWorkspaceStore remaps stale temp column IDs captured before POST /board
   });
   await vi.waitFor(() => expect(store.getSnapshot().status).toBe("ready"));
   expect(store.getWorkspace().boards[0].columns[0].tasks[0].id).toBe("srv-t1");
+});
+
+test("ApiWorkspaceStore transitions to unauthenticated on 401 and blocks viewer writes locally", async () => {
+  setupWindow();
+  const rev1 = makeBoardDto(1, ["t1"]);
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/auth/me") && init?.method === "GET") {
+      return jsonResponse({ message: "Authentication is required." }, 401);
+    }
+    if (url.endsWith("/auth/login") && init?.method === "POST") {
+      return jsonResponse(makeAuthSession("viewer"));
+    }
+    if (url.includes("/boards") && init?.method === "GET") {
+      return jsonResponse({
+        workspace: {
+          id: "w1",
+          slug: "demo-local",
+          name: "Demo",
+          role: "viewer",
+        },
+        boards: [rev1],
+      });
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  const store = new ApiWorkspaceStore("http://127.0.0.1:4000");
+  store.connect();
+  await vi.waitFor(() =>
+    expect(store.getSnapshot().auth?.status).toBe("unauthenticated"),
+  );
+
+  await store.login({ email: "viewer@folio.local", password: "password123" });
+  expect(store.getSnapshot().auth?.activeRole).toBe("viewer");
+
+  store.dispatch({ type: "move", id: "t1", to: "c2" });
+  expect(store.getSnapshot().status).toBe("failed");
+  expect(store.getSnapshot().errorMessage).toContain("read-only");
 });

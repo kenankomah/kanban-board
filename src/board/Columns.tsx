@@ -19,7 +19,7 @@ import {
   useTouchSensor,
 } from "@hello-pangea/dnd";
 import type { Task, Board } from "./model";
-import { useWorkspaceActions } from "./WorkspaceProvider";
+import { useWorkspace, useWorkspaceActions } from "./WorkspaceProvider";
 import { type Open, taskElementId } from "./useBoardDialog";
 
 import { TaskProgress } from "./TaskProgress";
@@ -28,16 +28,19 @@ const Card = memo(function Card({
   prefix,
   index,
   open,
+  canWrite,
 }: {
   task: Task;
   prefix: string;
   index: number;
   open: Open;
+  canWrite: boolean;
 }) {
   return (
     <Draggable
       draggableId={task.id}
       index={index}
+      isDragDisabled={!canWrite}
       disableInteractiveElementBlocking
     >
       {(provided, { isDropAnimating }) => (
@@ -75,6 +78,7 @@ export const Columns = memo(function Columns({
   open: Open;
 }) {
   const { dispatch, setEditing } = useWorkspaceActions();
+  const { canWrite } = useWorkspace();
   const [keyboardDrag, setKeyboardDrag] = useState(false);
   const focusTarget = useRef<string | null>(null);
   const sensors = useMemo(() => {
@@ -190,38 +194,42 @@ export const Columns = memo(function Columns({
               <h2>
                 {column.name} <span>({column.tasks.length})</span>
               </h2>
-              <button
-                className="icon"
-                id={`edit-column-${column.id}`}
-                aria-label={`Edit column ${column.name}`}
-                title="Edit column"
-                onClick={() =>
-                  open({ type: "edit-board", editColumnId: column.id })
-                }
-              >
-                <svg
-                  width="17"
-                  height="17"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M4 16 17 3a2 2 0 0 1 3 3L7 19l-5 2 2-5Z" />
-                  <path d="m14 6 4 4" />
-                </svg>
-              </button>
-              <button
-                className="icon add-task"
-                aria-label={`Add task to ${column.name}`}
-                onClick={() =>
-                  open({ type: "create-task", columnId: column.id })
-                }
-              >
-                +
-              </button>
+              {canWrite && (
+                <>
+                  <button
+                    className="icon"
+                    id={`edit-column-${column.id}`}
+                    aria-label={`Edit column ${column.name}`}
+                    title="Edit column"
+                    onClick={() =>
+                      open({ type: "edit-board", editColumnId: column.id })
+                    }
+                  >
+                    <svg
+                      width="17"
+                      height="17"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M4 16 17 3a2 2 0 0 1 3 3L7 19l-5 2 2-5Z" />
+                      <path d="m14 6 4 4" />
+                    </svg>
+                  </button>
+                  <button
+                    className="icon add-task"
+                    aria-label={`Add task to ${column.name}`}
+                    onClick={() =>
+                      open({ type: "create-task", columnId: column.id })
+                    }
+                  >
+                    +
+                  </button>
+                </>
+              )}
             </div>
             {lastPage(column) > 0 && (
               <select
@@ -253,6 +261,7 @@ export const Columns = memo(function Columns({
                       prefix={prefix}
                       index={index}
                       open={open}
+                      canWrite={canWrite}
                     />
                   ))}
                   {provided.placeholder}

@@ -9,16 +9,14 @@ import { AppModule } from "../src/app.module";
 import { PrismaService } from "../src/prisma/prisma.service";
 import type { BoardDto } from "../../shared/contracts";
 
-describe("Phase 1 Kanban API integration", () => {
-  const testSlug = `test-p1-${crypto.randomUUID().slice(0, 8)}`;
-  const previousSlug = process.env.LOCAL_DEMO_WORKSPACE_SLUG;
+describe("Phase 1 Kanban API integration (authenticated)", () => {
+  const email = `p1-test-${crypto.randomUUID().slice(0, 8)}@test.local`;
   let app: INestApplication;
   let prisma: PrismaService;
+  let agent: ReturnType<typeof request.agent>;
+  let workspaceId: string;
 
   beforeAll(async () => {
-    process.env.LOCAL_DEMO_WORKSPACE_SLUG = testSlug;
-    process.env.LOCAL_DEMO_ENABLED = "true";
-
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -26,19 +24,29 @@ describe("Phase 1 Kanban API integration", () => {
     app = moduleRef.createNestApplication();
     await app.init();
     prisma = app.get(PrismaService);
+
+    agent = request.agent(app.getHttpServer());
+    const reg = await agent
+      .post("/auth/register")
+      .send({
+        email,
+        name: "Phase1 Tester",
+        password: "phase1-password-123",
+        workspaceName: "Phase1 Workspace",
+      })
+      .expect(201);
+    workspaceId = reg.body.workspaces[0].id as string;
   });
 
   afterAll(async () => {
     if (prisma) {
-      await prisma.workspace.deleteMany({ where: { slug: testSlug } });
+      if (workspaceId) {
+        await prisma.workspace.deleteMany({ where: { id: workspaceId } });
+      }
+      await prisma.user.deleteMany({ where: { email } });
     }
     if (app) {
       await app.close();
-    }
-    if (previousSlug === undefined) {
-      delete process.env.LOCAL_DEMO_WORKSPACE_SLUG;
-    } else {
-      process.env.LOCAL_DEMO_WORKSPACE_SLUG = previousSlug;
     }
   });
 
@@ -48,9 +56,10 @@ describe("Phase 1 Kanban API integration", () => {
   });
 
   test("board CRUD preserves workflow category across column renames and rejects duplicates", async () => {
-    const createdRes = await request(app.getHttpServer())
+    const createdRes = await agent
       .post("/boards")
       .send({
+        workspaceId,
         name: "CompanyLens",
         columns: [{ name: "Todo" }, { name: "Review" }, { name: "Done" }],
       })
@@ -64,8 +73,7 @@ describe("Phase 1 Kanban API integration", () => {
       "done",
     ]);
 
-    // Rename "Done" to "Shipped" and confirm category stays "done".
-    const updatedRes = await request(app.getHttpServer())
+    const updatedRes = await agent
       .patch(`/boards/${board.id}`)
       .send({
         name: "CompanyLens UK",
@@ -86,8 +94,7 @@ describe("Phase 1 Kanban API integration", () => {
       ["Shipped", "done"],
     ]);
 
-    // Duplicate columns (case/whitespace normalized) are rejected with 400.
-    await request(app.getHttpServer())
+    await agent
       .patch(`/boards/${board.id}`)
       .send({
         name: "CompanyLens UK",
@@ -102,9 +109,10 @@ describe("Phase 1 Kanban API integration", () => {
 
   test("task creation, edit, subtask toggle, empty-column move and cross-board rejection", async () => {
     const boardA = (
-      await request(app.getHttpServer())
+      await agent
         .post("/boards")
         .send({
+          workspaceId,
           name: "Alpha Board",
           columns: [{ name: "Todo" }, { name: "Empty Lane" }],
         })
@@ -112,16 +120,17 @@ describe("Phase 1 Kanban API integration", () => {
     ).body as BoardDto;
 
     const boardB = (
-      await request(app.getHttpServer())
+      await agent
         .post("/boards")
         .send({
+          workspaceId,
           name: "Beta Board",
           columns: [{ name: "Todo" }],
         })
         .expect(201)
     ).body as BoardDto;
 
-    const create1 = await request(app.getHttpServer())
+    const create1 = await agent
       .post(`/boards/${boardA.id}/tasks`)
       .send({
         columnId: boardA.columns[0].id,
@@ -139,7 +148,7 @@ describe("Phase 1 Kanban API integration", () => {
 
     const subtaskId = afterCreate1.columns[0].tasks[0].subtasks[0].id;
     const afterToggle = (
-      await request(app.getHttpServer())
+      await agent
         .patch(`/tasks/${task1Id}/subtasks/${subtaskId}`)
         .send({
           isCompleted: true,
@@ -149,8 +158,7 @@ describe("Phase 1 Kanban API integration", () => {
     ).body as BoardDto;
     expect(afterToggle.columns[0].tasks[0].subtasks[0].isCompleted).toBe(true);
 
-    // Reject moving to a column from another board.
-    await request(app.getHttpServer())
+    await agent
       .post(`/tasks/${task1Id}/move`)
       .send({
         targetColumnId: boardB.columns[0].id,
@@ -159,9 +167,8 @@ describe("Phase 1 Kanban API integration", () => {
       })
       .expect(400);
 
-    // Move into empty column with null anchor.
     const afterMove = (
-      await request(app.getHttpServer())
+      await agent
         .post(`/tasks/${task1Id}/move`)
         .send({
           targetColumnId: boardA.columns[1].id,
@@ -176,16 +183,17 @@ describe("Phase 1 Kanban API integration", () => {
 
   test("two competing moves on the same revision yield one 200 and one 409 without losing or duplicating cards", async () => {
     const board = (
-      await request(app.getHttpServer())
+      await agent
         .post("/boards")
         .send({
+          workspaceId,
           name: "Race Board",
           columns: [{ name: "Todo" }, { name: "Doing" }, { name: "Review" }],
         })
         .expect(201)
     ).body as BoardDto;
 
-    const c1 = await request(app.getHttpServer())
+    const c1 = await agent
       .post(`/boards/${board.id}/tasks`)
       .send({
         columnId: board.columns[0].id,
@@ -196,7 +204,7 @@ describe("Phase 1 Kanban API integration", () => {
       .expect(201);
     const taskOneId = c1.body.createdTaskId as string;
 
-    const c2 = await request(app.getHttpServer())
+    const c2 = await agent
       .post(`/boards/${board.id}/tasks`)
       .send({
         columnId: board.columns[0].id,
@@ -209,20 +217,16 @@ describe("Phase 1 Kanban API integration", () => {
     const sharedRevision = (c2.body.board as BoardDto).revision;
 
     const [resA, resB] = await Promise.all([
-      request(app.getHttpServer())
-        .post(`/tasks/${taskOneId}/move`)
-        .send({
-          targetColumnId: board.columns[1].id,
-          beforeTaskId: null,
-          expectedBoardRevision: sharedRevision,
-        }),
-      request(app.getHttpServer())
-        .post(`/tasks/${taskTwoId}/move`)
-        .send({
-          targetColumnId: board.columns[2].id,
-          beforeTaskId: null,
-          expectedBoardRevision: sharedRevision,
-        }),
+      agent.post(`/tasks/${taskOneId}/move`).send({
+        targetColumnId: board.columns[1].id,
+        beforeTaskId: null,
+        expectedBoardRevision: sharedRevision,
+      }),
+      agent.post(`/tasks/${taskTwoId}/move`).send({
+        targetColumnId: board.columns[2].id,
+        beforeTaskId: null,
+        expectedBoardRevision: sharedRevision,
+      }),
     ]);
 
     const statuses = [resA.status, resB.status].sort((a, b) => a - b);
@@ -232,9 +236,8 @@ describe("Phase 1 Kanban API integration", () => {
     expect(loser.body.latestRevision).toBe(sharedRevision + 1);
     expect(loser.body.board.revision).toBe(sharedRevision + 1);
 
-    const latest = (
-      await request(app.getHttpServer()).get(`/boards/${board.id}`).expect(200)
-    ).body as BoardDto;
+    const latest = (await agent.get(`/boards/${board.id}`).expect(200))
+      .body as BoardDto;
     const allIds = latest.columns.flatMap((c) => c.tasks.map((t) => t.id));
     expect(allIds.sort()).toEqual([taskOneId, taskTwoId].sort());
   });
@@ -242,6 +245,7 @@ describe("Phase 1 Kanban API integration", () => {
   test("idempotent import creates boards once even when submitted twice", async () => {
     const key = `import-test-${crypto.randomUUID()}`;
     const payload = {
+      workspaceId,
       idempotencyKey: key,
       boards: [
         {
@@ -262,7 +266,7 @@ describe("Phase 1 Kanban API integration", () => {
       ],
     };
 
-    const first = await request(app.getHttpServer())
+    const first = await agent
       .post("/boards/import")
       .send(payload)
       .expect(201);
@@ -270,7 +274,7 @@ describe("Phase 1 Kanban API integration", () => {
     expect(first.body.boards).toHaveLength(1);
     const createdId = first.body.boards[0].id as string;
 
-    const second = await request(app.getHttpServer())
+    const second = await agent
       .post("/boards/import")
       .send(payload)
       .expect(201);

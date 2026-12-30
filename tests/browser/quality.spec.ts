@@ -25,7 +25,7 @@ test("keyboard expansion reveals the first hidden card and collapse keeps focus 
   await expect(toggle).toBeInViewport({ ratio: 0.95 });
 });
 
-test("the left sidebar switches and creates boards and gives way to the phone picker", async ({
+test("the sidebar switches and creates boards on desktop and phone layouts", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -43,15 +43,15 @@ test("the left sidebar switches and creates boards and gives way to the phone pi
     "Next release",
   );
   await page.setViewportSize({ width: 375, height: 812 });
-  await expect(sidebar).toBeHidden();
-  await button(page, "Folio — Choose board").click();
-  await expect(button(page, "Next release")).toHaveAttribute(
-    "aria-current",
-    "page",
+  await expect(sidebar).toBeVisible();
+  await expect(sidebar.locator('[aria-current="page"]')).toContainText(
+    "Next release",
   );
+  await sidebar.getByRole("button", { name: "Marketing Plan" }).click();
+  await expect(page.locator("h1")).toHaveText("Marketing Plan");
 });
 
-test("desktop compact mode leaves the mobile header and board picker available", async ({
+test("desktop compact mode leaves the mobile header and sidebar available", async ({
   page,
 }) => {
   await button(page, "Hide navigation").click();
@@ -59,12 +59,11 @@ test("desktop compact mode leaves the mobile header and board picker available",
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(page.locator(".summary")).toBeVisible();
   await expect(page.locator(".eyebrow")).toBeVisible();
-  await button(page, "Folio — Choose board").click();
+  await button(page, "Show navigation").click();
   await button(page, "Marketing Plan").click();
   await expect(page.locator("h1")).toHaveText("Marketing Plan");
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(page.locator(".summary")).toBeHidden();
-  await button(page, "Show navigation").click();
+  await expect(page.locator(".summary")).toBeVisible();
   await expect(button(page, "Marketing Plan")).toHaveAttribute(
     "aria-current",
     "page",
@@ -132,11 +131,10 @@ for (const width of [320, 1280]) {
   });
 }
 
-test("Folio picker creates a project and board actions add a column", async ({
+test("the sidebar creates a project and board actions add a column", async ({
   page,
 }) => {
-  await button(page, "Folio — Choose board").click();
-  await button(page, "+ Create New Board").click();
+  await button(page, "+ New board").click();
   await page.getByLabel("Board name").fill("New project");
   await page.getByRole("textbox", { name: "Column 1" }).fill("Ideas");
   await button(page, "Create board").click();

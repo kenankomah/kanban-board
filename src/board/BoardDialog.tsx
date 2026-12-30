@@ -1,5 +1,4 @@
 import { BackupPanel } from "./BackupPanel";
-import { BoardList } from "./BoardList";
 import { Dialog } from "./Dialog";
 import { TaskDetails } from "./TaskDetails";
 import { BoardForm, TaskForm } from "./Forms";
@@ -9,7 +8,6 @@ import type { Complete, Open, View } from "./useBoardDialog";
 
 const titles = {
   backups: "Backups",
-  boards: "Boards",
   "board-actions": "Board actions",
   "create-board": "Add new board",
   "edit-board": "Edit board",
@@ -78,8 +76,6 @@ export function BoardDialog({
     switch (view.type) {
       case "backups":
         return <BackupPanel done={() => complete("Boards imported")} />;
-      case "boards":
-        return <BoardList open={open} />;
       case "create-board":
         return <BoardForm close={() => complete("Board created")} />;
       case "edit-board":

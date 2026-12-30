@@ -46,7 +46,6 @@ test("invalid edits and cancelled column removal do not mutate the board", async
 
 test("mobile navigation, creating a task and persistence", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
-  await button(page, "Folio — Choose board").click();
   await button(page, "Marketing Plan").click();
   await button(page, "Add new task").click();
   await page.getByLabel("Title").fill("Mobile task");

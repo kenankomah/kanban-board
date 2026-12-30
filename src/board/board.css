@@ -84,15 +84,6 @@
     padding-left: 38px;
     background: url(/folio.svg) no-repeat left center / 32px;
   }
-  .brand::after {
-    content: "";
-    border: solid var(--muted);
-    border-width: 0 1.5px 1.5px 0;
-    width: 6px;
-    height: 6px;
-    transform: translateY(-2px) rotate(45deg);
-    margin-left: 10px;
-  }
   .board-list button {
     width: 100%;
     text-align: left;
@@ -107,8 +98,7 @@
   }
   .board-list .create,
   .more:hover,
-  .icon:hover,
-  .brand:hover {
+  .icon:hover {
     color: var(--accent);
   }
   .sidebar {
@@ -474,15 +464,23 @@
     }
   }
   @media (max-width: 767px) {
-    .sidebar,
-    .toggle {
-      display: none;
+    .board-layout {
+      flex-direction: column;
+    }
+    .sidebar {
+      flex: none;
+      max-height: 36vh;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+      padding: 16px 14px;
     }
     .identity {
       width: auto;
       padding: 0;
+      gap: 8px;
     }
     header {
+      flex-wrap: wrap;
       padding-left: var(--gutter);
       min-height: 60px;
       gap: 4px;

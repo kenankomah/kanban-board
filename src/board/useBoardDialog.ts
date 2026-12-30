@@ -5,7 +5,6 @@ export type View =
   | {
       type:
         | "backups"
-        | "boards"
         | "board-actions"
         | "create-board"
         | "delete-board";

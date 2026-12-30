@@ -19,15 +19,7 @@ function BoardView() {
     <>
       <header>
         <div className="identity">
-          <button
-            className="brand"
-            aria-label="Folio — Choose board"
-            aria-haspopup="dialog"
-            title="Choose or create a board"
-            onClick={() => open({ type: "boards" })}
-          >
-            Folio
-          </button>
+          <span className="brand">Folio</span>
 
           <button
             className="icon toggle"
@@ -81,7 +73,7 @@ function BoardView() {
         </div>
       </header>
       <div className="board-layout">
-        {!compact && <BoardList open={open} sidebar />}
+        {!compact && <BoardList open={open} />}
         <main className={compact ? "compact" : undefined}>
           <div className="project">
             {board && (

@@ -910,3 +910,237 @@ export const askBoardResponseSchema = z.object({
   usage: aiUsageMetricsSchema,
 });
 export type AskBoardResponse = z.infer<typeof askBoardResponseSchema>;
+
+// --- Phase 8: AI Sprint Planner & Automated Summaries ---
+
+export const sprintProposalStatusSchema = z.enum([
+  "pending",
+  "applied",
+  "expired",
+  "rejected",
+]);
+export type SprintProposalStatusDto = z.infer<
+  typeof sprintProposalStatusSchema
+>;
+
+export const sprintProposalItemKindSchema = z.enum([
+  "create_task",
+  "move_task",
+  "update_priority",
+  "add_dependency",
+]);
+export type SprintProposalItemKindDto = z.infer<
+  typeof sprintProposalItemKindSchema
+>;
+
+export const sprintProposalDiffStateSchema = z.object({
+  columnId: z.string().optional(),
+  columnName: z.string().optional(),
+  title: z.string().optional(),
+  description: z.string().optional(),
+  priority: taskPrioritySchema.optional(),
+  subtasks: z.array(z.string()).optional(),
+  acceptanceCriteria: z.array(z.string()).optional(),
+  dependsOnRefs: z.array(z.string()).optional(),
+});
+export type SprintProposalDiffStateDto = z.infer<
+  typeof sprintProposalDiffStateSchema
+>;
+
+export const sprintProposalItemSchema = z.object({
+  itemId: z.string().min(1),
+  kind: sprintProposalItemKindSchema,
+  summary: z.string().min(1),
+  rationale: z.string().min(1),
+  taskId: z.string().min(1).optional(),
+  taskKey: z.string().min(1).optional(),
+  draftKey: z.string().min(1).optional(),
+  targetColumnId: z.string().min(1).optional(),
+  targetColumnName: z.string().min(1).optional(),
+  dependsOnRefs: z.array(z.string().min(1)).default([]),
+  inferred: z.boolean().default(false),
+  before: sprintProposalDiffStateSchema,
+  after: sprintProposalDiffStateSchema,
+});
+export type SprintProposalItemDto = z.infer<typeof sprintProposalItemSchema>;
+
+export const sprintProposalValidationSchema = z.object({
+  valid: z.boolean(),
+  errors: z.array(z.string()),
+  cycles: z.array(z.array(z.string())),
+  topologicalOrder: z.array(z.string()),
+});
+export type SprintProposalValidationDto = z.infer<
+  typeof sprintProposalValidationSchema
+>;
+
+export const sprintProposalScopeSchema = z.object({
+  maxNewTasks: z.number().int().min(0).max(10).default(3),
+  maxMoves: z.number().int().min(0).max(10).default(4),
+  includeDependencyLinks: z.boolean().default(true),
+  expiresInHours: z.number().int().min(1).max(168).default(24),
+});
+export type SprintProposalScopeDto = z.infer<typeof sprintProposalScopeSchema>;
+
+export const createSprintProposalInputSchema = z.object({
+  goal: z.string().trim().min(3).max(500),
+  scope: sprintProposalScopeSchema.partial().optional(),
+});
+export type CreateSprintProposalInput = z.infer<
+  typeof createSprintProposalInputSchema
+>;
+
+export const sprintProposalDtoSchema = z.object({
+  id: z.string().min(1),
+  workspaceId: z.string().min(1),
+  boardId: z.string().min(1),
+  createdByUserId: z.string().nullable(),
+  baseBoardRevision: z.number().int().min(1),
+  goal: z.string(),
+  scope: sprintProposalScopeSchema,
+  status: sprintProposalStatusSchema,
+  items: z.array(sprintProposalItemSchema),
+  validation: sprintProposalValidationSchema,
+  appliedItemIds: z.array(z.string()),
+  expiresAt: z.string().min(1),
+  appliedAt: z.string().nullable(),
+  appliedBoardRevision: z.number().int().nullable(),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1),
+});
+export type SprintProposalDto = z.infer<typeof sprintProposalDtoSchema>;
+
+export const validateSprintProposalSubsetInputSchema = z.object({
+  approvedItemIds: z.array(z.string().min(1)),
+});
+export type ValidateSprintProposalSubsetInput = z.infer<
+  typeof validateSprintProposalSubsetInputSchema
+>;
+
+export const validateSprintProposalSubsetResponseSchema = z.object({
+  proposalId: z.string().min(1),
+  boardRevision: z.number().int().min(1),
+  staleRevision: z.boolean(),
+  expired: z.boolean(),
+  validation: sprintProposalValidationSchema,
+});
+export type ValidateSprintProposalSubsetResponse = z.infer<
+  typeof validateSprintProposalSubsetResponseSchema
+>;
+
+export const applySprintProposalInputSchema = z.object({
+  approvedItemIds: z.array(z.string().min(1)).min(1),
+  expectedBoardRevision: z.number().int().min(1).optional(),
+});
+export type ApplySprintProposalInput = z.infer<
+  typeof applySprintProposalInputSchema
+>;
+
+export const applySprintProposalResponseSchema = z.object({
+  proposal: sprintProposalDtoSchema,
+  board: boardDtoSchema,
+  createdTaskIds: z.array(z.string()),
+});
+export type ApplySprintProposalResponse = z.infer<
+  typeof applySprintProposalResponseSchema
+>;
+
+export const boardSummaryKindSchema = z.enum(["standup", "weekly"]);
+export type BoardSummaryKindDto = z.infer<typeof boardSummaryKindSchema>;
+
+export const generateBoardSummaryInputSchema = z.object({
+  kind: boardSummaryKindSchema,
+});
+export type GenerateBoardSummaryInput = z.infer<
+  typeof generateBoardSummaryInputSchema
+>;
+
+export const stateDurationMetricSchema = z.object({
+  category: workflowCategorySchema,
+  taskCount: z.number().int().min(0),
+  avgHoursInState: z.number().min(0),
+  maxHoursInState: z.number().min(0),
+});
+export type StateDurationMetricDto = z.infer<typeof stateDurationMetricSchema>;
+
+export const stalledTaskMetricSchema = z.object({
+  taskId: z.string().min(1),
+  taskKey: z.string().min(1),
+  title: z.string().min(1),
+  columnName: z.string().min(1),
+  columnCategory: workflowCategorySchema,
+  hoursInState: z.number().min(0),
+  url: z.string().min(1),
+});
+export type StalledTaskMetricDto = z.infer<typeof stalledTaskMetricSchema>;
+
+export const boardSummaryMetricsSchema = z.object({
+  totalTasks: z.number().int().min(0),
+  columnCounts: z.array(
+    z.object({
+      columnId: z.string().min(1),
+      name: z.string().min(1),
+      category: workflowCategorySchema,
+      count: z.number().int().min(0),
+    }),
+  ),
+  completedInPeriod: z.number().int().min(0),
+  createdInPeriod: z.number().int().min(0),
+  movedToReviewInPeriod: z.number().int().min(0),
+  inProgressCount: z.number().int().min(0),
+  inReviewCount: z.number().int().min(0),
+  blockedCount: z.number().int().min(0),
+  humanActivityCount: z.number().int().min(0),
+  agentActivityCount: z.number().int().min(0),
+  stateDurations: z.array(stateDurationMetricSchema),
+  longestStalledTasks: z.array(stalledTaskMetricSchema),
+});
+export type BoardSummaryMetricsDto = z.infer<typeof boardSummaryMetricsSchema>;
+
+export const boardSummaryDtoSchema = z.object({
+  id: z.string().min(1),
+  workspaceId: z.string().min(1),
+  boardId: z.string().min(1),
+  createdByUserId: z.string().nullable(),
+  kind: boardSummaryKindSchema,
+  trigger: z.enum(["on_demand", "scheduled"]),
+  periodStart: z.string().min(1),
+  periodEnd: z.string().min(1),
+  boardRevision: z.number().int().min(1),
+  metrics: boardSummaryMetricsSchema,
+  narrative: z.string(),
+  citations: z.array(taskCitationSchema),
+  createdAt: z.string().min(1),
+});
+export type BoardSummaryDto = z.infer<typeof boardSummaryDtoSchema>;
+
+export const summaryScheduleDtoSchema = z.object({
+  boardId: z.string().min(1),
+  standupEnabled: z.boolean(),
+  weeklyEnabled: z.boolean(),
+  standupHourUtc: z.number().int().min(0).max(23),
+  weeklyDayUtc: z.number().int().min(0).max(6),
+  weeklyHourUtc: z.number().int().min(0).max(23),
+  lastStandupAt: z.string().nullable(),
+  lastWeeklyAt: z.string().nullable(),
+});
+export type SummaryScheduleDto = z.infer<typeof summaryScheduleDtoSchema>;
+
+export const updateSummaryScheduleInputSchema = z.object({
+  standupEnabled: z.boolean().optional(),
+  weeklyEnabled: z.boolean().optional(),
+  standupHourUtc: z.number().int().min(0).max(23).optional(),
+  weeklyDayUtc: z.number().int().min(0).max(6).optional(),
+  weeklyHourUtc: z.number().int().min(0).max(23).optional(),
+});
+export type UpdateSummaryScheduleInput = z.infer<
+  typeof updateSummaryScheduleInputSchema
+>;
+
+export const boardSummariesResponseSchema = z.object({
+  summaries: z.array(boardSummaryDtoSchema),
+  schedule: summaryScheduleDtoSchema,
+});
+export type BoardSummariesResponse = z.infer<
+  typeof boardSummariesResponseSchema
+>;

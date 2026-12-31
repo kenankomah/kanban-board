@@ -3,10 +3,13 @@ import {
   activityListResponseSchema,
   agentTokenDtoSchema,
   aiRunsListResponseSchema,
+  applySprintProposalResponseSchema,
   askBoardResponseSchema,
   authSessionResponseSchema,
   boardDtoSchema,
   boardsListResponseSchema,
+  boardSummariesResponseSchema,
+  boardSummaryDtoSchema,
   briefProposalResponseSchema,
   commitBriefBoardResponseSchema,
   conflictErrorSchema,
@@ -19,8 +22,11 @@ import {
   memberDtoSchema,
   refineTaskResponseSchema,
   searchKnowledgeResponseSchema,
+  sprintProposalDtoSchema,
+  summaryScheduleDtoSchema,
   taskCommentDtoSchema,
   validateBriefDraftResponseSchema,
+  validateSprintProposalSubsetResponseSchema,
   workspaceSummaryDtoSchema,
   type AcceptInvitationInput,
   type AcceptInvitationResponse,
@@ -28,11 +34,15 @@ import {
   type AddTaskCommentInput,
   type AgentTokenDto,
   type AiRunsListResponse,
+  type ApplySprintProposalInput,
+  type ApplySprintProposalResponse,
   type AskBoardInput,
   type AskBoardResponse,
   type AuthSessionResponse,
   type BoardDto,
   type BoardsListResponse,
+  type BoardSummariesResponse,
+  type BoardSummaryDto,
   type BriefProposalInput,
   type BriefProposalResponse,
   type CommitBriefBoardInput,
@@ -43,9 +53,11 @@ import {
   type CreateDocumentInput,
   type CreateInvitationInput,
   type CreateInvitationResponse,
+  type CreateSprintProposalInput,
   type CreateTaskInput,
   type CreateWorkspaceInput,
   type DocumentDto,
+  type GenerateBoardSummaryInput,
   type ImportBoardsInput,
   type ImportBoardsResponse,
   type IndexDocumentResponse,
@@ -58,11 +70,16 @@ import {
   type RegisterInput,
   type SearchKnowledgeInput,
   type SearchKnowledgeResponse,
+  type SprintProposalDto,
+  type SummaryScheduleDto,
   type TaskCommentDto,
   type ToggleSubtaskInput,
   type UpdateBoardInput,
   type UpdateDocumentInput,
   type UpdateMemberRoleInput,
+  type UpdateSummaryScheduleInput,
+  type ValidateSprintProposalSubsetInput,
+  type ValidateSprintProposalSubsetResponse,
   type UpdateTaskInput,
   type ValidateBriefDraftInput,
   type ValidateBriefDraftResponse,
@@ -570,6 +587,90 @@ export class KanbanApiClient {
       `/boards/${encodeURIComponent(boardId)}/ask`,
       { method: "POST", body: JSON.stringify(input) },
       askBoardResponseSchema,
+    );
+  }
+
+  listSprintProposals(boardId: string): Promise<SprintProposalDto[]> {
+    return this.request(
+      `/boards/${encodeURIComponent(boardId)}/sprint-proposals`,
+      { method: "GET" },
+      z.array(sprintProposalDtoSchema),
+    );
+  }
+
+  createSprintProposal(
+    boardId: string,
+    input: CreateSprintProposalInput,
+  ): Promise<SprintProposalDto> {
+    return this.request(
+      `/boards/${encodeURIComponent(boardId)}/sprint-proposals`,
+      { method: "POST", body: JSON.stringify(input) },
+      sprintProposalDtoSchema,
+    );
+  }
+
+  validateSprintProposalSubset(
+    boardId: string,
+    proposalId: string,
+    input: ValidateSprintProposalSubsetInput,
+  ): Promise<ValidateSprintProposalSubsetResponse> {
+    return this.request(
+      `/boards/${encodeURIComponent(boardId)}/sprint-proposals/${encodeURIComponent(proposalId)}/validate`,
+      { method: "POST", body: JSON.stringify(input) },
+      validateSprintProposalSubsetResponseSchema,
+    );
+  }
+
+  applySprintProposal(
+    boardId: string,
+    proposalId: string,
+    input: ApplySprintProposalInput,
+  ): Promise<ApplySprintProposalResponse> {
+    return this.request(
+      `/boards/${encodeURIComponent(boardId)}/sprint-proposals/${encodeURIComponent(proposalId)}/apply`,
+      { method: "POST", body: JSON.stringify(input) },
+      applySprintProposalResponseSchema,
+    );
+  }
+
+  rejectSprintProposal(
+    boardId: string,
+    proposalId: string,
+  ): Promise<SprintProposalDto> {
+    return this.request(
+      `/boards/${encodeURIComponent(boardId)}/sprint-proposals/${encodeURIComponent(proposalId)}/reject`,
+      { method: "POST" },
+      sprintProposalDtoSchema,
+    );
+  }
+
+  listBoardSummaries(boardId: string): Promise<BoardSummariesResponse> {
+    return this.request(
+      `/boards/${encodeURIComponent(boardId)}/summaries`,
+      { method: "GET" },
+      boardSummariesResponseSchema,
+    );
+  }
+
+  generateBoardSummary(
+    boardId: string,
+    input: GenerateBoardSummaryInput,
+  ): Promise<BoardSummaryDto> {
+    return this.request(
+      `/boards/${encodeURIComponent(boardId)}/summaries/generate`,
+      { method: "POST", body: JSON.stringify(input) },
+      boardSummaryDtoSchema,
+    );
+  }
+
+  updateSummarySchedule(
+    boardId: string,
+    input: UpdateSummaryScheduleInput,
+  ): Promise<SummaryScheduleDto> {
+    return this.request(
+      `/boards/${encodeURIComponent(boardId)}/summaries/schedule`,
+      { method: "PATCH", body: JSON.stringify(input) },
+      summaryScheduleDtoSchema,
     );
   }
 

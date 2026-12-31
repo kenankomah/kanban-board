@@ -3,6 +3,10 @@ import { AskBoardPanel } from "./AskBoardPanel";
 import { BackupPanel } from "./BackupPanel";
 import { BriefImportPanel } from "./BriefImportPanel";
 import { Dialog } from "./Dialog";
+import {
+  SprintPlannerPanel,
+  type ActiveSprintPreview,
+} from "./SprintPlannerPanel";
 import { TaskDetails } from "./TaskDetails";
 import { WorkspacePanel } from "./WorkspacePanel";
 import { BoardForm, TaskForm } from "./Forms";
@@ -23,6 +27,7 @@ const titles = {
   "create-task": "Add new task",
   "edit-task": "Edit task",
   "delete-task": "Delete task",
+  "sprint-planner": "Sprint planner & summaries",
   "view-task": "View task",
   "workspace-access": "Workspace & access",
 } satisfies Record<View["type"], string>;
@@ -75,12 +80,16 @@ export function BoardDialog({
   complete,
   onToggleFilters,
   webMcpStatus,
+  activePreview,
+  onSetPreview,
 }: {
   view: View;
   open: Open;
   complete: Complete;
   onToggleFilters?: () => void;
   webMcpStatus?: WebMcpStatus;
+  activePreview?: ActiveSprintPreview | null;
+  onSetPreview?: (next: ActiveSprintPreview | null) => void;
 }) {
   const { board, auth, canWrite, canDeleteBoard } = useWorkspace();
   const store = useWorkspaceActions();
@@ -94,6 +103,19 @@ export function BoardDialog({
         return <WorkspacePanel close={close} />;
       case "ask-board":
         return board && <AskBoardPanel board={board} open={open} />;
+      case "sprint-planner":
+        return (
+          board && (
+            <SprintPlannerPanel
+              board={board}
+              open={open}
+              complete={complete}
+              close={close}
+              activePreview={activePreview ?? null}
+              onSetPreview={(next) => onSetPreview?.(next)}
+            />
+          )
+        );
       case "board-activity":
         return board && <ActivityPanel board={board} />;
       case "backups":
@@ -155,6 +177,12 @@ export function BoardDialog({
             )}
             {auth?.status === "authenticated" && board && (
               <>
+                <button
+                  className="secondary"
+                  onClick={() => open({ type: "sprint-planner" })}
+                >
+                  Sprint planner &amp; summaries
+                </button>
                 <button
                   className="secondary"
                   onClick={() => open({ type: "ask-board" })}

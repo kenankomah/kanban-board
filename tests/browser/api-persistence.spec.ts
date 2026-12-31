@@ -669,6 +669,7 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
         "highlight_tasks",
         "open_task",
         "get_current_selection",
+        "preview_board_changes",
       ]);
 
     const taskKey = await webMcpCard.locator(".reference").innerText();
@@ -693,6 +694,40 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     ).toBeVisible();
     await page.keyboard.press("Escape");
 
+    // Trigger non-destructive sprint preview via WebMCP preview_board_changes and clear it
+    const previewRes = (await page.evaluate(() =>
+      (
+        window as unknown as {
+          __apiWebMcp?: {
+            exec: (
+              name: string,
+              input?: Record<string, unknown>,
+            ) => Promise<unknown>;
+          };
+        }
+      ).__apiWebMcp?.exec("preview_board_changes", {
+        goal: "WebMCP preview sprint",
+      }),
+    )) as { ok: boolean; previewActive: boolean };
+    expect(previewRes.ok).toBe(true);
+    expect(previewRes.previewActive).toBe(true);
+    await expect(page.locator(".sprint-preview-banner")).toBeVisible();
+    await expect(page.locator(".card-preview").first()).toBeVisible();
+
+    await page.evaluate(() =>
+      (
+        window as unknown as {
+          __apiWebMcp?: {
+            exec: (
+              name: string,
+              input?: Record<string, unknown>,
+            ) => Promise<unknown>;
+          };
+        }
+      ).__apiWebMcp?.exec("preview_board_changes", { clear: true }),
+    );
+    await expect(page.locator(".sprint-preview-banner")).toHaveCount(0);
+
     // Signing out unmounts BoardView and unregisters all board tools via AbortSignal
     await button(page, "Sign out").click();
     await expect(
@@ -707,5 +742,88 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
         ),
       )
       .toEqual([]);
+  });
+
+  test("Phase 8: previews dashed sprint proposal cards with per-item rejection, applies approved subset transactionally, and generates deterministic summaries with task links", async ({
+    page,
+  }) => {
+    const tag = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    await registerUser(page, {
+      name: "Sprint Lead",
+      email: `p8-${tag}@e2e.local`,
+      password: "password-1234",
+    });
+
+    await button(page, "+ New board").click();
+    await page.getByLabel("Board name", { exact: true }).fill(`Sprint ${tag}`);
+    await page.getByLabel("Column 1", { exact: true }).fill("Todo");
+    await button(page, "Create board").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      `Sprint ${tag}`,
+    );
+
+    // 1. Generate a revisioned sprint proposal and preview dashed cards on the board
+    await button(page, "Sprint planner and summaries").click();
+    await page
+      .getByLabel("Sprint goal")
+      .fill("Launch automated billing reconciliation");
+    await button(page, "Generate sprint plan").click();
+    await expect(page.getByText(/Topological order verified/i)).toBeVisible();
+
+    await button(page, "Preview on board").click();
+    await expect(page.locator(".sprint-preview-banner")).toBeVisible();
+    await expect(page.locator(".card-preview")).toHaveCount(3);
+
+    // 2. Reject the first proposed card directly on the board -> breaks draft-2 dependency & blocks Apply
+    await page
+      .locator(".card-preview")
+      .first()
+      .getByRole("button", { name: /Reject/i })
+      .click();
+    await expect(
+      page.locator(".sprint-preview-banner .validation-alert"),
+    ).toContainText(/draft-1/i);
+    await expect(
+      page
+        .locator(".sprint-preview-banner")
+        .getByRole("button", { name: /Apply approved/i }),
+    ).toBeDisabled();
+
+    // 3. Open Review diff -> re-enable draft-1 and uncheck draft-3 -> validation clears -> Apply approved (2)
+    await page
+      .locator(".sprint-preview-banner")
+      .getByRole("button", { name: "Review diff" })
+      .click();
+    const checkboxes = page.locator(".proposal-item input[type='checkbox']");
+    await checkboxes.nth(0).check();
+    await checkboxes.nth(2).uncheck();
+    await expect(page.getByText(/Topological order verified/i)).toBeVisible();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /Apply approved \(2\)/i })
+      .click();
+
+    await expect(page.locator(".sprint-preview-banner")).toHaveCount(0);
+    await expect(page.locator(".card")).toHaveCount(2);
+
+    // Confirm applied cards survive full reload
+    await page.reload();
+    await expect(page.locator(".workspace:not([inert])")).toBeVisible();
+    await expect(page.locator(".card")).toHaveCount(2);
+
+    // 4. Generate deterministic stand-up summary & jump to a cited card
+    await button(page, "Sprint planner and summaries").click();
+    await page.getByRole("tab", { name: /Summaries/i }).click();
+    await button(page, "Generate stand-up (24h)").click();
+    await expect(page.locator(".summary-card")).toBeVisible();
+    await expect(page.locator(".summary-card")).toContainText("2 total tasks");
+    await expect(page.locator(".summary-card")).toContainText(
+      "Deterministic time in state",
+    );
+
+    // Click a linked task citation -> opens View task dialog
+    await page.locator(".summary-card .citation-link").first().click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByText(/Acceptance criteria/i)).toBeVisible();
   });
 });

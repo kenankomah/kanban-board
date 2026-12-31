@@ -1,6 +1,7 @@
 "use client";
 import { useColumnPages } from "./useColumnPages";
 import { useCallback, useMemo, useState } from "react";
+import { validateSprintProposal } from "../../shared/sprint-planner";
 import {
   computeFilteredBoard,
   EMPTY_BOARD_FILTER,
@@ -10,6 +11,10 @@ import {
 import { BoardFilterBar } from "./BoardFilterBar";
 import { BoardList } from "./BoardList";
 import { BoardDialog } from "./BoardDialog";
+import {
+  boardToPlannerSnapshot,
+  type ActiveSprintPreview,
+} from "./SprintPlannerPanel";
 import { taskElementId, useBoardDialog } from "./useBoardDialog";
 import {
   useWorkspace,
@@ -38,6 +43,10 @@ function BoardView() {
     filterBarOpen: false,
     highlightedTaskIds: [],
   });
+  const [sprintPreview, setSprintPreview] =
+    useState<ActiveSprintPreview | null>(null);
+  const [applyingPreview, setApplyingPreview] = useState(false);
+  const [previewError, setPreviewError] = useState("");
 
   const activeBoardId = board?.id ?? null;
   const isSameBoard = uiState.boardId === activeBoardId;
@@ -47,6 +56,31 @@ function BoardView() {
     () => (isSameBoard ? uiState.highlightedTaskIds : []),
     [isSameBoard, uiState.highlightedTaskIds],
   );
+
+  const activePreview =
+    sprintPreview && board && sprintPreview.boardId === board.id
+      ? sprintPreview
+      : null;
+
+  const approvedPreviewItems = useMemo(() => {
+    if (!activePreview) return [];
+    const approvedSet = new Set(activePreview.approvedItemIds);
+    return activePreview.proposal.items.filter((item) =>
+      approvedSet.has(item.itemId),
+    );
+  }, [activePreview]);
+
+  const previewValidation = useMemo(() => {
+    if (!activePreview || !board) return null;
+    return validateSprintProposal(
+      activePreview.proposal.items,
+      boardToPlannerSnapshot(board),
+      {
+        approvedItemIds: activePreview.approvedItemIds,
+        forbidDoneMoves: true,
+      },
+    );
+  }, [activePreview, board]);
 
   const setFilter = useCallback(
     (next: BoardFilter) => {
@@ -109,6 +143,51 @@ function BoardView() {
     Boolean(board) &&
     (filterBarOpen || hasActiveFilter(filter) || highlightedTaskIds.length > 0);
 
+  const handleRejectPreviewItem = useCallback((itemId: string) => {
+    setPreviewError("");
+    setSprintPreview((prev) =>
+      prev
+        ? {
+            ...prev,
+            approvedItemIds: prev.approvedItemIds.filter((id) => id !== itemId),
+          }
+        : null,
+    );
+  }, []);
+
+  async function handleApplyActivePreview() {
+    if (!store.apiClient || !board || !activePreview) return;
+    setPreviewError("");
+    setApplyingPreview(true);
+    try {
+      const res = await store.apiClient.applySprintProposal(
+        board.id,
+        activePreview.proposal.id,
+        {
+          approvedItemIds: activePreview.approvedItemIds,
+          expectedBoardRevision: activePreview.proposal.baseBoardRevision,
+        },
+      );
+      store.syncBoardFromServer?.(res.board, { select: true });
+      setSprintPreview(null);
+      complete(
+        `Applied ${res.proposal.appliedItemIds.length} sprint proposal changes`,
+      );
+    } catch (err) {
+      setPreviewError(
+        err instanceof Error
+          ? err.message
+          : "Could not apply sprint proposal.",
+      );
+    } finally {
+      setApplyingPreview(false);
+    }
+  }
+
+  const canPreviewChanges = Boolean(
+    store.apiClient && auth?.status === "authenticated" && canWrite,
+  );
+
   const webMcpStatus = useWebMcpBoardTools(board?.id, {
     getBoard: () => board,
     getFilter: () => filter,
@@ -129,6 +208,52 @@ function BoardView() {
           ?.scrollIntoView({ block: "nearest", inline: "nearest" });
       });
     },
+    previewBoardChanges: canPreviewChanges
+      ? async ({ goal, clear }) => {
+          if (clear) {
+            setSprintPreview(null);
+            setPreviewError("");
+            return { ok: true, previewActive: false };
+          }
+          if (!store.apiClient || !board) {
+            return {
+              ok: false,
+              previewActive: false,
+              error: "No active server-backed board is open.",
+            };
+          }
+          const trimmedGoal =
+            goal?.trim() || `Organize next sprint for ${board.name}`;
+          try {
+            const proposal = await store.apiClient.createSprintProposal(
+              board.id,
+              { goal: trimmedGoal },
+            );
+            const allIds = proposal.items.map((i) => i.itemId);
+            setSprintPreview({
+              boardId: board.id,
+              proposal,
+              approvedItemIds: allIds,
+            });
+            setPreviewError("");
+            return {
+              ok: true,
+              previewActive: true,
+              proposalId: proposal.id,
+              proposedItemCount: proposal.items.length,
+            };
+          } catch (err) {
+            return {
+              ok: false,
+              previewActive: false,
+              error:
+                err instanceof Error
+                  ? err.message
+                  : "Could not generate sprint preview.",
+            };
+          }
+        }
+      : undefined,
   });
 
   return (
@@ -179,6 +304,13 @@ function BoardView() {
           </button>
           {board && auth?.status === "authenticated" && (
             <>
+              <button
+                className="secondary"
+                aria-label="Sprint planner and summaries"
+                onClick={() => open({ type: "sprint-planner" })}
+              >
+                Plan
+              </button>
               <button
                 className="secondary"
                 aria-label="Ask this board"
@@ -247,6 +379,62 @@ function BoardView() {
               </p>
             )}
           </div>
+          {board && activePreview && (
+            <section
+              className="sprint-preview-banner"
+              aria-label="Sprint proposal preview"
+            >
+              <div className="sprint-preview-info">
+                <strong>Sprint preview: {activePreview.proposal.goal}</strong>
+                <span className="hint">
+                  {activePreview.approvedItemIds.length} of{" "}
+                  {activePreview.proposal.items.length} changes selected · base
+                  rev {activePreview.proposal.baseBoardRevision}
+                </span>
+                {previewValidation && !previewValidation.valid && (
+                  <p role="alert" className="validation-alert">
+                    {previewValidation.errors[0]}
+                  </p>
+                )}
+                {previewError && <p role="alert">{previewError}</p>}
+              </div>
+              <div className="sprint-preview-actions">
+                <button
+                  type="button"
+                  className="secondary filter-btn"
+                  onClick={() => open({ type: "sprint-planner" })}
+                >
+                  Review diff
+                </button>
+                {canWrite && (
+                  <button
+                    type="button"
+                    className="primary filter-btn"
+                    disabled={
+                      applyingPreview ||
+                      activePreview.approvedItemIds.length === 0 ||
+                      !previewValidation?.valid
+                    }
+                    onClick={() => void handleApplyActivePreview()}
+                  >
+                    {applyingPreview
+                      ? "Applying…"
+                      : `Apply approved (${activePreview.approvedItemIds.length})`}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="secondary filter-btn"
+                  onClick={() => {
+                    setSprintPreview(null);
+                    setPreviewError("");
+                  }}
+                >
+                  Discard preview
+                </button>
+              </div>
+            </section>
+          )}
           {board && showFilterBar && filtered && (
             <BoardFilterBar
               board={board}
@@ -268,6 +456,8 @@ function BoardView() {
               open={open}
               visibleTaskIds={filtered?.active ? filtered.matchedTaskIds : null}
               highlightedTaskIds={highlightedSet}
+              previewItems={approvedPreviewItems}
+              onRejectPreviewItem={handleRejectPreviewItem}
             />
           ) : (
             <div className="empty">
@@ -315,6 +505,11 @@ function BoardView() {
           open={open}
           onToggleFilters={() => setFilterBarOpen(!showFilterBar)}
           webMcpStatus={webMcpStatus}
+          activePreview={activePreview}
+          onSetPreview={(next) => {
+            setPreviewError("");
+            setSprintPreview(next);
+          }}
         />
       )}
     </>

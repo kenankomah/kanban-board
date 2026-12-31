@@ -48,6 +48,18 @@ enum DocumentSourceType {
   NOTES
 }
 
+enum SprintProposalStatus {
+  PENDING
+  APPLIED
+  EXPIRED
+  REJECTED
+}
+
+enum BoardSummaryKind {
+  STANDUP
+  WEEKLY
+}
+
 model User {
   id              String          @id @default(cuid())
   email           String          @unique
@@ -63,6 +75,8 @@ model User {
   agentTokens     AgentToken[]
   taskComments    TaskComment[]
   documents       Document[]
+  sprintProposals SprintProposal[]
+  boardSummaries  BoardSummary[]
 }
 
 model Session {
@@ -89,9 +103,12 @@ model Workspace {
   memberships    Membership[]
   invitations    Invitation[]
   activityEvents ActivityEvent[]
-  aiRuns         AiRun[]
-  agentTokens    AgentToken[]
-  documents      Document[]
+  aiRuns          AiRun[]
+  agentTokens     AgentToken[]
+  documents       Document[]
+  sprintProposals SprintProposal[]
+  boardSummaries  BoardSummary[]
+  summarySchedules SummarySchedule[]
 }
 
 model Membership {
@@ -167,6 +184,9 @@ model Board {
   activityEvents   ActivityEvent[]
   aiRuns           AiRun[]
   documents        Document[]
+  sprintProposals  SprintProposal[]
+  boardSummaries   BoardSummary[]
+  summarySchedule  SummarySchedule?
 
   @@index([workspaceId, position])
 }
@@ -388,4 +408,70 @@ model DocumentChunk {
   @@index([workspaceId, boardId, visibility])
   @@index([documentId, position])
   @@index([contentHash, embeddingModel])
+}
+
+model SprintProposal {
+  id                   String               @id @default(cuid())
+  workspaceId          String
+  workspace            Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  boardId              String
+  board                Board                @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  createdByUserId      String?
+  createdBy            User?                @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  baseBoardRevision    Int
+  goal                 String
+  scope                Json
+  status               SprintProposalStatus @default(PENDING)
+  items                Json
+  validation           Json
+  appliedItemIds       String[]             @default([])
+  expiresAt            DateTime
+  appliedAt            DateTime?
+  appliedBoardRevision Int?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  @@index([boardId, createdAt])
+  @@index([workspaceId, status])
+}
+
+model BoardSummary {
+  id              String           @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  boardId         String
+  board           Board            @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  createdByUserId String?
+  createdBy       User?            @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  kind            BoardSummaryKind
+  trigger         String           @default("on_demand")
+  periodStart     DateTime
+  periodEnd       DateTime
+  boardRevision   Int
+  metrics         Json
+  narrative       String
+  citations       Json
+  createdAt       DateTime         @default(now())
+
+  @@index([boardId, kind, createdAt])
+  @@index([workspaceId, createdAt])
+}
+
+model SummarySchedule {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  boardId        String    @unique
+  board          Board     @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  standupEnabled Boolean   @default(false)
+  weeklyEnabled  Boolean   @default(false)
+  standupHourUtc Int       @default(9)
+  weeklyDayUtc   Int       @default(1)
+  weeklyHourUtc  Int       @default(9)
+  lastStandupAt  DateTime?
+  lastWeeklyAt   DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([standupEnabled, weeklyEnabled])
 }

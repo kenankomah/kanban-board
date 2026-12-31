@@ -233,6 +233,16 @@ export type BoardWebMcpBindings = {
   mode: StoreMode;
   canWrite: boolean;
   onHighlightScroll?: (taskId: string) => void;
+  previewBoardChanges?: (input: {
+    goal?: string;
+    clear?: boolean;
+  }) => Promise<{
+    ok: boolean;
+    previewActive: boolean;
+    proposalId?: string;
+    proposedItemCount?: number;
+    error?: string;
+  }>;
 };
 
 function asPlainObject(value: unknown): Record<string, unknown> {
@@ -257,7 +267,7 @@ function asStringArray(value: unknown): string[] {
 export function createBoardWebMcpTools(
   bindings: BoardWebMcpBindings,
 ): WebMcpToolDefinition[] {
-  return [
+  const tools: WebMcpToolDefinition[] = [
     {
       name: "filter_board",
       description:
@@ -615,6 +625,43 @@ export function createBoardWebMcpTools(
       },
     },
   ];
+
+  if (bindings.previewBoardChanges) {
+    tools.push({
+      name: "preview_board_changes",
+      description:
+        "Generates and previews non-destructive dashed-outline sprint proposal changes on the active board for human review, or clears an active preview. Never applies changes automatically.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          goal: {
+            type: "string",
+            description:
+              "Sprint planning goal used to generate a reviewable proposal preview.",
+          },
+          clear: {
+            type: "boolean",
+            description: "When true, dismiss any active sprint change preview.",
+          },
+        },
+      },
+      annotations: {
+        idempotentHint: true,
+      },
+      async execute(rawInput, context) {
+        if (context?.signal?.aborted) {
+          return { ok: false, previewActive: false, error: "Execution aborted." };
+        }
+        const input = asPlainObject(rawInput);
+        return await bindings.previewBoardChanges!({
+          goal: asOptionalString(input.goal),
+          clear: asOptionalBoolean(input.clear),
+        });
+      },
+    });
+  }
+
+  return tools;
 }
 
 export function registerBoardWebMcpTools(
@@ -671,6 +718,8 @@ export function useWebMcpBoardTools(
     registeredTools: [],
   });
 
+  const hasPreviewChanges = Boolean(bindings.previewBoardChanges);
+
   useEffect(() => {
     const detected: DetectedWebMcpHost | null = customHost
       ? { kind: "custom", host: customHost }
@@ -700,6 +749,16 @@ export function useWebMcpBoardTools(
       },
       onHighlightScroll: (taskId) =>
         bindingsRef.current.onHighlightScroll?.(taskId),
+      previewBoardChanges: hasPreviewChanges
+        ? (input) =>
+            bindingsRef.current.previewBoardChanges
+              ? bindingsRef.current.previewBoardChanges(input)
+              : Promise.resolve({
+                  ok: false,
+                  previewActive: false,
+                  error: "Sprint preview is unavailable.",
+                })
+        : undefined,
     };
 
     const tools = createBoardWebMcpTools(proxyBindings);
@@ -719,7 +778,7 @@ export function useWebMcpBoardTools(
       active = false;
       cleanup();
     };
-  }, [boardId, customHost]);
+  }, [boardId, customHost, hasPreviewChanges]);
 
   return boardId ? status : { available: false, hostKind: null, registeredTools: [] };
 }

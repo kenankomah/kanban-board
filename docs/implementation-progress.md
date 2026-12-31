@@ -334,3 +334,49 @@
 - **Remaining issues and next phase**:
   - Firefox and WebKit Playwright suites not run locally.
   - Next phase: **Phase 8 — AI sprint planner and automated summaries** (stored revisioned `SprintProposal` with cycle detection & topological sort, dashed-outline preview cards with per-item rejection, `preview_board_changes` WebMCP tool hook-in, and SQL-computed stand-up/weekly summaries).
+
+### Phase 8 — AI sprint planner and automated summaries
+- **Outcome and user-visible changes**:
+  - Added versioned PostgreSQL tables `SprintProposal` (`SprintProposalStatus`: `PENDING`, `APPLIED`, `EXPIRED`, `REJECTED`), `BoardSummary` (`BoardSummaryKind`: `STANDUP`, `WEEKLY`), and `SummarySchedule` (`api/prisma/migrations/20261231005000_phase8_sprint_planner_summaries/migration.sql`).
+  - Implemented shared pure graph validation (`shared/sprint-planner.ts`: `validateSprintProposal`) with 3-color DFS cycle detection across combined existing + proposed dependencies, deterministic Kahn's topological sort, per-item rejection subset revalidation, and `DONE`-column guardrails.
+  - Added NestJS `PlannerModule` (`api/src/planner/planner.service.ts`, `planner.controller.ts`, `summary-scheduler.service.ts`, `planner.module.ts`):
+    - **Revisioned Sprint Proposals**: `GET/POST /boards/:boardId/sprint-proposals`, `POST .../validate`, `POST .../apply`, and `POST .../reject`. Proposals store `baseBoardRevision`, scope, 24h expiry, before/after diffs (`create_task`, `move_task`, `update_priority`, `add_dependency`), and `AiRun` telemetry (`operation: "sprint_proposal"`). Applying revalidates the approved subset and atomically bumps `Board.revision` inside **one single `prisma.$transaction`** (rejecting stale revisions or expired proposals with `409 Conflict`, invalid subsets/cycles with `400`, viewer/unauthorized calls with `403`/`404`, and agent `DONE` moves with `403`), records persisted `ActivityEvent` (`sprint.proposal_applied`), and emits Socket.IO real-time updates after commit.
+    - **Deterministic Stand-Up & Weekly Summaries**: `GET /boards/:boardId/summaries`, `POST /boards/:boardId/summaries/generate`, and `PATCH /boards/:boardId/summaries/schedule`. Computes all counts (column counts, completed/created/moved-to-review in window, in-progress, blocked, human vs agent activity) and workflow-category state durations (`avgHoursInState`, `maxHoursInState`, `longestStalledTasks`) deterministically in SQL/code from PostgreSQL `Task`, `TaskDependency`, and `ActivityEvent` tables, linked with server-constructed `#task-<id>` citations.
+    - **Opt-In Scheduled Summary Worker**: `SummarySchedulerService` is disabled by default (`SUMMARY_SCHEDULER_ENABLED=false`) and runs due per-board `SummarySchedule` digests with `trigger: "scheduled"` and deduplication when opted in.
+  - Added **Sprint planner & summaries** UI (`src/board/SprintPlannerPanel.tsx`, opened via API-mode header **Plan** button or **Board actions**) and live **dashed-outline preview cards** (`.card-preview` in `src/board/Columns.tsx`) + **Sprint Preview Banner** in `src/board/BoardView.tsx` with per-item rejection right on the board or inside the diff dialog.
+  - Wired the 5th WebMCP browser tool `preview_board_changes` in `src/board/webmcp.ts` (API mode with write access) so browser assistants can trigger or clear non-destructive dashed-outline sprint previews without ever auto-applying mutations.
+- **Files or modules to review**:
+  - Prisma schema & migration: `api/prisma/schema.prisma`, `api/prisma/migrations/20261231005000_phase8_sprint_planner_summaries/migration.sql`
+  - Shared validator & contracts: `shared/sprint-planner.ts`, `shared/contracts.ts`
+  - Backend `PlannerModule`: `api/src/planner/planner.service.ts`, `api/src/planner/summary-scheduler.service.ts`, `api/src/planner/planner.controller.ts`, `api/src/planner/planner.module.ts`, `api/src/app.module.ts`, `.env.example`
+  - Frontend planner, dashed preview cards & WebMCP hook: `src/board/SprintPlannerPanel.tsx`, `src/board/apiClient.ts`, `src/board/Columns.tsx`, `src/board/BoardView.tsx`, `src/board/BoardDialog.tsx`, `src/board/useBoardDialog.ts`, `src/board/webmcp.ts`, `src/board/board.css`
+  - Tests: `tests/unit/sprintPlanner.test.ts`, `api/test/sprint-planner-summaries.integration.spec.ts`, `tests/browser/api-persistence.spec.ts`
+- **Setup, migration and run commands**:
+  - `npm run db:up`
+  - `npm run api:migrate` (creates `SprintProposal`, `BoardSummary`, `SummarySchedule` tables)
+  - `npm run api:build`
+  - `npm run api:dev` (Terminal 1) and `npm run dev:api` (Terminal 2)
+  - Optional opt-in scheduled worker: set `SUMMARY_SCHEDULER_ENABLED=true` in `api/.env` and toggle per-board schedules in **Plan → Summaries**.
+- **Automated checks and results**:
+  - `npm run api:typecheck` & `npm run api:build` — PASS
+  - `npm run api:test` — PASS (7 files, 21 PostgreSQL integration tests including `api/test/sprint-planner-summaries.integration.spec.ts`: proposal generation & topological sort, subset validation & partial transactional apply, stale revision `409` rejection, expired proposal `409` rejection, viewer `403`/outsider `404` RBAC, deterministic stand-up & weekly summaries with state durations & `#task-` citations, and opt-in scheduled worker tick + deduplication)
+  - `npm run mcp:test` — PASS (1 file, 2 live stdio integration tests)
+  - `npm run lint` — PASS (0 warnings)
+  - `npm run typecheck` — PASS
+  - `npm test` — PASS (8 files, 36 unit tests including `tests/unit/sprintPlanner.test.ts`)
+  - `npm run build` — PASS
+  - `npm run test:e2e:api` — PASS (8/8 Playwright tests including WebMCP `preview_board_changes` in Test 7 and Phase 8 dashed preview cards, per-item rejection dependency block, transactional subset apply, reload persistence, and stand-up summary task citation navigation in Test 8)
+  - `npm run test:e2e -- --project=chromium` — PASS (42/42 local-mode tests, 8 API tests skipped)
+- **Live integrations verified, simulated or unavailable**:
+  - Verified live: PostgreSQL `SprintProposal`/`BoardSummary`/`SummarySchedule` tables, atomic transactional apply with `Board.revision` locking, deterministic SQL/activity state duration aggregation, `SummarySchedulerService` tick execution, WebMCP `preview_board_changes`, and Chromium E2E suites.
+  - Not run in this session: Firefox and WebKit Playwright projects.
+- **One design decision and its trade-off**:
+  - **Deterministic code-validated sprint proposal graphs + SQL-computed summary metrics/durations rather than letting an LLM author raw board mutations or summary counts**: guarantees zero circular dependencies, deterministic topological execution order, atomic stale-revision locking (`409` on concurrent edits), and 100% auditable summary numbers tied directly to persisted PostgreSQL rows and `#task-<id>` links. Trade-off: deterministic sprint task templates are concise and structured rather than free-form creative prose (while leaving clean hooks to plug an external LLM into `buildDeterministicSprintItems` later under the exact same Zod/graph validator).
+- **Manual demo steps**:
+  1. Start `npm run api:dev` and `npm run dev:api`, open `http://127.0.0.1:3000`, sign in as `alice@folio.local` (`demo-password-123`), and open a board.
+  2. Click **Plan** in the header, enter a sprint goal (e.g. *"Launch automated billing reconciliation"*), click **Generate sprint plan**, and click **Preview on board** to see dashed-outline proposed cards directly inside the target column.
+  3. Click **Reject** on the first proposed card on the board to see the live dependency validation alert block **Apply approved**; open **Review diff**, adjust selections until validation passes, and click **Apply approved** to commit atomically (and reload to confirm persistence).
+  4. Open **Plan → Summaries**, click **Generate stand-up (24h)** or **Generate weekly (7d)** to inspect deterministic SQL counts, workflow state durations, and clickable `#task-...` citations, and optionally toggle the opt-in scheduled digest checkboxes.
+- **Remaining issues and next phase**:
+  - Firefox and WebKit Playwright suites not run locally.
+  - **Stage 3 (Release 2: Phases 5–8) is now complete.** Next phase: **Phase 9 — GitHub App integration** (one-repo-per-board GitHub App linking, raw-body HMAC webhook verification, delivery deduplication, PR/commit/check linking by `taskKey`, and optional BullMQ/Redis async diff summarization while keeping `DONE` human-controlled).

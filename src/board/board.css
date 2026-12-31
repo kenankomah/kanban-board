@@ -1225,3 +1225,155 @@
   font-size: 0.82rem;
   color: var(--muted);
 }
+
+.kanban .sprint-preview-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 2px dashed var(--accent);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.kanban .sprint-preview-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kanban .sprint-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kanban .card.card-preview {
+  border: 2px dashed var(--accent);
+  background: var(--paper);
+  cursor: default;
+  gap: 6px;
+}
+
+.kanban .card-preview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 0.78rem;
+}
+
+.kanban .preview-tag {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+
+.kanban .preview-reject-btn {
+  font-size: 0.78rem;
+  min-height: auto;
+  padding: 0;
+}
+
+.kanban .card.preview-modified {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+.kanban .preview-diff-badge {
+  display: inline-block;
+  font-size: 0.76rem;
+  color: var(--accent);
+  margin-top: 2px;
+}
+
+.kanban .planner-panel,
+.kanban .planner-section,
+.kanban .summaries-section,
+.kanban .planner-form,
+.kanban .schedule-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.kanban .proposal-card,
+.kanban .summary-card,
+.kanban .schedule-form {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.kanban .proposal-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kanban .proposal-header h3,
+.kanban .schedule-form h3 {
+  margin: 0;
+  font-size: 0.98rem;
+}
+
+.kanban .proposal-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kanban .proposal-item {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.kanban .proposal-item.rejected {
+  opacity: 0.55;
+}
+
+.kanban .proposal-item-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.kanban .proposal-diff {
+  font-size: 0.86rem;
+  color: var(--accent);
+  margin: 2px 0;
+}
+
+.kanban .summary-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+}
+
+.kanban .metric-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 0.82rem;
+}
+
+.kanban .metric-box strong {
+  font-size: 1.05rem;
+}

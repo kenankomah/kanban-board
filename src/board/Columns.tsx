@@ -18,6 +18,7 @@ import {
   useMouseSensor,
   useTouchSensor,
 } from "@hello-pangea/dnd";
+import type { SprintProposalItemDto } from "../../shared/contracts";
 import type { Task, Board } from "./model";
 import { useWorkspace, useWorkspaceActions } from "./WorkspaceProvider";
 import { type Open, taskElementId } from "./useBoardDialog";
@@ -31,6 +32,7 @@ const Card = memo(function Card({
   canWrite,
   dragDisabled,
   highlighted,
+  previewHint,
 }: {
   task: Task;
   prefix: string;
@@ -39,6 +41,7 @@ const Card = memo(function Card({
   canWrite: boolean;
   dragDisabled: boolean;
   highlighted: boolean;
+  previewHint?: string;
 }) {
   return (
     <Draggable
@@ -55,6 +58,7 @@ const Card = memo(function Card({
             "card",
             isDropAnimating ? "dropping" : "",
             highlighted ? "highlighted" : "",
+            previewHint ? "preview-modified" : "",
           ]
             .filter(Boolean)
             .join(" ")}
@@ -64,6 +68,9 @@ const Card = memo(function Card({
           onClick={() => open({ type: "view-task", id: task.id })}
         >
           <span>{task.title}</span>
+          {previewHint && (
+            <span className="preview-diff-badge">{previewHint}</span>
+          )}
           <small>
             <TaskProgress task={task} compact />
             <span className="reference" aria-hidden="true">
@@ -84,6 +91,8 @@ export const Columns = memo(function Columns({
   showPage,
   visibleTaskIds = null,
   highlightedTaskIds,
+  previewItems,
+  onRejectPreviewItem,
 }: {
   board: Board;
   pages: Pages;
@@ -91,6 +100,8 @@ export const Columns = memo(function Columns({
   open: Open;
   visibleTaskIds?: ReadonlySet<string> | null;
   highlightedTaskIds?: ReadonlySet<string>;
+  previewItems?: SprintProposalItemDto[];
+  onRejectPreviewItem?: (itemId: string) => void;
 }) {
   const { dispatch, setEditing } = useWorkspaceActions();
   const { canWrite } = useWorkspace();
@@ -140,6 +151,37 @@ export const Columns = memo(function Columns({
     .join("")
     .toUpperCase();
   const isFiltered = visibleTaskIds !== null;
+  const previewCreatesByColumn = useMemo(() => {
+    const map = new Map<string, SprintProposalItemDto[]>();
+    for (const item of previewItems ?? []) {
+      if (item.kind === "create_task" && item.targetColumnId) {
+        const list = map.get(item.targetColumnId) ?? [];
+        list.push(item);
+        map.set(item.targetColumnId, list);
+      }
+    }
+    return map;
+  }, [previewItems]);
+
+  const previewHintByTaskId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of previewItems ?? []) {
+      if (!item.taskId) continue;
+      if (item.kind === "move_task") {
+        map.set(
+          item.taskId,
+          `Proposed move → ${item.after.columnName ?? item.targetColumnName ?? "column"}`,
+        );
+      } else if (item.kind === "update_priority") {
+        map.set(
+          item.taskId,
+          `Proposed priority → ${item.after.priority ?? "high"}`,
+        );
+      }
+    }
+    return map;
+  }, [previewItems]);
+
   const lanes = board.columns.map((column) => {
     const matchedTasks = visibleTaskIds
       ? column.tasks.filter((task) => visibleTaskIds.has(task.id))
@@ -288,9 +330,38 @@ export const Columns = memo(function Columns({
                       canWrite={canWrite}
                       dragDisabled={isFiltered}
                       highlighted={Boolean(highlightedTaskIds?.has(task.id))}
+                      previewHint={previewHintByTaskId.get(task.id)}
                     />
                   ))}
                   {provided.placeholder}
+                  {(previewCreatesByColumn.get(column.id) ?? []).map((item) => (
+                    <div
+                      key={item.itemId}
+                      className="card card-preview"
+                      data-preview-item={item.itemId}
+                    >
+                      <div className="card-preview-top">
+                        <span className="preview-tag">Proposed</span>
+                        {onRejectPreviewItem && (
+                          <button
+                            type="button"
+                            className="link-btn preview-reject-btn"
+                            aria-label={`Reject proposed task ${item.after.title ?? item.itemId}`}
+                            onClick={() => onRejectPreviewItem(item.itemId)}
+                          >
+                            Reject
+                          </button>
+                        )}
+                      </div>
+                      <span>{item.after.title ?? item.summary}</span>
+                      <small>
+                        <span>{item.after.priority ?? "medium"} priority</span>
+                        {item.dependsOnRefs.length > 0 && (
+                          <span>deps: {item.dependsOnRefs.join(", ")}</span>
+                        )}
+                      </small>
+                    </div>
+                  ))}
                 </div>
               )}
             </Droppable>

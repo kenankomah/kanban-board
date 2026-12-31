@@ -11,6 +11,7 @@ export type View =
         | "create-board"
         | "create-from-brief"
         | "delete-board"
+        | "sprint-planner"
         | "workspace-access";
     }
   | { type: "edit-board"; addColumn?: boolean; editColumnId?: string }

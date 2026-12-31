@@ -15,17 +15,22 @@ export function TaskProgress({
           {completed} of {total} subtasks
         </span>
         <span
-          className={completed === total ? "finished" : "progress"}
+          className={
+            completed === total ? "text-complete" : "flex items-center gap-2"
+          }
           aria-hidden="true"
         >
           {completed === total ? (
             "✓ "
           ) : (
             <span
-              className="track"
+              className="track h-1 w-[51px] bg-line max-md:hidden"
               style={{ maskSize: `${100 / Math.min(total, 8)}% 100%` }}
             >
-              <span style={{ width: `${(100 * completed) / total}%` }} />
+              <span
+                className="block h-full bg-accent"
+                style={{ width: `${(100 * completed) / total}%` }}
+              />
             </span>
           )}
           {completed}/{total}

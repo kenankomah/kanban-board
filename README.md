@@ -141,7 +141,8 @@ npm run test:e2e:api
 
 ## Documentation & Project Layout
 
-- `src/app/`, `src/board/` — Next.js 16 App Router UI (`/` and `/guide`), `BoardStore` adapters, keyboard DnD, WebMCP, Sprint Planner, Ask this board, and GitHub integration panels.
+- `src/app/globals.css` defines the Tailwind theme and scans frontend TSX files. Use utilities for layouts and keep shared controls, illustrations and drag states in `src/board/board.css`. Preflight is omitted to preserve native form and dialog defaults.
+- `src/app/`, `src/board/` — Next.js 16 App Router UI with Tailwind CSS v4 (`/` and `/guide`), `BoardStore` adapters, keyboard DnD, WebMCP, Sprint Planner, Ask this board, and GitHub integration panels.
 - `api/` — Standalone NestJS 11 API, Prisma schema & SQL migrations (`api/prisma/`), Socket.IO gateway, hybrid RAG, sprint planner, GitHub webhooks, and PostgreSQL integration tests (`api/test/`).
 - `mcp/` — Standalone TypeScript stdio MCP server for coding agents.
 - `shared/` — Shared Zod 4 contracts, brief/sprint graph validators, heading-aligned chunker, GitHub diff summarizer, and secret redaction utilities.

@@ -153,8 +153,9 @@ export function GitHubIntegrationPanel({ board }: { board: Board }) {
     setError("");
     setNotice("");
     try {
-      const processed =
-        await store.apiClient.processBoardGitHubDiffJobs(board.id);
+      const processed = await store.apiClient.processBoardGitHubDiffJobs(
+        board.id,
+      );
       setNotice(
         `Processed ${processed.length} queued diff ${processed.length === 1 ? "job" : "jobs"}.`,
       );
@@ -177,7 +178,7 @@ export function GitHubIntegrationPanel({ board }: { board: Board }) {
   const webhookUrl = `${store.apiClient?.getBaseUrl() ?? ""}${integration?.webhookPath ?? "/webhooks/github"}`;
 
   return (
-    <div className="github-panel">
+    <div className="flex flex-col gap-3">
       <p className="summary">
         Connect one GitHub repository to <strong>{board.name}</strong> (task key
         prefix <code>{board.keyPrefix ?? "KEY"}</code>). Mention keys like{" "}
@@ -198,11 +199,16 @@ export function GitHubIntegrationPanel({ board }: { board: Board }) {
       </div>
 
       {createdSecret && (
-        <div className="github-secret-box" role="status">
+        <div className="github-secret-box border-accent" role="status">
           <p>
             <strong>One-time webhook secret (save now):</strong>
           </p>
-          <code data-testid="github-webhook-secret">{createdSecret}</code>
+          <code
+            className="mt-1 block text-[0.85rem] break-all"
+            data-testid="github-webhook-secret"
+          >
+            {createdSecret}
+          </code>
         </div>
       )}
 
@@ -214,8 +220,8 @@ export function GitHubIntegrationPanel({ board }: { board: Board }) {
       {error && <p role="alert">{error}</p>}
 
       {canWrite ? (
-        <form className="github-form" onSubmit={handleSave}>
-          <div className="github-form-grid">
+        <form className="flex flex-col gap-3" onSubmit={handleSave}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2.5">
             <label>
               Repository owner
               <input
@@ -238,7 +244,7 @@ export function GitHubIntegrationPanel({ board }: { board: Board }) {
             </label>
           </div>
 
-          <div className="github-form-grid">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2.5">
             <label>
               GitHub repository ID
               <input
@@ -324,7 +330,9 @@ export function GitHubIntegrationPanel({ board }: { board: Board }) {
           </p>
         </div>
       ) : (
-        <p className="summary">No GitHub repository linked to this board yet.</p>
+        <p className="summary">
+          No GitHub repository linked to this board yet.
+        </p>
       )}
 
       {integration && integration.diffJobs.length > 0 && (
@@ -332,7 +340,7 @@ export function GitHubIntegrationPanel({ board }: { board: Board }) {
           className="task-meta-section"
           aria-label="Recent PR diff summary jobs"
         >
-          <div className="github-section-header">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3>Async diff summary jobs ({integration.diffJobs.length})</h3>
             {canWrite &&
               integration.diffJobs.some((j) => j.status === "queued") && (
@@ -346,10 +354,10 @@ export function GitHubIntegrationPanel({ board }: { board: Board }) {
                 </button>
               )}
           </div>
-          <ul className="github-links-list">
+          <ul className="detail-list">
             {integration.diffJobs.map((job) => (
               <li key={job.id} className="github-link-item">
-                <div className="github-link-row">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
                     <strong>PR #{job.prNumber}</strong>{" "}
                     <code>{job.commitSha.slice(0, 7)}</code>
@@ -358,7 +366,7 @@ export function GitHubIntegrationPanel({ board }: { board: Board }) {
                 </div>
                 {job.summary && <p className="summary">{job.summary}</p>}
                 {job.omittedFiles.length > 0 && (
-                  <p className="github-omitted-note">
+                  <p className="github-omitted-note mx-0 mt-1 mb-0 text-[0.8rem] text-muted">
                     Omitted {job.omittedFiles.length}{" "}
                     {job.omittedFiles.length === 1 ? "file" : "files"}:{" "}
                     {job.omittedFiles.join(", ")}
@@ -377,10 +385,10 @@ export function GitHubIntegrationPanel({ board }: { board: Board }) {
           aria-label="Recent GitHub webhook deliveries"
         >
           <h3>Recent webhook deliveries ({integration.deliveries.length})</h3>
-          <ul className="github-links-list">
+          <ul className="detail-list">
             {integration.deliveries.map((delivery) => (
               <li key={delivery.id} className="github-link-item">
-                <div className="github-link-row">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
                     <strong>{delivery.eventName}</strong>{" "}
                     <code>{delivery.deliveryId.slice(0, 12)}</code>

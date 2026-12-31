@@ -192,7 +192,7 @@ export function BriefImportPanel({
 
   if (!proposal) {
     return (
-      <div className="brief-panel">
+      <div className="flex flex-col gap-2.5">
         <p className="summary">
           Paste a Markdown specification or upload a <code>.md</code> file (max{" "}
           {(MAX_BRIEF_MARKDOWN_CHARS / 1000).toFixed(0)} KB). Headings become
@@ -216,7 +216,7 @@ export function BriefImportPanel({
             accept=".md,.markdown,.txt,text/markdown,text/plain"
             onChange={(e) => void handleFileUpload(e)}
           />
-          {fileName && <small className="telemetry-meta">Loaded: {fileName}</small>}
+          {fileName && <small className="block text-[0.8rem] opacity-75">Loaded: {fileName}</small>}
         </label>
 
         <label>
@@ -253,7 +253,7 @@ export function BriefImportPanel({
   const validDraftIdSet = new Set(allDraftIds);
 
   return (
-    <div className="brief-panel">
+    <div className="flex flex-col gap-2.5">
       <label>
         Board name
         <input
@@ -264,7 +264,7 @@ export function BriefImportPanel({
       </label>
 
       {liveCoverage && (
-        <div className="brief-metrics" aria-label="Brief coverage summary">
+        <div className="flex flex-wrap gap-1.5 rounded-lg border border-solid border-line px-2.5 py-2 text-[0.88rem]" aria-label="Brief coverage summary">
           <span>
             <strong>
               {liveCoverage.coveredSectionIds.length}/
@@ -275,7 +275,7 @@ export function BriefImportPanel({
           <span>· {liveCoverage.totalDraftTasks} tasks</span>
           <span>· {liveCoverage.inferredTaskCount} inferred</span>
           <span>· {liveCoverage.duplicateFlagCount} duplicates</span>
-          <small className="telemetry-meta">
+          <small className="block text-[0.8rem] opacity-75">
             {proposal.usage.provider} · {proposal.usage.model} ·{" "}
             {proposal.usage.latencyMs}ms ·{" "}
             {proposal.usage.inputTokens + proposal.usage.outputTokens} tokens ·
@@ -284,7 +284,7 @@ export function BriefImportPanel({
         </div>
       )}
 
-      <div className="brief-sections" aria-label="Parsed brief sections">
+      <div className="flex flex-wrap items-center gap-1.5" aria-label="Parsed brief sections">
         {proposal.sections.map((section) => {
           const isCovered = liveCoverage?.coveredSectionIds.includes(
             section.sourceId,
@@ -314,7 +314,7 @@ export function BriefImportPanel({
         </div>
       )}
 
-      <div className="brief-card-list">
+      <div className="flex max-h-90 flex-col gap-3 overflow-auto pr-1">
         {draftTasks.map((task) => {
           const availableDeps = draftTasks.filter(
             (other) =>
@@ -322,9 +322,9 @@ export function BriefImportPanel({
               !task.dependsOn.includes(other.draftId),
           );
           return (
-            <article className="brief-card" key={task.draftId}>
-              <div className="brief-card-top">
-                <div className="brief-badges">
+            <article className="flex flex-col gap-2 rounded-panel border border-solid border-line p-3" key={task.draftId}>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="badge">{task.draftId}</span>
                   {task.sourceIds.map((src) => (
                     <span className="badge badge-ok" key={src}>
@@ -342,7 +342,7 @@ export function BriefImportPanel({
                 </div>
                 <button
                   type="button"
-                  className="danger brief-remove"
+                  className="danger min-h-8 px-2.5 py-1 text-[0.82rem]"
                   aria-label={`Remove draft card ${task.title}`}
                   onClick={() => removeDraftTask(task.draftId)}
                 >
@@ -397,10 +397,10 @@ export function BriefImportPanel({
                 />
               </label>
 
-              <div className="brief-deps">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span>Dependencies:</span>
                 {task.dependsOn.length === 0 ? (
-                  <small className="telemetry-meta">None</small>
+                  <small className="block text-[0.8rem] opacity-75">None</small>
                 ) : (
                   task.dependsOn.map((depId) => {
                     const missing = !validDraftIdSet.has(depId);
@@ -413,7 +413,7 @@ export function BriefImportPanel({
                         {missing ? " (missing)" : ""}
                         <button
                           type="button"
-                          className="badge-close"
+                          className="min-h-5 px-1 py-0 text-[0.85rem]"
                           aria-label={`Remove dependency ${depId} from ${task.draftId}`}
                           onClick={() => removeDependency(task.draftId, depId)}
                         >
@@ -442,14 +442,14 @@ export function BriefImportPanel({
               </div>
 
               {task.subtasks.length > 0 && (
-                <small className="telemetry-meta">
+                <small className="block text-[0.8rem] opacity-75">
                   Subtasks ({task.subtasks.length}):{" "}
                   {task.subtasks.map((s) => s.title).join(" · ")}
                 </small>
               )}
 
               {task.acceptanceCriteria.length > 0 && (
-                <small className="telemetry-meta">
+                <small className="block text-[0.8rem] opacity-75">
                   Acceptance criteria ({task.acceptanceCriteria.length}):{" "}
                   {task.acceptanceCriteria.join(" · ")}
                 </small>

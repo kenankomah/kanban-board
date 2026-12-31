@@ -125,8 +125,7 @@ export function WorkspaceProvider({
   );
   useEffect(() => store.connect(), [store]);
 
-  const needsAuth =
-    store.mode === "api" && auth?.status === "unauthenticated";
+  const needsAuth = store.mode === "api" && auth?.status === "unauthenticated";
 
   return (
     <WorkspaceContext.Provider value={store}>
@@ -134,8 +133,13 @@ export function WorkspaceProvider({
         {(status === "failed" ||
           status === "conflict" ||
           status === "invalid") && (
-          <aside className="warning" aria-label="Storage issue">
-            <p role="alert">{warningCopy(store.mode, status, errorMessage)}</p>
+          <aside
+            className="warning flex max-h-[40dvh] w-full flex-wrap items-center gap-2 overflow-auto bg-notice px-4 py-2 text-notice-ink"
+            aria-label="Storage issue"
+          >
+            <p className="flex-[1_1_300px]" role="alert">
+              {warningCopy(store.mode, status, errorMessage)}
+            </p>
             <BackupDownload workspace={workspace} label="Download copy" />
             {status === "failed" && (
               <button onClick={store.retry}>Retry saving</button>

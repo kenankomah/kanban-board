@@ -175,9 +175,7 @@ function BoardView() {
       );
     } catch (err) {
       setPreviewError(
-        err instanceof Error
-          ? err.message
-          : "Could not apply sprint proposal.",
+        err instanceof Error ? err.message : "Could not apply sprint proposal.",
       );
     } finally {
       setApplyingPreview(false);
@@ -258,8 +256,8 @@ function BoardView() {
 
   return (
     <>
-      <header>
-        <div className="identity">
+      <header className="flex items-center justify-between gap-1 border-0 border-b border-solid border-line max-md:flex-wrap md:gap-6">
+        <div className="flex items-center justify-between gap-2 md:w-sidebar md:gap-0 md:pr-3 md:pl-6">
           <span className="brand">Folio</span>
 
           <button
@@ -284,7 +282,7 @@ function BoardView() {
             </svg>
           </button>
         </div>
-        <div className="tools">
+        <div className="tools flex flex-none items-center gap-1 md:gap-1.5">
           {board && board.columns.length > 0 && canWrite && (
             <button
               className="secondary add"
@@ -303,7 +301,11 @@ function BoardView() {
             + <span>New </span>task
           </button>
           {board && auth?.status === "authenticated" && (
-            <div className="tools-secondary" role="group" aria-label="Workspace tools">
+            <div
+              className="tools-secondary inline-flex items-center gap-1.5 min-[961px]:ml-1.5 min-[961px]:border-0 min-[961px]:border-l min-[961px]:border-solid min-[961px]:border-line min-[961px]:pl-2.5"
+              role="group"
+              aria-label="Workspace tools"
+            >
               <button
                 className="secondary tool-chip"
                 aria-label="Sprint planner and summaries"
@@ -329,7 +331,7 @@ function BoardView() {
           )}
           {board && (
             <button
-              className="icon actions"
+              className="icon text-[17px] tracking-[2px] max-md:-mr-2"
               aria-label="Board actions"
               onClick={() => open({ type: "board-actions" })}
             >
@@ -338,12 +340,12 @@ function BoardView() {
           )}
         </div>
       </header>
-      <div className="board-layout">
+      <div className="flex min-h-0 flex-1 max-md:flex-col">
         {!compact && <BoardList open={open} />}
         <main className={compact ? "compact" : undefined}>
-          <div className="project">
+          <div className="project mx-gutter flex flex-none flex-col justify-center">
             {board && (
-              <p className="eyebrow">
+              <p className="eyebrow font-mono text-[11px] leading-[normal] font-bold tracking-[1.4px] text-accent uppercase md:text-[12px] short:hidden">
                 Project &nbsp; / &nbsp;{" "}
                 {String(boards.indexOf(board) + 1).padStart(2, "0")}
               </p>
@@ -365,7 +367,8 @@ function BoardView() {
                     {" "}
                     &nbsp;·&nbsp;{" "}
                     <span
-                      className={`live-indicator live-${realtimeStatus}`}
+                      className="live-indicator inline-flex items-center gap-[5px] text-[0.82rem]"
+                      data-status={realtimeStatus}
                       aria-live="polite"
                     >
                       {realtimeStatus === "connected"
@@ -381,10 +384,10 @@ function BoardView() {
           </div>
           {board && activePreview && (
             <section
-              className="sprint-preview-banner"
+              className="sprint-preview-banner mx-0 mt-0 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-panel border-2 border-dashed border-accent bg-surface px-3.5 py-3"
               aria-label="Sprint proposal preview"
             >
-              <div className="sprint-preview-info">
+              <div className="flex flex-col gap-1">
                 <strong>Sprint preview: {activePreview.proposal.goal}</strong>
                 <span className="hint">
                   {activePreview.approvedItemIds.length} of{" "}
@@ -398,7 +401,7 @@ function BoardView() {
                 )}
                 {previewError && <p role="alert">{previewError}</p>}
               </div>
-              <div className="sprint-preview-actions">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   className="secondary filter-btn"
@@ -460,7 +463,7 @@ function BoardView() {
               onRejectPreviewItem={handleRejectPreviewItem}
             />
           ) : (
-            <div className="empty">
+            <div className="grid flex-1 place-items-center content-center gap-5 p-6 text-center font-bold text-muted">
               <p>
                 {board
                   ? "This board is empty. Create a column to get started."

@@ -150,9 +150,9 @@ export function BoardDialog({
         );
       case "board-actions":
         return (
-          <div className="action-groups">
+          <div className="flex flex-col gap-4">
             {canWrite && (
-              <div className="action-group">
+              <div className="action-group flex flex-col gap-2">
                 <p className="action-group-label">Board</p>
                 <button
                   className="secondary"
@@ -177,7 +177,7 @@ export function BoardDialog({
               </div>
             )}
             {auth?.status === "authenticated" && board && (
-              <div className="action-group">
+              <div className="action-group flex flex-col gap-2">
                 <p className="action-group-label">AI &amp; integrations</p>
                 <button
                   className="secondary"
@@ -205,7 +205,7 @@ export function BoardDialog({
                 </button>
               </div>
             )}
-            <div className="action-group">
+            <div className="action-group flex flex-col gap-2">
               <p className="action-group-label">Tools</p>
               {board && onToggleFilters && (
                 <button
@@ -232,9 +232,9 @@ export function BoardDialog({
               </button>
             </div>
             {canDeleteBoard && (
-              <div className="action-group action-group-danger">
+              <div className="action-group flex flex-col gap-2 border-0 border-t border-solid border-line pt-3">
                 <button
-                  className="danger"
+                  className="danger text-center"
                   onClick={() => open({ type: "delete-board" })}
                 >
                   Delete board
@@ -242,10 +242,11 @@ export function BoardDialog({
               </div>
             )}
             {webMcpStatus?.available && (
-              <p className="webmcp-status">
-                Browser tools active ({webMcpStatus.registeredTools.length} WebMCP{" "}
-                {webMcpStatus.registeredTools.length === 1 ? "tool" : "tools"} via{" "}
-                <code>{webMcpStatus.hostKind}</code>)
+              <p className="mx-0 mt-1.5 mb-0 text-[0.82rem] text-muted">
+                Browser tools active ({webMcpStatus.registeredTools.length}{" "}
+                WebMCP{" "}
+                {webMcpStatus.registeredTools.length === 1 ? "tool" : "tools"}{" "}
+                via <code>{webMcpStatus.hostKind}</code>)
               </p>
             )}
           </div>

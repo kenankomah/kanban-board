@@ -57,8 +57,7 @@ const Card = memo(function Card({
           className={[
             "card",
             isDropAnimating ? "dropping" : "",
-            highlighted ? "highlighted" : "",
-            previewHint ? "preview-modified" : "",
+            previewHint ? "border-dashed border-accent" : "",
           ]
             .filter(Boolean)
             .join(" ")}
@@ -67,13 +66,18 @@ const Card = memo(function Card({
           {...provided.dragHandleProps}
           onClick={() => open({ type: "view-task", id: task.id })}
         >
-          <span>{task.title}</span>
+          <span className="max-w-full">{task.title}</span>
           {previewHint && (
-            <span className="preview-diff-badge">{previewHint}</span>
+            <span className="mt-0.5 inline-block max-w-full text-[0.76rem] text-accent">
+              {previewHint}
+            </span>
           )}
           <small>
             <TaskProgress task={task} compact />
-            <span className="reference" aria-hidden="true">
+            <span
+              className="reference ml-auto text-[12px] max-md:hidden"
+              aria-hidden="true"
+            >
               {task.key ??
                 `${prefix}-${task.id.replaceAll("-", "").slice(0, 5).toUpperCase()}`}
             </span>
@@ -252,12 +256,20 @@ export const Columns = memo(function Columns({
     >
       <div className={keyboardDrag ? "columns keyboard-drag" : "columns"}>
         {lanes.map(({ column, page, visible, matchedCount }) => (
-          <section className="lane" key={column.id} id={`lane-${column.id}`}>
-            <div className="lane-heading">
-              <h2>
+          <section
+            className="lane min-w-0 border-0 border-t-2 border-solid border-ink pb-3 md:max-w-155 md:pb-0"
+            key={column.id}
+            id={`lane-${column.id}`}
+          >
+            <div className="lane-heading flex items-center py-[5px] md:py-[9px]">
+              <h2 className="mr-auto font-serif tracking-[-0.6px]">
                 {column.name}{" "}
-                <span>
-                  ({isFiltered ? `${matchedCount}/${column.tasks.length}` : column.tasks.length})
+                <span className="align-middle font-mono text-[14px] leading-[normal] font-normal text-muted">
+                  (
+                  {isFiltered
+                    ? `${matchedCount}/${column.tasks.length}`
+                    : column.tasks.length}
+                  )
                 </span>
               </h2>
               {canWrite && (
@@ -286,7 +298,8 @@ export const Columns = memo(function Columns({
                     </svg>
                   </button>
                   <button
-                    className="icon add-task"
+                    className="icon -mr-2.5"
+                    data-add-task
                     aria-label={`Add task to ${column.name}`}
                     onClick={() =>
                       open({ type: "create-task", columnId: column.id })
@@ -299,7 +312,7 @@ export const Columns = memo(function Columns({
             </div>
             {!isFiltered && lastPage(column) > 0 && (
               <select
-                className="page-select"
+                className="sticky top-0 z-1 mt-3"
                 aria-label={column.name + " task range"}
                 value={page}
                 onChange={(e) => showPage(column.id, Number(e.target.value))}
@@ -316,7 +329,7 @@ export const Columns = memo(function Columns({
             <Droppable droppableId={column.id}>
               {(provided) => (
                 <div
-                  className="cards"
+                  className="cards min-h-[54px] md:min-h-27"
                   ref={provided.innerRef}
                   {...provided.droppableProps}
                 >
@@ -337,15 +350,17 @@ export const Columns = memo(function Columns({
                   {(previewCreatesByColumn.get(column.id) ?? []).map((item) => (
                     <div
                       key={item.itemId}
-                      className="card card-preview"
+                      className="card card-preview cursor-default gap-1.5 border-2 border-dashed border-accent bg-paper"
                       data-preview-item={item.itemId}
                     >
-                      <div className="card-preview-top">
-                        <span className="preview-tag">Proposed</span>
+                      <div className="flex w-full items-center justify-between text-[0.78rem]">
+                        <span className="font-semibold tracking-[0.04em] text-accent uppercase">
+                          Proposed
+                        </span>
                         {onRejectPreviewItem && (
                           <button
                             type="button"
-                            className="link-btn preview-reject-btn"
+                            className="link-btn min-h-auto p-0 text-[0.78rem]"
                             aria-label={`Reject proposed task ${item.after.title ?? item.itemId}`}
                             onClick={() => onRejectPreviewItem(item.itemId)}
                           >
@@ -353,7 +368,9 @@ export const Columns = memo(function Columns({
                           </button>
                         )}
                       </div>
-                      <span>{item.after.title ?? item.summary}</span>
+                      <span className="max-w-full">
+                        {item.after.title ?? item.summary}
+                      </span>
                       <small>
                         <span>{item.after.priority ?? "medium"} priority</span>
                         {item.dependsOnRefs.length > 0 && (
@@ -365,24 +382,26 @@ export const Columns = memo(function Columns({
                 </div>
               )}
             </Droppable>
-            {!isFiltered && !lastPage(column) && column.tasks.length > previewSize && (
-              <button
-                className="more"
-                id={`more-${column.id}`}
-                aria-expanded={page === -1}
-                onClick={(event) => {
-                  focusTarget.current =
-                    page === -1
-                      ? event.currentTarget.id
-                      : taskElementId(column.tasks[previewSize].id);
-                  showPage(column.id, page === -1 ? 0 : -1);
-                }}
-              >
-                {page === -1
-                  ? "Show fewer ↑"
-                  : `Show ${column.tasks.length - previewSize} more ↓`}
-              </button>
-            )}
+            {!isFiltered &&
+              !lastPage(column) &&
+              column.tasks.length > previewSize && (
+                <button
+                  className="more block px-0 py-1 text-[14px] font-medium text-muted hover:text-accent hover:underline"
+                  id={`more-${column.id}`}
+                  aria-expanded={page === -1}
+                  onClick={(event) => {
+                    focusTarget.current =
+                      page === -1
+                        ? event.currentTarget.id
+                        : taskElementId(column.tasks[previewSize].id);
+                    showPage(column.id, page === -1 ? 0 : -1);
+                  }}
+                >
+                  {page === -1
+                    ? "Show fewer ↑"
+                    : `Show ${column.tasks.length - previewSize} more ↓`}
+                </button>
+              )}
           </section>
         ))}
       </div>

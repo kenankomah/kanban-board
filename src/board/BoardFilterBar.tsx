@@ -30,17 +30,17 @@ export function BoardFilterBar({
 
   return (
     <section
-      className="board-filter-bar"
+      className="board-filter-bar mx-0 mt-0 mb-4.5 flex flex-wrap items-center justify-between gap-2.5 rounded-panel border border-solid border-line bg-surface px-3.5 py-2.5"
       aria-label="Board filters and highlights"
     >
-      <div className="board-filter-controls">
+      <div className="flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor="board-filter-query">
           Filter tasks
         </label>
         <input
           id="board-filter-query"
           type="search"
-          className="filter-input"
+          className="filter-field min-w-[210px] text-[0.9rem]"
           placeholder="Filter by title, key, or keyword…"
           value={filter.query}
           onChange={(e) => onChange({ ...filter, query: e.target.value })}
@@ -51,7 +51,7 @@ export function BoardFilterBar({
         </label>
         <select
           id="board-filter-column"
-          className="filter-select"
+          className="filter-field text-[0.88rem]"
           aria-label="Filter by column"
           value={filter.columnId}
           onChange={(e) => onChange({ ...filter, columnId: e.target.value })}
@@ -69,7 +69,7 @@ export function BoardFilterBar({
         </label>
         <select
           id="board-filter-priority"
-          className="filter-select"
+          className="filter-field text-[0.88rem]"
           aria-label="Filter by priority"
           value={filter.priority}
           onChange={(e) =>
@@ -98,15 +98,19 @@ export function BoardFilterBar({
         </label>
       </div>
 
-      <div className="board-filter-meta">
-        <span className="filter-count" role="status" aria-live="polite">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span
+          className="filter-count text-[0.86rem] text-muted"
+          role="status"
+          aria-live="polite"
+        >
           {active
             ? `Showing ${matchedCount} of ${totalCount} ${totalCount === 1 ? "task" : "tasks"}`
             : `${totalCount} ${totalCount === 1 ? "task" : "tasks"}`}
         </span>
 
         {highlightedCount > 0 && (
-          <span className="highlight-pill">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-solid border-accent bg-paper px-2.5 py-1 text-[0.84rem]">
             {highlightedCount} highlighted
             <button
               type="button"

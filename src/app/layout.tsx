@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import "../board/board.css";
 
 export const metadata: Metadata = {
   title: "Folio | Project boards",
@@ -16,7 +15,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body>{children}</body>
+      <body className="m-0 flex h-dvh flex-col bg-paper font-sans text-[15px] leading-[1.45] text-ink">
+        {children}
+      </body>
     </html>
   );
 }

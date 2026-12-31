@@ -71,7 +71,9 @@ export function Dialog({
   return (
     <dialog
       ref={dialog}
-      className={wide ? "dialog-wide" : undefined}
+      className={
+        wide ? "w-[min(680px,94vw)] shadow-dialog" : "w-[min(480px,94vw)]"
+      }
       aria-labelledby="dialog-title"
       onCancel={(e) => {
         e.preventDefault();
@@ -81,9 +83,18 @@ export function Dialog({
         if (e.target === e.currentTarget) dismiss();
       }}
     >
-      <section className="panel">
-        <div className={wide ? "row panel-header" : "row"}>
-          <h2 id="dialog-title">
+      <section className="panel flex min-w-0 flex-col gap-4.5 p-4.5 wrap-anywhere md:p-6 short:py-3">
+        <div
+          className={
+            wide
+              ? "row sticky top-0 z-2 -mx-6 -mt-6 border-0 border-b border-solid border-line bg-surface px-6 pt-4.5 pb-3.5"
+              : "row"
+          }
+        >
+          <h2
+            id="dialog-title"
+            className="font-serif text-[27px] leading-[1.2] font-normal tracking-[-0.7px]"
+          >
             {confirm ? "Discard unsaved changes?" : title}
           </h2>
           <button
@@ -109,7 +120,7 @@ export function Dialog({
             </div>
           </>
         )}
-        <div className="dialog-body" hidden={confirm}>
+        <div className={confirm ? undefined : "contents"} hidden={confirm}>
           <DraftContext.Provider value={dirtyRef}>
             {children}
           </DraftContext.Provider>

@@ -342,7 +342,7 @@ export function SprintPlannerPanel({
   }
 
   return (
-    <div className="planner-panel">
+    <div className="flex flex-col gap-3">
       <div className="tabs" role="tablist" aria-label="Sprint planner views">
         <button
           type="button"
@@ -365,9 +365,9 @@ export function SprintPlannerPanel({
       </div>
 
       {tab === "planner" ? (
-        <div className="planner-section">
+        <div className="flex flex-col gap-3">
           {canWrite && (
-            <form className="planner-form" onSubmit={handleGeneratePlan}>
+            <form className="flex flex-col gap-3" onSubmit={handleGeneratePlan}>
               <label>
                 Sprint goal
                 <input
@@ -417,9 +417,9 @@ export function SprintPlannerPanel({
 
           {activeProposal ? (
             <div className="proposal-card">
-              <div className="proposal-header">
+              <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h3>{activeProposal.goal}</h3>
+                  <h3 className="m-0 text-[0.98rem]">{activeProposal.goal}</h3>
                   <small className="hint">
                     Base rev {activeProposal.baseBoardRevision} · Status:{" "}
                     <strong>{activeProposal.status}</strong> · Expires{" "}
@@ -465,17 +465,17 @@ export function SprintPlannerPanel({
                   </p>
                 )}
 
-              <ul className="proposal-items">
+              <ul className="detail-list">
                 {activeProposal.items.map((item) => {
                   const checked = approvedIds.includes(item.itemId);
                   return (
                     <li
                       key={item.itemId}
                       className={
-                        checked ? "proposal-item" : "proposal-item rejected"
+                        checked ? "proposal-item" : "proposal-item opacity-55"
                       }
                     >
-                      <label className="proposal-item-toggle">
+                      <label className="flex cursor-pointer items-start gap-2.5">
                         <input
                           type="checkbox"
                           checked={checked}
@@ -484,7 +484,7 @@ export function SprintPlannerPanel({
                         />
                         <div>
                           <strong>{item.summary}</strong>
-                          <div className="proposal-diff">
+                          <div className="my-0.5 mx-0 text-[0.86rem] text-accent">
                             {renderDiffLine(item)}
                           </div>
                           <small className="hint">{item.rationale}</small>
@@ -529,7 +529,7 @@ export function SprintPlannerPanel({
           )}
         </div>
       ) : (
-        <div className="summaries-section">
+        <div className="flex flex-col gap-3">
           <div className="row">
             <button
               type="button"
@@ -554,7 +554,7 @@ export function SprintPlannerPanel({
 
           {selectedSummary ? (
             <div className="summary-card">
-              <div className="ask-result-header">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <strong>
                   {selectedSummary.kind === "weekly"
                     ? "Weekly digest"
@@ -567,7 +567,7 @@ export function SprintPlannerPanel({
                 </small>
               </div>
 
-              <div className="summary-metrics-grid">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-2">
                 <div className="metric-box">
                   <span>Total</span>
                   <strong>{selectedSummary.metrics.totalTasks}</strong>
@@ -597,12 +597,12 @@ export function SprintPlannerPanel({
                 </div>
               </div>
 
-              <p className="ask-answer">{selectedSummary.narrative}</p>
+              <p className="ask-answer m-0 text-[0.94rem] whitespace-pre-wrap">{selectedSummary.narrative}</p>
 
               {selectedSummary.metrics.stateDurations.length > 0 && (
                 <div className="citation-section">
                   <h3>Deterministic time in state</h3>
-                  <ul className="citation-list">
+                  <ul className="detail-list">
                     {selectedSummary.metrics.stateDurations.map((d) => (
                       <li key={d.category} className="citation-card">
                         <span>
@@ -619,7 +619,7 @@ export function SprintPlannerPanel({
               {selectedSummary.citations.length > 0 && (
                 <div className="citation-section">
                   <h3>Linked cards</h3>
-                  <ul className="citation-list">
+                  <ul className="detail-list">
                     {selectedSummary.citations.map((cite) => (
                       <li key={cite.id} className="citation-card">
                         <button
@@ -645,8 +645,8 @@ export function SprintPlannerPanel({
           )}
 
           {canWrite && schedule && (
-            <form className="schedule-form" onSubmit={handleSaveSchedule}>
-              <h3>Opt-in scheduled summaries</h3>
+            <form className="schedule-form gap-3" onSubmit={handleSaveSchedule}>
+              <h3 className="m-0 text-[0.98rem]">Opt-in scheduled summaries</h3>
               <label className="filter-checkbox">
                 <input
                   type="checkbox"

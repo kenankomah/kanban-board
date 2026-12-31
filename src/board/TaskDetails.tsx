@@ -250,7 +250,7 @@ export function TaskDetails({
   return (
     <>
       {(task.priority || task.assigneeLabel) && (
-        <div className="task-badges">
+        <div className="flex flex-wrap gap-1.5">
           {task.priority && (
             <span className="badge">Priority: {task.priority}</span>
           )}
@@ -263,14 +263,14 @@ export function TaskDetails({
         </div>
       )}
 
-      {task.description && <p className="description">{task.description}</p>}
+      {task.description && <p className="whitespace-pre-wrap">{task.description}</p>}
 
       {dependencies.length > 0 && (
         <section className="task-meta-section" aria-label="Dependencies">
           <h3>Depends on</h3>
-          <ul className="dep-list">
+          <ul className="m-0 flex list-none flex-wrap gap-1.5 pl-0 text-[0.92rem]">
             {dependencies.map((dep) => (
-              <li key={dep.id} className="dep-pill">
+              <li key={dep.id} className="rounded-md border border-solid border-line px-2 py-1 text-[0.85rem]">
                 <strong>{dep.key ?? dep.id}</strong> {dep.title}
               </li>
             ))}
@@ -281,7 +281,7 @@ export function TaskDetails({
       {(task.acceptanceCriteria?.length ?? 0) > 0 && (
         <section className="task-meta-section" aria-label="Acceptance criteria">
           <h3>Acceptance criteria</h3>
-          <ul className="criteria-list">
+          <ul className="m-0 flex flex-col gap-1 pl-4.5 text-[0.92rem]">
             {task.acceptanceCriteria!.map((criterion, idx) => (
               <li key={`${idx}-${criterion}`}>{criterion}</li>
             ))}
@@ -315,10 +315,10 @@ export function TaskDetails({
           <section className="task-meta-section" aria-label="GitHub activity">
             <h3>GitHub activity</h3>
             {githubActivity.links.length > 0 && (
-              <ul className="github-links-list">
+              <ul className="detail-list">
                 {githubActivity.links.map((link) => (
                   <li key={link.id} className="github-link-item">
-                    <div className="github-link-row">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span>
                         <span className="badge">
                           {link.kind === "pull_request"
@@ -332,7 +332,7 @@ export function TaskDetails({
                             href={link.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="github-link-anchor"
+                            className="font-semibold text-ink underline underline-offset-2"
                           >
                             {link.title}
                           </a>
@@ -344,7 +344,7 @@ export function TaskDetails({
                         {link.checkConclusion ?? link.state}
                       </span>
                     </div>
-                    <div className="github-link-meta">
+                    <div className="flex flex-wrap gap-2.5 text-[0.8rem] text-muted">
                       {link.headSha && (
                         <span>
                           SHA <code>{link.headSha.slice(0, 7)}</code>
@@ -363,10 +363,10 @@ export function TaskDetails({
             )}
 
             {githubActivity.diffJobs.length > 0 && (
-              <div className="github-diff-list">
+              <div className="flex flex-col gap-3">
                 {githubActivity.diffJobs.map((job) => (
                   <article key={job.id} className="github-diff-card">
-                    <div className="github-link-row">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <strong>
                         PR #{job.prNumber} diff summary (
                         <code>{job.commitSha.slice(0, 7)}</code>)
@@ -375,7 +375,7 @@ export function TaskDetails({
                     </div>
                     {job.summary && <p className="summary">{job.summary}</p>}
                     {job.criteriaChecklist.length > 0 && (
-                      <ul className="github-criteria-list">
+                      <ul className="detail-list text-[0.85rem] leading-[1.4]">
                         {job.criteriaChecklist.map((item, idx) => (
                           <li key={`${idx}-${item.criterion}`}>
                             <span className="badge">{item.status}</span>{" "}
@@ -385,7 +385,7 @@ export function TaskDetails({
                       </ul>
                     )}
                     {job.omittedFiles.length > 0 && (
-                      <p className="github-omitted-note">
+                      <p className="github-omitted-note mx-0 mt-1 mb-0 text-[0.8rem] text-muted">
                         Omitted files ({job.omittedFiles.length}):{" "}
                         {job.omittedFiles.join(", ")}
                         {job.omissionReason ? ` (${job.omissionReason})` : ""}
@@ -402,10 +402,10 @@ export function TaskDetails({
         <section className="task-meta-section" aria-label="Task comments">
           <h3>Comments &amp; review evidence ({comments.length})</h3>
           {comments.length > 0 && (
-            <ul className="comment-list">
+            <ul className="detail-list">
               {comments.map((comment) => (
-                <li className="comment-item" key={comment.id}>
-                  <div className="comment-header">
+                <li className="flex flex-col gap-1 rounded-lg border border-solid border-line bg-paper px-3 py-2.5" key={comment.id}>
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[0.82rem]">
                     <span>
                       <strong>{comment.authorLabel}</strong>{" "}
                       {comment.authorType === "agent" && (
@@ -416,7 +416,7 @@ export function TaskDetails({
                       {new Date(comment.createdAt).toLocaleString()}
                     </small>
                   </div>
-                  <p className="comment-body">{comment.body}</p>
+                  <p className="m-0 text-[0.9rem] whitespace-pre-wrap">{comment.body}</p>
                 </li>
               ))}
             </ul>
@@ -446,9 +446,9 @@ export function TaskDetails({
       )}
 
       {canRefine && (
-        <section className="ai-refine" aria-label="AI task refinement">
+        <section className="ai-refine flex flex-col gap-2.5 border-0 border-t border-solid border-line pt-3" aria-label="AI task refinement">
           {!refinement ? (
-            <div className="ai-refine-trigger">
+            <div className="flex flex-col gap-2.5">
               <label>
                 Refinement focus (optional)
                 <input
@@ -469,10 +469,10 @@ export function TaskDetails({
               {refineError && <p role="alert">{refineError}</p>}
             </div>
           ) : (
-            <div className="ai-refine-review">
-              <div className="ai-refine-header">
+            <div className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-0.5">
                 <h3>Proposed AI refinement</h3>
-                <small className="telemetry-meta">
+                <small className="block text-[0.8rem] opacity-75">
                   {refinement.usage.provider} · {refinement.usage.model} ·{" "}
                   {refinement.usage.latencyMs}ms ·{" "}
                   {refinement.usage.inputTokens +
@@ -484,7 +484,7 @@ export function TaskDetails({
                 <p className="summary">{refinement.proposal.rationale}</p>
               )}
 
-              <div className="diff-group">
+              <div className="flex flex-col gap-2.5">
                 <label className="check">
                   <input
                     type="checkbox"
@@ -495,8 +495,8 @@ export function TaskDetails({
                     <strong>Description</strong>
                   </span>
                 </label>
-                <div className="diff-box">
-                  <p className="diff-before">
+                <div className="flex flex-col gap-1.5 rounded-lg border border-solid border-line p-2.5 text-[0.9rem]">
+                  <p className="opacity-75">
                     <strong>Current:</strong>{" "}
                     {task.description.trim() || "(empty)"}
                   </p>
@@ -507,7 +507,7 @@ export function TaskDetails({
               </div>
 
               {refinement.proposal.subtasks.length > 0 && (
-                <div className="diff-group">
+                <div className="flex flex-col gap-2.5">
                   <p>
                     <strong>Proposed subtasks</strong> (added to existing)
                   </p>
@@ -529,7 +529,7 @@ export function TaskDetails({
               )}
 
               {refinement.proposal.acceptanceCriteria.length > 0 && (
-                <div className="diff-group">
+                <div className="flex flex-col gap-2.5">
                   <p>
                     <strong>Proposed acceptance criteria</strong>
                   </p>

@@ -1,26 +1,61 @@
-* {
-  box-sizing: border-box;
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "../board/board.css" layer(components);
+
+@source "../**/*.tsx";
+
+@theme {
+  --color-accent: #b84025;
+  --color-muted: #646559;
+  --color-paper: #f6f3ea;
+  --color-surface: #fffef9;
+  --color-line: #d8d6c9;
+  --color-ink: #27291f;
+  --color-sidebar: #efecdf;
+  --color-sidebar-hover: #e7e3d4;
+  --color-selected: #f3daca;
+  --color-selected-ink: #942f19;
+  --color-accent-hover: #94351f;
+  --color-secondary: #f3eee2;
+  --color-secondary-ink: #643d2b;
+  --color-secondary-hover: #f0e9d9;
+  --color-danger: #a42c29;
+  --color-danger-hover: #83201e;
+  --color-focus: #2e61b8;
+  --color-input: #898878;
+  --color-invalid: #bb3333;
+  --color-complete: #306849;
+  --color-field-error: #a02626;
+  --color-account-hover: #ebe4d4;
+  --color-success: #2f7d4c;
+  --color-success-ink: #1f5c36;
+  --color-warning: #b4690e;
+  --color-warning-ink: #8a4f08;
+  --color-inferred: #5b4bb7;
+  --color-inferred-ink: #423394;
+  --color-error: #b42318;
+  --color-error-ink: #912018;
+  --color-notice: #fff4d6;
+  --color-notice-ink: #503916;
+  --color-backdrop: #28271f80;
+  --shadow-dialog: 0 20px 56px rgba(39, 41, 31, 0.2);
+  --shadow-auth: 0 12px 32px rgba(39, 41, 31, 0.08);
+  --spacing-sidebar: clamp(212px, 20vw, 288px);
+  --font-sans: "Segoe UI", Arial, sans-serif;
+  --font-serif: Georgia, "Times New Roman", serif;
+  --font-mono: "Courier New", monospace;
+  --spacing-gutter: clamp(18px, 3.4vw, 56px);
+  --radius-control: 5px;
+  --radius-panel: 10px;
 }
-:root {
-  --accent: #b84025;
-  --muted: #646559;
-  --paper: #f6f3ea;
-  --surface: #fffef9;
-  --line: #d8d6c9;
-  --ink: #27291f;
-  --serif: Georgia, "Times New Roman", serif;
-  --mono: "Courier New", monospace;
-  --gutter: clamp(18px, 3.4vw, 56px);
-}
-body {
-  margin: 0;
-  font:
-    400 15px/1.45 "Segoe UI",
-    Arial,
-    sans-serif;
-  color: var(--ink);
-  background: var(--paper);
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
+
+@custom-variant short (@media (max-height: 540px));
+
+/* Preserve native form and dialog defaults instead of applying Preflight. */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
 }

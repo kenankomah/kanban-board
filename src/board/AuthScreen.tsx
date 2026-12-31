@@ -32,18 +32,16 @@ export function AuthScreen() {
         });
       }
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Authentication failed.",
-      );
+      setError(err instanceof Error ? err.message : "Authentication failed.");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <main className="auth-shell">
+    <main className="grid min-h-0 flex-1 place-items-center overflow-y-auto px-5 py-8">
       <section className="auth-card" aria-labelledby="auth-heading">
-        <div className="auth-header">
+        <div className="flex flex-col gap-1.5">
           <span className="brand">Folio</span>
           <h1 id="auth-heading">
             {mode === "login"
@@ -55,7 +53,7 @@ export function AuthScreen() {
           </p>
         </div>
         <div
-          className="auth-tabs"
+          className="auth-tabs grid grid-cols-2 gap-1.5 rounded-lg border border-solid border-line bg-paper p-1"
           role="tablist"
           aria-label="Authentication mode"
         >
@@ -84,7 +82,7 @@ export function AuthScreen() {
             Create account
           </button>
         </div>
-        <form onSubmit={submit}>
+        <form className="gap-3" onSubmit={submit}>
           {mode === "register" && (
             <label>
               Full name
@@ -140,19 +138,22 @@ export function AuthScreen() {
                 : "Create account"}
           </button>
         </form>
-        <div className="auth-guide-bar">
+        <div className="mt-1 flex flex-col gap-2.5 border-0 border-t border-solid border-line pt-3.5">
           <p className="summary">
             New to Folio? Read the walkthrough before signing in.
           </p>
-          <div className="auth-guide-actions">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <button
               type="button"
-              className="secondary"
+              className="secondary min-h-9.5 px-3.5 py-2 text-[14px]"
               onClick={() => setShowGuide(true)}
             >
               How to use Folio
             </button>
-            <Link href="/guide" className="guide-inline-link">
+            <Link
+              href="/guide"
+              className="text-[0.9rem] font-semibold text-accent underline underline-offset-[3px]"
+            >
               Open full guide page
             </Link>
           </div>

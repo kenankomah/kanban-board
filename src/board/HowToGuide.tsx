@@ -139,11 +139,7 @@ export const GUIDE_STEPS: GuideStep[] = [
   },
 ];
 
-export function HowToGuide({
-  compact = false,
-}: {
-  compact?: boolean;
-}) {
+export function HowToGuide({ compact = false }: { compact?: boolean }) {
   const [activeStep, setActiveStep] = useState<number | "all">(
     compact ? 1 : "all",
   );
@@ -154,8 +150,12 @@ export function HowToGuide({
       : GUIDE_STEPS.filter((step) => step.number === activeStep);
 
   return (
-    <div className="guide-content">
-      <div className="guide-toolbar" role="region" aria-label="Guide view mode">
+    <div className="flex flex-col gap-4">
+      <div
+        className="flex flex-col gap-2.5"
+        role="region"
+        aria-label="Guide view mode"
+      >
         <p className="summary">
           Follow these 10 steps in order, or jump straight to the workflow you
           need. Available before and after signing in.
@@ -180,18 +180,14 @@ export function HowToGuide({
         </div>
       </div>
 
-      <nav className="guide-index" aria-label="Guide steps">
+      <nav className="flex flex-wrap gap-1.5" aria-label="Guide steps">
         {GUIDE_STEPS.map((step) => {
           const isCurrent = activeStep === step.number;
           return (
             <button
               key={step.id}
               type="button"
-              className={
-                isCurrent
-                  ? "guide-step-chip active"
-                  : "guide-step-chip"
-              }
+              className="group rounded-full border border-solid border-line bg-surface px-[11px] py-[5px] text-left text-[0.82rem] text-ink aria-[current=step]:border-accent aria-[current=step]:bg-accent aria-[current=step]:text-white"
               aria-current={isCurrent ? "step" : undefined}
               onClick={() => {
                 if (activeStep === "all") {
@@ -203,27 +199,38 @@ export function HowToGuide({
                 }
               }}
             >
-              <span>{step.number}.</span> {step.title}
+              <span className="font-bold text-accent group-aria-[current=step]:text-white">
+                {step.number}.
+              </span>{" "}
+              {step.title}
             </button>
           );
         })}
       </nav>
 
-      <ol className="guide-steps">
+      <ol className="m-0 flex list-none flex-col gap-3.5 p-0">
         {visibleSteps.map((step) => (
-          <li key={step.id} id={step.id} className="guide-step-card">
-            <div className="guide-step-header">
-              <span className="guide-step-badge">Step {step.number}</span>
-              <h2>{step.title}</h2>
+          <li
+            key={step.id}
+            id={step.id}
+            className="guide-step-card flex flex-col gap-2 rounded-panel border border-solid border-line bg-surface px-4.5 py-4"
+          >
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center rounded-full border border-solid border-line bg-paper px-[9px] py-0.5 text-[0.78rem] font-bold tracking-[0.03em] text-accent uppercase">
+                Step {step.number}
+              </span>
+              <h2 className="font-serif text-[1.08rem] font-semibold">
+                {step.title}
+              </h2>
             </div>
-            <p className="guide-step-summary">{step.summary}</p>
-            <ul className="guide-action-list">
+            <p className="m-0 text-[0.92rem] text-muted">{step.summary}</p>
+            <ul className="mx-0 mt-0.5 mb-0 flex flex-col gap-[5px] pl-5">
               {step.actions.map((action, idx) => (
                 <li key={`${step.id}-a-${idx}`}>{action}</li>
               ))}
             </ul>
             {step.tip && (
-              <p className="guide-tip">
+              <p className="mx-0 mt-1 mb-0 rounded-r-md border-0 border-l-3 border-solid border-accent bg-paper px-2.5 py-2 text-[0.86rem]">
                 <strong>Tip:</strong> {step.tip}
               </p>
             )}
@@ -232,7 +239,7 @@ export function HowToGuide({
       </ol>
 
       {activeStep !== "all" && (
-        <div className="guide-pager">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1.5">
           <button
             type="button"
             className="secondary"

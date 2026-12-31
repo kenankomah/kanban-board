@@ -948,6 +948,10 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
       page.getByRole("heading", { name: "Sign in to your workspace" }),
     ).toBeVisible();
 
+    // Match the existing Windows Chromium baselines and system fonts.
+    if (process.platform === "win32")
+      await expect(page).toHaveScreenshot("sign-in.png");
+
     await button(page, "How to use Folio").click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -973,6 +977,9 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
       page.getByRole("heading", { level: 1, name: "Step-by-step how-to guide" }),
     ).toBeVisible();
     await expect(page.locator(".guide-step-card")).toHaveCount(10);
+
+    if (process.platform === "win32")
+      await expect(page).toHaveScreenshot("guide.png");
 
     // Return to sign-in screen cleanly
     await page

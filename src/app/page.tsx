@@ -13,9 +13,9 @@ export default function Home() {
   if (!apiUrl && !allowLocalMode) {
     return (
       <div className="kanban">
-        <main className="auth-shell">
+        <main className="grid min-h-0 flex-1 place-items-center overflow-y-auto px-5 py-8">
           <section className="auth-card" aria-labelledby="config-error-heading">
-            <div className="auth-header">
+            <div className="flex flex-col gap-1.5">
               <p className="brand">Folio</p>
               <h1 id="config-error-heading">Backend API not configured</h1>
               <p>

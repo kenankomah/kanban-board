@@ -43,10 +43,11 @@ export function useBoardDialog(reveal: (id: string) => void) {
       if (view?.type === "edit-board") {
         if (view.editColumnId)
           return document.getElementById(`edit-column-${view.editColumnId}`);
-        if (view.addColumn)
-          return document.querySelector<HTMLButtonElement>(
-            ".lane:last-child .add-task",
-          );
+        if (view.addColumn) {
+          const actions =
+            document.querySelectorAll<HTMLButtonElement>("[data-add-task]");
+          return actions.item(actions.length - 1);
+        }
       }
       return null;
     };

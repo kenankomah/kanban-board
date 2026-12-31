@@ -250,7 +250,7 @@ export function WorkspacePanel({ close }: { close: () => void }) {
     : "";
 
   return (
-    <div className="workspace-panel">
+    <div className="flex flex-col gap-3">
       <p className="summary">
         <strong>{activeWorkspace?.name ?? "Workspace"}</strong> · Your role:{" "}
         <strong>{activeRole}</strong>
@@ -374,7 +374,7 @@ export function WorkspacePanel({ close }: { close: () => void }) {
           {isOwner && (
             <fieldset>
               <legend>Invite collaborator</legend>
-              <form onSubmit={handleInvite}>
+              <form className="gap-3" onSubmit={handleInvite}>
                 <label>
                   Collaborator email
                   <input
@@ -479,7 +479,7 @@ export function WorkspacePanel({ close }: { close: () => void }) {
               to Folio over standard MCP stdio. Agents can submit work to Review
               but can never move cards to Done.
             </p>
-            <form onSubmit={handleCreateAgentToken}>
+            <form className="gap-3" onSubmit={handleCreateAgentToken}>
               <div className="row">
                 <label>
                   Token name
@@ -502,7 +502,7 @@ export function WorkspacePanel({ close }: { close: () => void }) {
                   />
                 </label>
               </div>
-              <div className="scope-grid">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-1.5">
                 {availableScopes.map((item) => (
                   <label className="check" key={item.scope}>
                     <input
@@ -532,7 +532,9 @@ export function WorkspacePanel({ close }: { close: () => void }) {
                 </label>
                 <div>
                   <small>MCP stdio config snippet (Cursor / Claude):</small>
-                  <pre className="mcp-config-pre">{mcpConfigSnippet}</pre>
+                  <pre className="mx-0 mt-1.5 mb-0 overflow-x-auto rounded-lg border border-solid border-line bg-paper px-3 py-2.5 font-mono text-[0.78rem] leading-[1.4] font-normal whitespace-pre">
+                    {mcpConfigSnippet}
+                  </pre>
                 </div>
               </>
             )}
@@ -618,7 +620,7 @@ export function WorkspacePanel({ close }: { close: () => void }) {
         <>
           <fieldset>
             <legend>Accept invitation</legend>
-            <form onSubmit={handleAccept}>
+            <form className="gap-3" onSubmit={handleAccept}>
               <label>
                 Invitation token
                 <input
@@ -637,7 +639,7 @@ export function WorkspacePanel({ close }: { close: () => void }) {
 
           <fieldset>
             <legend>Create new workspace</legend>
-            <form onSubmit={handleCreateWorkspace}>
+            <form className="gap-3" onSubmit={handleCreateWorkspace}>
               <label>
                 Workspace name
                 <input

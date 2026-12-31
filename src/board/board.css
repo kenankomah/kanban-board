@@ -1,17 +1,15 @@
-.kanban {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+/* Shared defaults for the board, dialogs and standalone pages. */
+.kanban,
+:where(.kanban) :is(.workspace, main) {
+  @apply flex min-h-0 min-w-0 flex-1 flex-col;
 }
+
 :where(.kanban) {
   h1,
   h2,
   p,
   fieldset {
-    margin: 0;
-    overflow-wrap: anywhere;
+    @apply m-0 wrap-anywhere;
   }
   button,
   input,
@@ -21,430 +19,138 @@
     color: inherit;
   }
   button {
-    font-weight: 600;
-    cursor: pointer;
-    background: none;
-    border: 0;
-    padding: 0;
-    min-height: 44px;
-    overflow-wrap: anywhere;
-  }
-  button:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
+    @apply min-h-11 cursor-pointer border-0 bg-transparent p-0 font-semibold wrap-anywhere disabled:cursor-not-allowed disabled:opacity-50;
   }
   :focus-visible {
-    outline: 3px solid #2e61b8;
-    outline-offset: 2px;
-  }
-  .workspace,
-  main {
-    flex: 1;
-    min-height: 0;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  header,
-  .tools,
-  .row,
-  .lane-heading,
-  .brand,
-  .identity,
-  .progress,
-  .card small {
-    display: flex;
-    align-items: center;
-  }
-  .workspace {
-    --sidebar-width: clamp(212px, 20vw, 288px);
+    @apply outline-3 outline-offset-2 outline-focus;
   }
   header {
-    justify-content: space-between;
-    gap: 24px;
-    padding-right: var(--gutter);
-    min-height: 68px;
-    flex: none;
-    border-bottom: 1px solid var(--line);
-  }
-  .identity {
-    width: var(--sidebar-width);
-    padding: 0 12px 0 24px;
-    justify-content: space-between;
-  }
-  .board-layout {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-  }
-  .brand {
-    flex: none;
-    font: bold 29px var(--serif);
-    letter-spacing: -1.5px;
-    padding-left: 38px;
-    background: url(/folio.svg) no-repeat left center / 32px;
-  }
-  .board-list button {
-    width: 100%;
-    text-align: left;
-    padding: 12px;
-    border-bottom: 1px solid var(--line);
-  }
-  .board-list button[aria-current],
-  .secondary:hover,
-  .check:hover,
-  .board-list button:hover {
-    background-color: #f0e9d9;
-  }
-  .board-list .create,
-  .more:hover,
-  .icon:hover {
-    color: var(--accent);
-  }
-  .sidebar {
-    flex: 0 0 var(--sidebar-width);
-    overflow-y: auto;
-    padding: 36px 14px;
-    background: #efecdf;
-    border-right: 1px solid var(--line);
-  }
-  .sidebar h2 {
-    margin: 0 10px 18px;
-    font: bold 12px var(--mono);
-    letter-spacing: 1.4px;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-  .sidebar button {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    padding: 13px 10px;
-    border: 0;
-    border-radius: 5px;
-    margin-bottom: 4px;
-  }
-  .sidebar button span[aria-hidden] {
-    font: 13px var(--mono);
-    color: var(--muted);
-  }
-  .sidebar button:hover {
-    background: #e7e3d4;
-  }
-  .sidebar button[aria-current] {
-    color: #942f19;
-    background: #f3daca;
-  }
-  .sidebar button[aria-current] span {
-    color: inherit;
-  }
-  .sidebar .create {
-    margin-top: 12px;
-  }
-  .project {
-    margin: 0 var(--gutter);
-    min-height: clamp(152px, 15vw, 200px);
-    display: flex;
-    flex-direction: column;
-    flex: none;
-    justify-content: center;
-    background: url(/landscape.svg) right bottom / 32% auto no-repeat;
-    padding-right: 34%;
-  }
-  .eyebrow {
-    font: bold 12px var(--mono);
-    letter-spacing: 1.4px;
-    text-transform: uppercase;
-    color: var(--accent);
+    @apply min-h-15 flex-none px-gutter md:min-h-17 md:pl-0 short:min-h-12.5;
   }
   h1 {
-    font: 400 clamp(38px, 5.6vw, 66px)/1.15 var(--serif);
-    letter-spacing: -0.052em;
-    margin: 7px 0 10px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    @apply mt-[7px] mb-2.5 truncate font-serif text-[clamp(28px,6.6vw,40px)] leading-[1.15] font-normal tracking-[-0.052em] md:text-[clamp(38px,5.6vw,66px)] short:my-0 short:text-[26px];
   }
-  .summary,
-  .more {
-    font-size: 14px;
-    color: var(--muted);
-    font-weight: 500;
+  .brand {
+    @apply flex flex-none items-center pl-[31px] font-serif text-[25px] leading-[normal] font-bold tracking-[-1.5px] md:pl-9.5 md:text-[29px];
+    background: url(/folio.svg) no-repeat left center / 32px;
+    @media (max-width: 767px) {
+      background-size: 26px;
+    }
+  }
+  .summary {
+    @apply text-[12px] font-medium text-muted md:text-[14px] short:hidden;
+  }
+
+  /* Board navigation */
+  .board-link {
+    @apply mb-1 flex w-full items-baseline gap-3 rounded-control px-2.5 py-[13px] text-left hover:bg-sidebar-hover;
+  }
+  .account-action {
+    @apply inline-flex min-h-9 w-full items-center justify-center rounded-md border border-solid border-line bg-paper px-2.5 py-[7px] text-center text-[13px] text-ink hover:bg-account-hover flex-none gap-3;
+  }
+  .project {
+    @apply min-h-[114px] pr-[32%] md:min-h-[clamp(152px,15vw,200px)] md:pr-[34%];
+    background: url(/landscape.svg) right bottom / 32% auto no-repeat;
   }
   @media (min-width: 768px) {
     .compact .project {
-      background: none;
-      min-height: 70px;
-      padding: 0;
+      @apply min-h-17.5 bg-none p-0;
     }
     .compact h1 {
-      font-size: 32px;
+      @apply text-[32px];
     }
     .compact :is(.eyebrow, .summary) {
-      display: none;
+      @apply hidden;
     }
   }
-  .tools {
-    gap: 6px;
-    flex: none;
+  @media (max-height: 540px) {
+    .project,
+    .compact .project {
+      @apply min-h-13 bg-none p-0;
+    }
+    .compact h1 {
+      @apply text-[26px];
+    }
   }
+  @media (max-width: 960px) {
+    header:has(.tools-secondary) {
+      @apply flex-wrap py-2;
+    }
+    header:has(.tools-secondary) .tools {
+      @apply flex-wrap justify-end;
+    }
+  }
+
+  /* Controls */
   .primary,
   .secondary,
   .danger {
-    border-radius: 5px;
-    padding: 11px 18px;
-    flex-shrink: 0;
-    color: white;
-    background: var(--accent);
+    @apply shrink-0 rounded-control px-4.5 py-[11px] text-white;
   }
-  .primary:hover:enabled {
-    background: #94351f;
+  .primary {
+    @apply bg-accent enabled:hover:bg-accent-hover;
   }
   .secondary {
-    color: #643d2b;
-    background: #f3eee2;
+    @apply bg-secondary text-secondary-ink hover:bg-secondary-hover;
   }
   .danger {
-    background: #a42c29;
-  }
-  .danger:hover {
-    background: #83201e;
+    @apply bg-danger hover:bg-danger-hover;
   }
   .icon {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    font-size: 26px;
-    font-weight: 400;
-    color: var(--ink);
+    @apply grid w-11 flex-none place-items-center text-[26px] font-normal text-ink hover:text-accent;
   }
-  .actions {
-    font-size: 17px;
-    letter-spacing: 2px;
+  .add {
+    @apply max-md:px-3 max-md:py-2 max-md:text-[14px];
+    @media (max-width: 460px) {
+      @apply px-2 capitalize;
+      span {
+        @apply hidden;
+      }
+    }
   }
+  .tool-chip {
+    @apply min-h-9.5 px-[13px] py-2 text-[14px];
+  }
+  .filter-btn {
+    @apply min-h-8 px-2.5 py-1 text-[0.84rem];
+  }
+
+  /* The drag sensor measures these dimensions before lifting a card. */
   .columns {
-    display: flex;
-    flex: 1;
-    gap: clamp(16px, 2.2vw, 36px);
-    overflow: auto;
-    padding: 0 var(--gutter) 24px;
+    @apply flex-1 gap-[clamp(16px,2.2vw,36px)] overflow-auto px-gutter pb-6 md:flex;
   }
   .lane {
     flex: 1 0 224px;
-    min-width: 0;
-    max-width: 620px;
-    border-top: 2px solid var(--ink);
-  }
-  .lane-heading {
-    padding-block: 9px;
-  }
-  .lane-heading .add-task {
-    margin-right: -10px;
   }
   .lane h2 {
-    margin-right: auto;
-    font: 400 25px/1.2 var(--serif);
-    letter-spacing: -0.6px;
-  }
-  .lane h2 span {
-    font: 14px var(--mono);
-    color: var(--muted);
-    vertical-align: middle;
-  }
-  .cards {
-    min-height: 108px;
+    @apply text-[23px] leading-[1.2] font-normal md:text-[25px];
   }
   .card {
-    scroll-margin: 6px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 14px;
-    width: 100%;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    min-height: 108px;
-    text-align: left;
-    margin-bottom: 12px;
-    padding: 17px;
-    border-radius: 5px;
-    font-weight: 600;
-    font-size: 16px;
-    line-height: 1.35;
-    letter-spacing: -0.25px;
-  }
-  .card > span {
-    max-width: 100%;
-  }
-  .card:hover {
-    border-color: var(--accent);
-  }
-  /* An immediate Escape can return to the origin before WebKit paints a move.
-     Give that drop a transform so the drag library still receives transitionend. */
-  .keyboard-drag .card.dropping {
-    transform: translateZ(0);
+    @apply mb-2 flex min-h-[58px] w-full scroll-m-1.5 max-md:items-center justify-between gap-3.5 rounded-control border border-solid border-line bg-surface p-3 text-left text-[15px] leading-[1.35] font-semibold tracking-[-0.25px] hover:border-accent md:mb-3 md:min-h-27 md:flex-col md:p-[17px] md:text-[16px];
   }
   .card small {
-    width: 100%;
-    color: var(--muted);
-    font: 13px var(--mono);
-    letter-spacing: 0;
+    @apply flex flex-none items-center font-mono text-[13px] leading-[normal] font-normal tracking-normal text-muted md:w-full md:flex-initial;
   }
-  .reference {
-    margin-left: auto;
-    font-size: 12px;
-  }
-  .progress {
-    gap: 8px;
-  }
-  .finished {
-    color: #306849;
+  .card[data-highlighted] {
+    border-color: var(--color-accent);
+    box-shadow:
+      0 0 0 2px var(--color-accent),
+      0 4px 14px rgba(0, 0, 0, 0.08);
   }
   .track {
-    width: 51px;
-    height: 4px;
-    background: var(--line);
     mask-image: linear-gradient(
       to right,
       black calc(100% - 3px),
       transparent 0
     );
   }
-  .track > span {
-    display: block;
-    background: var(--accent);
-    height: 100%;
-  }
-  .more {
-    display: block;
-    padding: 4px 0;
-  }
-  .more:hover {
-    text-decoration: underline;
-  }
-  .empty {
-    display: grid;
-    place-items: center;
-    align-content: center;
-    gap: 20px;
-    flex: 1;
-    text-align: center;
-    padding: 24px;
-    font-weight: 700;
-    color: var(--muted);
-  }
-  dialog {
-    border: 0;
-    border-radius: 10px;
-    background: var(--surface);
-    width: min(480px, 94vw);
-    max-height: 92dvh;
-    padding: 0;
-    color: inherit;
-  }
-  dialog::backdrop {
-    background: #28271f80;
-  }
-  .workspace:has(dialog[open]) .columns {
-    overflow: hidden;
-  }
-  .panel,
-  form,
-  fieldset {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    min-width: 0;
-  }
-  .panel {
-    padding: 24px;
-    overflow-wrap: anywhere;
-  }
-  .panel h2 {
-    font: 400 27px/1.2 var(--serif);
-    letter-spacing: -0.7px;
-  }
-  .panel p {
-    color: var(--muted);
-  }
-  .description {
-    white-space: pre-wrap;
-  }
-  .row {
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .row > * {
-    min-width: 0;
-  }
-  .row .secondary,
-  .row .danger {
-    flex: 1;
-    padding-inline: 10px;
-  }
-  fieldset {
-    border: 0;
-    padding: 0;
-    gap: 10px;
-  }
-  legend,
-  label {
-    font-size: 13px;
-    color: var(--muted);
-    font-weight: 700;
-  }
-  legend {
-    margin-bottom: 8px;
-  }
-  input:not([type="checkbox"]),
-  select,
-  textarea {
-    width: 100%;
-    min-width: 0;
-    display: block;
-    padding: 10px;
-    border: 1px solid #898878;
-    border-radius: 5px;
-    color: var(--ink);
-    background: white;
-    font-weight: 500;
-    font-size: 16px;
-  }
-  label input,
-  label textarea,
-  label select {
-    margin-top: 6px;
-  }
-  textarea {
-    resize: vertical;
-  }
-  input:user-invalid {
-    border-color: #bb3333;
-  }
-  .check {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    background: var(--paper);
-    padding: 12px;
-    cursor: pointer;
-    color: var(--ink);
-    border-radius: 5px;
-  }
-  .check input {
-    accent-color: var(--accent);
-    width: 18px;
-    height: 18px;
-    flex: none;
-    margin: 0;
-  }
-  .check input:checked + span {
-    text-decoration: line-through;
-    color: var(--muted);
+  /* WebKit needs a transform to fire transitionend on an immediate Escape. */
+  .keyboard-drag .card.dropping {
+    transform: translateZ(0);
   }
   @media (max-width: 979px) {
     .keyboard-drag {
+      display: flex;
       gap: 6px;
       padding-inline: 6px;
     }
@@ -452,7 +158,7 @@
       flex-basis: calc((100% - 12px) / 3);
     }
     .keyboard-drag .lane-heading h2 {
-      font: 600 14px/1.3 var(--serif);
+      font: 600 14px/1.3 var(--font-serif);
     }
     .keyboard-drag .lane-heading .icon,
     .keyboard-drag .card small {
@@ -463,1370 +169,190 @@
       font-size: 13px;
     }
   }
-  @media (max-width: 767px) {
-    .board-layout {
-      flex-direction: column;
-    }
-    .sidebar {
-      flex: none;
-      max-height: 36vh;
-      border-right: 0;
-      border-bottom: 1px solid var(--line);
-      padding: 16px 14px;
-    }
-    .identity {
-      width: auto;
-      padding: 0;
-      gap: 8px;
-    }
-    header {
-      flex-wrap: wrap;
-      padding-left: var(--gutter);
-      min-height: 60px;
-      gap: 4px;
-    }
-    .brand {
-      font-size: 25px;
-      padding-left: 31px;
-      background-size: 26px;
-    }
-    .tools {
-      gap: 4px;
-    }
-    .add {
-      padding: 8px 12px;
-      font-size: 14px;
-    }
-    .actions {
-      margin-right: -8px;
-    }
-    .project {
-      min-height: 114px;
-      padding-right: 32%;
-      background-size: 32%;
-    }
-    h1 {
-      font-size: clamp(28px, 6.6vw, 40px);
-    }
-    .eyebrow {
-      font-size: 11px;
-    }
-    .summary {
-      font-size: 12px;
-    }
-    /* Keyboard dragging needs adjacent lanes on the horizontal axis. */
-    .columns:not(.keyboard-drag) {
-      display: block;
-    }
-    .lane {
-      max-width: none;
-      padding-bottom: 12px;
-    }
-    .cards {
-      min-height: 54px;
-    }
-    .lane-heading {
-      padding-block: 5px;
-    }
-    .lane h2 {
-      font-size: 23px;
-    }
-    .card {
-      flex-direction: row;
-      align-items: center;
-      min-height: 58px;
-      margin-bottom: 8px;
-      padding: 12px;
-      font-size: 15px;
-    }
-    .card small {
-      width: auto;
-      flex: none;
-    }
-    .reference,
-    .track {
-      display: none;
-    }
-    .panel {
-      padding: 18px;
-    }
-  }
-  @media (max-width: 460px) {
-    .add span {
-      display: none;
-    }
-    .add {
-      padding-inline: 8px;
-      text-transform: capitalize;
-    }
-  }
-  @media (max-height: 540px) {
-    header {
-      min-height: 50px;
-    }
-    .project,
-    .compact .project {
-      min-height: 52px;
-      background: none;
-      padding: 0;
-    }
-    h1,
-    .compact h1 {
-      font-size: 26px;
-      margin: 0;
-    }
-    .eyebrow,
-    .summary {
-      display: none;
-    }
-    .panel {
-      padding-block: 12px;
-    }
-  }
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .warning {
-    display: flex;
-    flex-flow: row wrap;
-    gap: 8px;
-    align-items: center;
-    width: 100%;
-    padding: 8px 16px;
-    background: #fff4d6;
-    color: #503916;
-    max-height: 40dvh;
-    overflow: auto;
-  }
-  .warning p {
-    flex: 1 1 300px;
-  }
-  .warning button {
-    text-decoration: underline;
-    padding-inline: 8px;
-  }
 
-  .dialog-body:not([hidden]) {
-    display: contents;
+  /* Dialogs and forms */
+  dialog {
+    @apply max-h-[92dvh] rounded-panel border-0 bg-surface p-0 text-inherit backdrop:bg-backdrop;
   }
-  #column-error {
-    color: #a02626;
+  .workspace:has(dialog[open]) .columns {
+    overflow: hidden;
+  }
+  .panel p {
+    @apply text-muted;
+  }
+  .row {
+    @apply flex items-center justify-between gap-2;
+  }
+  .row > * {
+    @apply min-w-0;
+  }
+  .row .secondary,
+  .row .danger {
+    @apply flex-1 px-2.5;
   }
   @media (max-width: 420px) {
-    .row .secondary,
-    .row .danger,
-    .row .primary {
-      padding-inline: 8px;
-      flex: 1;
+    .row :is(.secondary, .danger, .primary) {
+      @apply flex-1 px-2;
     }
   }
-}
-
-.kanban .page-select {
-  margin-top: 12px;
-  position: sticky;
-  top: 0;
-  z-index: 1;
-}
-
-.kanban .auth-shell {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: grid;
-  place-items: center;
-  padding: 32px 20px;
-}
-
-.kanban .auth-card {
-  width: min(460px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding: 30px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface, #fff);
-  box-shadow: 0 12px 32px rgba(39, 41, 31, 0.08);
-}
-
-.kanban .auth-header {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.kanban .auth-card h1 {
-  font: 400 clamp(24px, 3vw, 30px)/1.2 var(--serif);
-  letter-spacing: -0.025em;
-  margin: 4px 0 0;
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-}
-
-.kanban .auth-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  padding: 4px;
-  border-radius: 8px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-}
-
-.kanban .auth-tabs button {
-  min-height: 38px;
-  padding: 8px 12px;
-  font-size: 14px;
-  text-align: center;
-}
-
-.kanban .auth-card form,
-.kanban .workspace-panel,
-.kanban .workspace-panel form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.kanban .auth-guide-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.kanban .auth-guide-actions button {
-  min-height: 38px;
-  padding: 8px 14px;
-  font-size: 14px;
-}
-
-.kanban .workspace-switcher {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  margin-bottom: 20px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-
-.kanban .workspace-switcher select {
-  width: 100%;
-  margin-top: 4px;
-  padding: 7px 10px;
-  font-size: 14px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: #fff;
-}
-
-.kanban .workspace-switcher .account-meta {
-  font-size: 0.82rem;
-  color: var(--muted);
-}
-
-.kanban .workspace-switcher .account-meta span {
-  text-transform: capitalize;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.kanban .workspace-switcher-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.kanban .workspace-switcher-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 36px;
-  margin: 0;
-  padding: 7px 10px;
-  font-size: 13px;
-  text-align: center;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--paper);
-  color: var(--ink);
-}
-
-.kanban .workspace-switcher-actions button:hover {
-  background: #ebe4d4;
-  color: var(--ink);
-}
-
-.kanban .sidebar-create-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 10px;
-}
-
-.kanban .sidebar-create-actions .create {
-  margin-top: 0;
-}
-
-.kanban .tools-secondary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: 6px;
-  padding-left: 10px;
-  border-left: 1px solid var(--line);
-}
-
-.kanban .tool-chip {
-  min-height: 38px;
-  padding: 8px 13px;
-  font-size: 14px;
-}
-
-@media (max-width: 960px) {
-  .kanban header:has(.tools-secondary) {
-    flex-wrap: wrap;
-    padding-block: 8px;
+  form,
+  fieldset {
+    @apply flex min-w-0 flex-col gap-4.5;
   }
-  .kanban header:has(.tools-secondary) .tools {
-    flex-wrap: wrap;
-    justify-content: flex-end;
+  fieldset {
+    @apply gap-2.5 border-0 p-0;
   }
-  .kanban .tools-secondary {
-    margin-left: 0;
-    padding-left: 0;
-    border-left: 0;
+  legend,
+  label {
+    @apply text-[13px] font-bold text-muted;
+  }
+  legend {
+    @apply mb-2;
+  }
+  input:not([type="checkbox"]),
+  select,
+  textarea {
+    @apply block w-full min-w-0 rounded-control border border-solid border-input bg-white p-2.5 text-[16px] font-medium text-ink;
+  }
+  label :is(input, textarea, select) {
+    @apply mt-1.5;
+  }
+  textarea {
+    @apply resize-y;
+  }
+  input:user-invalid {
+    @apply border-invalid;
+  }
+  .check {
+    @apply flex cursor-pointer items-center gap-3 rounded-control bg-paper p-3 text-ink hover:bg-secondary-hover;
+  }
+  .check input {
+    @apply m-0 size-4.5 flex-none accent-accent;
+  }
+  .check input:checked + span {
+    @apply text-muted line-through;
+  }
+  .warning button {
+    @apply px-2 underline;
   }
 }
 
-.kanban dialog.dialog-wide {
-  width: min(680px, 94vw);
-  box-shadow: 0 20px 56px rgba(39, 41, 31, 0.2);
-}
-
-.kanban dialog.dialog-wide .panel-header {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--surface);
-  margin: -24px -24px 0;
-  padding: 18px 24px 14px;
-  border-bottom: 1px solid var(--line);
-}
-
-.kanban .action-groups {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.kanban .action-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.kanban .action-group-label {
-  font: 700 11px var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin: 0;
-}
-
-.kanban .action-group button {
-  width: 100%;
-  text-align: left;
-  padding: 10px 14px;
-  min-height: 40px;
-}
-
-.kanban .action-group-danger {
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-.kanban .action-group-danger button {
-  text-align: center;
-}
-
-.kanban [role="tablist"].row {
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 4px;
-  border-radius: 8px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-}
-
-.kanban [role="tablist"].row > button {
-  flex: 1 1 110px;
-  min-height: 36px;
-  padding: 7px 10px;
-  font-size: 13.5px;
-  text-align: center;
-}
-
-.kanban .member-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.kanban .member-row small {
-  display: block;
-  opacity: 0.75;
-}
-
-.kanban .activity-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 280px;
-  overflow: auto;
-}
-
-.kanban .activity-list li {
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--line);
-}
-
-.kanban .activity-list small {
-  display: block;
-  opacity: 0.75;
-}
-
-.kanban .task-meta-section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.kanban .task-meta-section h3,
-.kanban .ai-refine h3 {
-  font-size: 0.9rem;
-  font-weight: 600;
-  margin: 0;
-}
-
-.kanban .criteria-list,
-.kanban .dep-list {
-  margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.92rem;
-}
-
-.kanban .dep-list {
-  list-style: none;
-  padding-left: 0;
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.kanban .dep-pill {
-  padding: 4px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-size: 0.85rem;
-}
-
-.kanban .ai-refine {
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.kanban .ai-refine-trigger,
-.kanban .ai-refine-review,
-.kanban .diff-group,
-.kanban .brief-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.kanban .ai-refine-header {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.kanban .diff-box {
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 0.9rem;
-}
-
-.kanban .diff-before {
-  opacity: 0.75;
-}
-
-.kanban .telemetry-meta {
-  display: block;
-  font-size: 0.8rem;
-  opacity: 0.75;
-}
-
-.kanban .brief-metrics {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-size: 0.88rem;
-}
-
-.kanban .brief-sections,
-.kanban .brief-badges,
-.kanban .brief-deps {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.kanban .badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: 0.78rem;
-}
-
-.kanban .badge-ok {
-  border-color: #2f7d4c;
-  color: #1f5c36;
-}
-
-.kanban .badge-warn {
-  border-color: #b4690e;
-  color: #8a4f08;
-}
-
-.kanban .badge-inferred {
-  border-color: #5b4bb7;
-  color: #423394;
-}
-
-.kanban .badge-error {
-  border-color: #b42318;
-  color: #912018;
-}
-
-.kanban .badge-close {
-  min-height: 20px;
-  padding: 0 4px;
-  font-size: 0.85rem;
-}
-
-.kanban .validation-alert {
-  padding: 10px 12px;
-  border: 1px solid #b42318;
-  border-radius: 8px;
-  color: #912018;
-  font-size: 0.9rem;
-}
-
-.kanban .validation-alert ul {
-  margin: 6px 0 0;
-  padding-left: 18px;
-}
-
-.kanban .brief-card-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-height: 360px;
-  overflow: auto;
-  padding-right: 4px;
-}
-
-.kanban .brief-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-
-.kanban .brief-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.kanban .brief-remove {
-  min-height: 32px;
-  padding: 4px 10px;
-  font-size: 0.82rem;
-}
-
-.kanban .task-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.kanban .scope-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 6px;
-}
-
-.kanban .mcp-config-pre {
-  margin: 6px 0 0;
-  padding: 10px 12px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font: 400 0.78rem/1.4 var(--mono);
-  overflow-x: auto;
-  white-space: pre;
-}
-
-.kanban .comment-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.kanban .comment-item {
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.kanban .comment-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 0.82rem;
-}
-
-.kanban .comment-body {
-  margin: 0;
-  white-space: pre-wrap;
-  font-size: 0.9rem;
-}
-
-.kanban .live-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.82rem;
-}
-
-.kanban .live-indicator::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: var(--muted);
-}
-
-.kanban .live-connected::before {
-  background: #2f7d4c;
-}
-
-.kanban .live-connecting::before {
-  background: #b4690e;
-}
-
-.kanban .activity-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.kanban .activity-header {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.kanban .activity-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.kanban .activity-item {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper);
-}
-
-.kanban .activity-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 0.85rem;
-}
-
-.kanban .activity-actor {
-  font-size: 0.85rem;
-}
-
-.kanban .activity-detail {
-  color: var(--muted);
-}
-
-.kanban .ask-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.kanban .ask-suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.kanban .ask-chip {
-  font-size: 0.82rem;
-  min-height: 30px;
-  padding: 4px 10px;
-}
-
-.kanban .ask-result {
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--paper);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.kanban .ask-abstained {
-  border-color: #b4690e;
-}
-
-.kanban .ask-result-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.kanban .ask-answer {
-  margin: 0;
-  white-space: pre-wrap;
-  font-size: 0.94rem;
-}
-
-.kanban .citation-section h3 {
-  margin: 0 0 6px;
-  font-size: 0.86rem;
-  color: var(--muted);
-}
-
-.kanban .citation-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.kanban .citation-card {
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.kanban .citation-link {
-  background: none;
-  border: none;
-  padding: 0;
-  text-align: left;
-  color: var(--accent);
-  cursor: pointer;
-  font: inherit;
-  min-height: auto;
-}
-
-.kanban .citation-link:hover {
-  text-decoration: underline;
-}
-
-.kanban .citation-excerpt {
-  margin: 0;
-  font-size: 0.86rem;
-  color: var(--ink);
-}
-
-.kanban .doc-highlighted {
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  padding: 8px;
-}
-
-.kanban .board-filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 0 0 18px;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-}
-
-.kanban .board-filter-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.kanban .filter-input {
-  min-width: 210px;
-  min-height: 36px;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.9rem;
-}
-
-.kanban .filter-select {
-  min-height: 36px;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.88rem;
-}
-
-.kanban .filter-checkbox {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.88rem;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.kanban .board-filter-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.kanban .filter-count {
-  font-size: 0.86rem;
-  color: var(--muted);
-}
-
-.kanban .highlight-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--accent);
-  background: var(--paper);
-  font-size: 0.84rem;
-}
-
-.kanban .filter-btn {
-  min-height: 32px;
-  padding: 4px 10px;
-  font-size: 0.84rem;
-}
-
-.kanban .card.highlighted {
-  border-color: var(--accent);
-  box-shadow:
-    0 0 0 2px var(--accent),
-    0 4px 14px rgba(0, 0, 0, 0.08);
-}
-
-.kanban .webmcp-status {
-  margin: 6px 0 0;
-  font-size: 0.82rem;
-  color: var(--muted);
-}
-
-.kanban .sprint-preview-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 0 16px;
-  padding: 12px 14px;
-  border: 2px dashed var(--accent);
-  border-radius: 10px;
-  background: var(--surface);
-}
-
-.kanban .sprint-preview-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.kanban .sprint-preview-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.kanban .card.card-preview {
-  border: 2px dashed var(--accent);
-  background: var(--paper);
-  cursor: default;
-  gap: 6px;
-}
-
-.kanban .card-preview-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  font-size: 0.78rem;
-}
-
-.kanban .preview-tag {
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--accent);
-}
-
-.kanban .preview-reject-btn {
-  font-size: 0.78rem;
-  min-height: auto;
-  padding: 0;
-}
-
-.kanban .card.preview-modified {
-  border-style: dashed;
-  border-color: var(--accent);
-}
-
-.kanban .preview-diff-badge {
-  display: inline-block;
-  font-size: 0.76rem;
-  color: var(--accent);
-  margin-top: 2px;
-}
-
-.kanban .planner-panel,
-.kanban .planner-section,
-.kanban .summaries-section,
-.kanban .planner-form,
-.kanban .schedule-form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.kanban .proposal-card,
-.kanban .summary-card,
-.kanban .schedule-form {
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--paper);
-}
-
-.kanban .proposal-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.kanban .proposal-header h3,
-.kanban .schedule-form h3 {
-  margin: 0;
-  font-size: 0.98rem;
-}
-
-.kanban .proposal-items {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.kanban .proposal-item {
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-}
-
-.kanban .proposal-item.rejected {
-  opacity: 0.55;
-}
-
-.kanban .proposal-item-toggle {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  cursor: pointer;
-}
-
-.kanban .proposal-diff {
-  font-size: 0.86rem;
-  color: var(--accent);
-  margin: 2px 0;
-}
-
-.kanban .summary-metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 8px;
-}
-
-.kanban .metric-box {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  font-size: 0.82rem;
-}
-
-.kanban .metric-box strong {
-  font-size: 1.05rem;
-}
-
-/* Phase 9: GitHub App integration & task GitHub activity */
-.kanban .github-panel,
-.kanban .github-form,
-.kanban .github-diff-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.kanban .github-form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 10px;
-}
-
-.kanban .github-meta-box,
-.kanban .github-secret-box,
-.kanban .github-diff-card {
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper);
-}
-
-.kanban .github-secret-box {
-  border-color: var(--accent);
-}
-
-.kanban .github-secret-box code {
-  display: block;
-  margin-top: 4px;
-  word-break: break-all;
-  font-size: 0.85rem;
-}
-
-.kanban .github-section-header,
-.kanban .github-link-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.kanban .github-links-list,
-.kanban .github-criteria-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.kanban .github-link-item {
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.kanban .github-link-anchor {
-  font-weight: 600;
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.kanban .github-link-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.kanban .github-criteria-list li {
-  font-size: 0.85rem;
-  line-height: 1.4;
-}
-
-.kanban .github-omitted-note {
-  margin: 4px 0 0;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-/* Step-by-step How-To Guide (pre-login AuthScreen, /guide page, and Board actions) */
-.kanban .auth-guide-bar {
-  margin-top: 4px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.kanban .auth-guide-bar .row {
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.kanban .guide-inline-link,
-.kanban .guide-back-link {
-  color: var(--accent);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  font-size: 0.9rem;
-}
-
-.kanban.guide-page {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  background: var(--paper);
-  padding: 28px var(--gutter) 56px;
-}
-
-.kanban .guide-page-header,
-.kanban .guide-page-main {
-  width: min(860px, 100%);
-  margin: 0 auto;
-}
-
-.kanban .guide-page-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 18px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid var(--line);
-}
-
-.kanban .guide-page-header h1 {
-  margin: 4px 0 0;
-  font-family: var(--serif);
-  font-size: clamp(1.5rem, 2.8vw, 2.1rem);
-  font-weight: 600;
-}
-
-.kanban .guide-content {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.kanban .guide-toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.kanban .guide-index {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.kanban .guide-step-chip {
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
-  border-radius: 999px;
-  padding: 5px 11px;
-  font-size: 0.82rem;
-  cursor: pointer;
-  text-align: left;
-}
-
-.kanban .guide-step-chip span {
-  font-weight: 700;
-  color: var(--accent);
-}
-
-.kanban .guide-step-chip.active {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
-}
-
-.kanban .guide-step-chip.active span {
-  color: #fff;
-}
-
-.kanban .guide-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.kanban .guide-step-card {
-  padding: 16px 18px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.kanban .guide-step-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.kanban .guide-step-header h2 {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: 1.08rem;
-  font-weight: 600;
-}
-
-.kanban .guide-step-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  color: var(--accent);
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
-.kanban .guide-step-summary {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.92rem;
-}
-
-.kanban .guide-action-list {
-  margin: 2px 0 0;
-  padding-left: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.kanban .guide-tip {
-  margin: 4px 0 0;
-  padding: 8px 10px;
-  border-left: 3px solid var(--accent);
-  background: var(--paper);
-  border-radius: 0 6px 6px 0;
-  font-size: 0.86rem;
-}
-
-.kanban .guide-pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 6px;
+/* Shared panels and status indicators */
+.kanban {
+  .auth-card {
+    @apply flex w-[min(460px,100%)] flex-col gap-4.5 rounded-[14px] border border-solid border-line bg-surface p-7.5 shadow-auth;
+  }
+  .auth-card h1 {
+    @apply mt-1 mb-0 overflow-visible text-[clamp(24px,3vw,30px)] leading-[1.2] tracking-[-0.025em] text-clip whitespace-normal;
+  }
+  .auth-tabs button {
+    @apply min-h-9.5 px-3 py-2 text-center text-[14px];
+  }
+  .action-group-label {
+    @apply m-0 font-mono text-[11px] font-bold tracking-[0.08em] text-muted uppercase;
+  }
+  .action-group button {
+    @apply min-h-10 w-full px-3.5 py-2.5 text-left;
+  }
+  .row[role="tablist"] {
+    @apply flex-wrap gap-1.5 rounded-lg border border-solid border-line bg-paper p-1;
+  }
+  .row[role="tablist"] > button {
+    @apply min-h-9 flex-[1_1_110px] px-2.5 py-[7px] text-center text-[13.5px];
+  }
+  .member-row {
+    @apply flex items-center justify-between gap-3 border-0 border-b border-solid border-line py-2;
+  }
+  .member-row small,
+  .activity-list small {
+    @apply block opacity-75;
+  }
+  .activity-list {
+    @apply m-0 flex max-h-70 list-none flex-col gap-2 overflow-auto p-0;
+  }
+  .activity-list li {
+    @apply border-0 border-b border-solid border-line pb-2;
+  }
+  .task-meta-section {
+    @apply flex flex-col gap-1.5;
+  }
+  .task-meta-section h3,
+  .ai-refine h3 {
+    @apply m-0 text-[0.9rem] font-semibold;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full border border-solid border-line px-2 py-0.5 text-[0.78rem];
+  }
+  .badge-ok {
+    @apply border-success text-success-ink;
+  }
+  .badge-warn {
+    @apply border-warning text-warning-ink;
+  }
+  .badge-inferred {
+    @apply border-inferred text-inferred-ink;
+  }
+  .badge-error {
+    @apply border-error text-error-ink;
+  }
+  .validation-alert {
+    @apply rounded-lg border border-solid border-error px-3 py-2.5 text-[0.9rem] text-error-ink;
+  }
+  .validation-alert ul {
+    @apply mx-0 mt-1.5 mb-0 pl-4.5;
+  }
+  .live-indicator::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-muted);
+  }
+  .live-indicator[data-status="connected"]::before {
+    background: var(--color-success);
+  }
+  .live-indicator[data-status="connecting"]::before {
+    background: var(--color-warning);
+  }
+  .citation-section h3 {
+    @apply mx-0 mt-0 mb-1.5 text-[0.86rem] text-muted;
+  }
+  .citation-link {
+    font: inherit;
+    @apply min-h-auto text-left text-accent hover:underline;
+  }
+  .filter-field {
+    font: inherit;
+    @apply min-h-9 rounded-lg border border-solid border-line bg-paper px-2.5 py-1.5 text-ink;
+  }
+  .filter-checkbox {
+    @apply inline-flex cursor-pointer items-center gap-1.5 text-[0.88rem] text-ink;
+  }
+  .detail-list {
+    @apply m-0 flex list-none flex-col gap-2 p-0;
+  }
+  .github-link-item,
+  .citation-card {
+    @apply flex flex-col gap-1 rounded-lg border border-solid border-line bg-surface px-2.5 py-2;
+  }
+  .proposal-card,
+  .summary-card,
+  .schedule-form {
+    @apply rounded-panel border border-solid border-line bg-paper p-3;
+  }
+  .proposal-item,
+  .metric-box {
+    @apply rounded-lg border border-solid border-line bg-surface px-2.5 py-2;
+  }
+  .metric-box {
+    @apply flex flex-col gap-0.5 text-[0.82rem];
+  }
+  .metric-box strong {
+    @apply text-[1.05rem];
+  }
+  .github-meta-box,
+  .github-secret-box,
+  .github-diff-card {
+    @apply rounded-lg border border-solid border-line bg-paper px-3 py-2.5;
+  }
 }

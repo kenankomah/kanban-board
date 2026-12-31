@@ -1,5 +1,11 @@
 "use client";
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import type {
   AskBoardResponse,
   DocumentDto,
@@ -18,13 +24,7 @@ const SUGGESTED_QUESTIONS = [
   "Why did we choose PostgreSQL?",
 ];
 
-export function AskBoardPanel({
-  board,
-  open,
-}: {
-  board: Board;
-  open: Open;
-}) {
+export function AskBoardPanel({ board, open }: { board: Board; open: Open }) {
   const store = useWorkspaceActions();
   const { canWrite } = useWorkspace();
   const client = store.apiClient;
@@ -195,7 +195,7 @@ export function AskBoardPanel({
   }
 
   return (
-    <div className="ask-panel">
+    <div className="flex flex-col gap-3">
       <div className="row" role="tablist" aria-label="Ask board views">
         <button
           type="button"
@@ -227,12 +227,12 @@ export function AskBoardPanel({
             missing.
           </p>
 
-          <div className="ask-suggestions">
+          <div className="flex flex-wrap gap-1.5">
             {SUGGESTED_QUESTIONS.map((sample) => (
               <button
                 key={sample}
                 type="button"
-                className="secondary ask-chip"
+                className="secondary min-h-7.5 px-2.5 py-1 text-[0.82rem]"
                 disabled={asking}
                 onClick={() => {
                   setQuestion(sample);
@@ -268,10 +268,10 @@ export function AskBoardPanel({
 
           {response && (
             <section
-              className={`ask-result ${response.abstained ? "ask-abstained" : ""}`}
+              className={`ask-result flex flex-col gap-2.5 rounded-panel border border-solid bg-paper p-3 ${response.abstained ? "ask-abstained border-warning" : "border-line"}`}
               aria-label="Board answer"
             >
-              <div className="ask-result-header">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span
                   className={
                     response.abstained
@@ -289,17 +289,19 @@ export function AskBoardPanel({
                         ? "Exact SQL + Hybrid RAG"
                         : "Hybrid RAG (FTS + pgvector)"}
                 </span>
-                <small className="telemetry-meta">
+                <small className="block text-[0.8rem] opacity-75">
                   {response.usage.model} · {response.usage.latencyMs}ms
                 </small>
               </div>
 
-              <p className="ask-answer">{response.answer}</p>
+              <p className="ask-answer m-0 text-[0.94rem] whitespace-pre-wrap">
+                {response.answer}
+              </p>
 
               {response.citations.length > 0 && (
                 <div className="citation-section">
                   <h3>Citations ({response.citations.length})</h3>
-                  <ul className="citation-list">
+                  <ul className="detail-list">
                     {response.citations.map((cit, idx) =>
                       cit.kind === "task" ? (
                         <li className="citation-card" key={cit.id}>
@@ -315,7 +317,7 @@ export function AskBoardPanel({
                             </strong>{" "}
                             {cit.title}
                           </button>
-                          <small className="telemetry-meta">
+                          <small className="block text-[0.8rem] opacity-75">
                             Column: {cit.columnName} · Priority: {cit.priority}
                           </small>
                         </li>
@@ -334,8 +336,10 @@ export function AskBoardPanel({
                             </strong>{" "}
                             (v{cit.documentVersion}) · {cit.sectionHeading}
                           </button>
-                          <p className="citation-excerpt">{cit.excerpt}</p>
-                          <small className="telemetry-meta">
+                          <p className="m-0 text-[0.86rem] text-ink">
+                            {cit.excerpt}
+                          </p>
+                          <small className="block text-[0.8rem] opacity-75">
                             Anchor: #{cit.anchor} · FTS:{" "}
                             {cit.ftsScore.toFixed(3)} · Vector:{" "}
                             {cit.vectorScore.toFixed(3)}
@@ -367,7 +371,7 @@ export function AskBoardPanel({
             )}
             {docs.map((doc) => (
               <div
-                className={`member-row ${highlightedDocId === doc.id ? "doc-highlighted" : ""}`}
+                className={`member-row ${highlightedDocId === doc.id ? "rounded-lg border border-solid border-accent p-2" : ""}`}
                 key={doc.id}
               >
                 <div>
@@ -396,7 +400,9 @@ export function AskBoardPanel({
                         setDocsError("");
                         try {
                           await client.deleteDocument(doc.id);
-                          setDocsNotice(`Deleted "${doc.title}" and its chunks.`);
+                          setDocsNotice(
+                            `Deleted "${doc.title}" and its chunks.`,
+                          );
                           if (editingDocId === doc.id) {
                             setEditingDocId(null);
                             setDocTitle("");
@@ -486,7 +492,9 @@ export function AskBoardPanel({
                     required
                     value={docContent}
                     onChange={(e) => setDocContent(e.target.value)}
-                    placeholder={"# Decision\n\n## Rationale\nExplain why this choice was made..."}
+                    placeholder={
+                      "# Decision\n\n## Rationale\nExplain why this choice was made..."
+                    }
                   />
                 </label>
                 <div className="row">

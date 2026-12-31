@@ -45,9 +45,7 @@ export function ActivityPanel({ board }: { board: Board }) {
       .catch((err) => {
         if (!active) return;
         setError(
-          err instanceof Error
-            ? err.message
-            : "Could not load board activity.",
+          err instanceof Error ? err.message : "Could not load board activity.",
         );
       })
       .finally(() => {
@@ -92,8 +90,8 @@ export function ActivityPanel({ board }: { board: Board }) {
   }, [events, filter]);
 
   return (
-    <div className="activity-panel">
-      <div className="activity-header">
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
         <p className="summary">
           <strong>{board.name}</strong> ·{" "}
           {realtimeStatus === "connected"
@@ -103,7 +101,7 @@ export function ActivityPanel({ board }: { board: Board }) {
               : "REST polling fallback"}
         </p>
         <div
-          className="activity-filters"
+          className="flex flex-wrap gap-1.5"
           role="group"
           aria-label="Filter activity by actor"
         >
@@ -141,8 +139,11 @@ export function ActivityPanel({ board }: { board: Board }) {
           {visibleEvents.map((ev) => {
             const detail = formatEventDetails(ev);
             return (
-              <li className="activity-item" key={ev.id}>
-                <div className="activity-meta">
+              <li
+                className="activity-item flex flex-col gap-[3px] rounded-lg border border-solid border-line bg-paper px-2.5 py-2"
+                key={ev.id}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[0.85rem]">
                   <span>
                     <span
                       className={
@@ -157,8 +158,8 @@ export function ActivityPanel({ board }: { board: Board }) {
                   </span>
                   <small>{new Date(ev.createdAt).toLocaleString()}</small>
                 </div>
-                <div className="activity-actor">{ev.actorLabel}</div>
-                {detail && <small className="activity-detail">{detail}</small>}
+                <div className="text-[0.85rem]">{ev.actorLabel}</div>
+                {detail && <small className="text-muted">{detail}</small>}
               </li>
             );
           })}

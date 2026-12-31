@@ -69,7 +69,7 @@ function Rows({
         </div>
       ))}
       {duplicate !== undefined && duplicate >= 0 && (
-        <p id="column-error" role="alert">
+        <p id="column-error" className="text-field-error" role="alert">
           Choose a different name for column {duplicate + 1}. Column names must
           be unique.
         </p>

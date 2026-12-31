@@ -2,7 +2,7 @@ import type { z } from "zod";
 
 export const AI_MODEL_PROVIDER = Symbol("AI_MODEL_PROVIDER");
 
-export type AiOperation = "refine_task" | "brief_proposal";
+export type AiOperation = "refine_task" | "brief_proposal" | "ask_board";
 
 export interface StructuredCompletionRequest<T> {
   operation: AiOperation;

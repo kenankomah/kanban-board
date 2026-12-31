@@ -76,4 +76,5 @@ export interface BoardStore {
   subscribeRealtimeEvents?: (
     listener: (event: RealtimeBoardEventDto) => void,
   ) => () => void;
+  resolveId?: (id: string) => string;
 }

@@ -242,3 +242,56 @@
 - **Remaining issues and next phase**:
   - Firefox and WebKit Playwright suites not run locally.
   - Next phase: **Phase 6 — Project memory with RAG** (`Document`, `DocumentSection`, `DocumentChunk` with `tsvector` + `pgvector`, workspace/board-scoped hybrid retrieval, **Ask this board** with server-constructed citations and abstention, and `search_project_knowledge` in `mcp/`).
+
+### Phase 6 — Project memory with RAG
+- **Outcome and user-visible changes**:
+  - Added versioned `Document`, `DocumentSection`, and `DocumentChunk` PostgreSQL tables (`api/prisma/migrations/20261231001500_phase6_project_memory_rag/migration.sql`) with `DocumentVisibility` (`BOARD`, `WORKSPACE`, `PRIVATE`), `DocumentSourceType` (`MARKDOWN`, `BRIEF`, `ADR`, `NOTES`), `contentHash`, `embeddingModel`, `tsvector` (`searchVector` with GIN index), and `pgvector` (`embedding vector(256)` with HNSW cosine index + composite `(workspaceId, boardId, visibility)` pre-filter index).
+  - Implemented heading-aligned Markdown parsing & incremental chunking (`shared/knowledge-chunking.ts` + `api/src/knowledge/knowledge.service.ts`): splits Markdown along headings with stable `#anchor` slugs, tracks section paths, reuses existing embeddings when `(contentHash, embeddingModel)` is unchanged on edit/re-index, and removes superseded/deleted sections and chunks inside the same transaction.
+  - Added `EmbeddingProvider` (`api/src/knowledge/embedding-provider.ts`) with a deterministic zero-cost `LocalSemanticEmbeddingProvider` (`local-semantic-256-v1`, combining tokens, stems, char 3-grams, and semantic concept clusters) and optional `OpenAiEmbeddingProvider` (`EMBEDDING_PROVIDER=openai`).
+  - Implemented strict authorization-first hybrid retrieval (`POST /boards/:boardId/knowledge/search`): SQL pre-filters every chunk by `workspaceId`, `boardId` (including `WORKSPACE`-scoped docs in the same workspace), and `visibility` (`PRIVATE` visible only to its author) before scoring; fuses PostgreSQL `tsvector` full-text search and `pgvector` cosine similarity via Reciprocal Rank Fusion (`RRF_K = 40`) and returns server-constructed document citations (`#doc-<id>#<anchor>`).
+  - Separated exact SQL board-state queries from semantic retrieval in **Ask this board** (`POST /boards/:boardId/knowledge/ask`): questions about counts, statuses, assignees, priorities, deadlines, or dependencies query live PostgreSQL task tables directly (`route: "sql"`, returning `#task-<id>` citations), while architectural/"why" questions run hybrid RAG (`route: "rag"` / `"hybrid"`); ungrounded questions strictly abstain (`abstained: true`, `citations: []`) instead of guessing. Every ask request logs telemetry to `AiRun` (`operation: "ask_board"`).
+  - Added the **Ask this board** dialog (`src/board/AskBoardPanel.tsx`, opened via the API-mode **Ask AI** header button or **Board actions**) with an **Ask** tab (suggested prompts, `Exact SQL` / `Hybrid RAG` / `Abstained` badges, clickable task citations that jump into `View task`, and clickable document citations that highlight the source doc) and a **Knowledge docs** tab (upload/paste/edit/re-index/delete Markdown docs with visibility selector). Committed briefs in `BriefImportPanel` also auto-index as board knowledge docs.
+  - Exposed `search_project_knowledge` (12th tool) in the standalone stdio MCP server (`mcp/src/server.ts`, `mcp/src/api-client.ts`), respecting the same scoped `AgentToken` permissions and board/visibility filters.
+  - Also exposed `resolveId` on `BoardStore`/`ApiWorkspaceStore` and wired it into `BoardDialog` so opening a newly created optimistic task immediately stays bound after its temporary ID swaps to the server UUID.
+- **Files or modules to review**:
+  - Prisma schema & pgvector migration: `api/prisma/schema.prisma`, `api/prisma/migrations/20261231001500_phase6_project_memory_rag/migration.sql`
+  - Shared chunking & contracts: `shared/knowledge-chunking.ts`, `shared/contracts.ts`
+  - Backend Knowledge module & embeddings: `api/src/knowledge/embedding-provider.ts`, `api/src/knowledge/knowledge.service.ts`, `api/src/knowledge/knowledge.controller.ts`, `api/src/knowledge/knowledge.module.ts`, `api/src/app.module.ts`, `api/src/activity/activity.service.ts`, `api/src/ai/ai.service.ts`, `.env.example`
+  - MCP server: `mcp/src/api-client.ts`, `mcp/src/server.ts`
+  - Frontend UI & store: `src/board/AskBoardPanel.tsx`, `src/board/apiClient.ts`, `src/board/BriefImportPanel.tsx`, `src/board/storeTypes.ts`, `src/board/apiStorage.ts`, `src/board/useBoardDialog.ts`, `src/board/BoardDialog.tsx`, `src/board/BoardView.tsx`, `src/board/board.css`
+  - Tests: `tests/unit/knowledgeChunking.test.ts`, `api/test/project-memory-rag.integration.spec.ts`, `mcp/test/mcp-server.integration.spec.ts`, `tests/browser/api-persistence.spec.ts`
+- **Setup, migration and run commands**:
+  - `npm run db:up`
+  - `npm run api:migrate` (enables `pgvector` extension and creates `Document`, `DocumentSection`, `DocumentChunk` tables + GIN/HNSW indexes)
+  - `npm run api:build` and `npm run mcp:build`
+  - `npm run api:dev` (Terminal 1: NestJS API on `http://127.0.0.1:4000`)
+  - `npm run dev:api` (Terminal 2: Next.js on `http://127.0.0.1:3000`)
+  - Optional: set `EMBEDDING_PROVIDER=openai` and `OPENAI_API_KEY=...` in `api/.env` for OpenAI embeddings (`dimensions: 256`); defaults cleanly to deterministic `local-semantic-256-v1`.
+- **Automated checks and results**:
+  - `npm run api:typecheck` & `npm run api:build` — PASS
+  - `npm run api:test` — PASS (6 files, 19 PostgreSQL integration tests including `api/test/project-memory-rag.integration.spec.ts`: incremental chunk reuse & deleted/superseded cleanup, cross-workspace `404` & cross-board isolation, `WORKSPACE` sharing, `PRIVATE` author-only isolation, hybrid FTS+pgvector vs keyword-only FTS benchmark on `fixtures/companylens-brief.md` showing higher paraphrase recall, exact SQL vs RAG routing, server-constructed citations, and strict abstention on missing evidence)
+  - `npm run mcp:typecheck` & `npm run mcp:build` — PASS
+  - `npm run mcp:test` — PASS (1 file, 2 live stdio integration tests verifying all 12 tools including `search_project_knowledge`)
+  - `npm run lint` — PASS (0 warnings)
+  - `npm run typecheck` — PASS
+  - `npm test` — PASS (6 files, 27 unit tests including `tests/unit/knowledgeChunking.test.ts`)
+  - `npm run build` — PASS
+  - `npm run test:e2e:api` — PASS (6/6 Playwright tests including Phase 6 end-to-end doc indexing, exact SQL ask with clickable task citation, hybrid RAG ask with document citation, and abstention)
+  - `npm run test:e2e -- --project=chromium` — PASS (40/40 local-mode tests, 6 API tests skipped)
+- **Live integrations verified, simulated or unavailable**:
+  - Verified live: PostgreSQL 16 `pgvector` HNSW cosine similarity + `tsvector` GIN full-text search, NestJS `KnowledgeModule`, live stdio MCP `search_project_knowledge`, and Chromium Playwright E2E suites.
+  - Simulated / offline-safe by default: `local-semantic-256-v1` deterministic embedding provider runs without external API keys (`OpenAiEmbeddingProvider` available via `EMBEDDING_PROVIDER=openai`).
+  - Not run in this session: Firefox and WebKit Playwright projects.
+- **One design decision and its trade-off**:
+  - **256-dimensional `pgvector` column + deterministic local semantic embedder (`local-semantic-256-v1`) alongside optional OpenAI `dimensions: 256` embeddings, combined with explicit SQL-first routing for operational questions**: keeps the schema fixed-width (`vector(256)`), allows the hybrid-vs-keyword benchmark and CI integration tests to run deterministically with zero external network/API costs, and prevents the LLM/RAG layer from ever hallucinating live task counts or statuses. Trade-off: switching between `local-semantic-256-v1` and `openai` embeddings later requires re-indexing documents (handled automatically by the `(contentHash, embeddingModel)` mismatch check in `KnowledgeService`), and the heuristic SQL/RAG router handles common operational patterns rather than arbitrary ad-hoc SQL joins.
+- **Manual demo steps**:
+  1. Start `npm run api:dev` and `npm run dev:api`, open `http://127.0.0.1:3000`, sign in as `alice@folio.local` (`demo-password-123`), and select a board (or create one via **+ From brief** with `fixtures/companylens-brief.md`, which auto-indexes the brief).
+  2. Click **Ask AI** in the header, switch to **Knowledge docs**, and index an architecture note (or verify the auto-indexed brief is listed with chunk count and version).
+  3. Switch back to **Ask** and run:
+     - *"How many tasks are in each column?"* -> verify `Exact SQL` route badge and clickable `#task-...` citation buttons that open the task dialog.
+     - *"Why did we choose PostgreSQL?"* -> verify `Hybrid RAG` route badge, grounded answer, and clickable `#doc-...` citation that highlights the source document.
+     - *"What is our quarterly cloud billing budget for Kubernetes?"* -> verify `Abstained` badge with zero fabricated claims or citations.
+  4. From a coding agent connected via `mcp/`, call `search_project_knowledge` with `boardId` and `query` to retrieve scoped citations directly over stdio.
+- **Remaining issues and next phase**:
+  - Firefox and WebKit Playwright suites not run locally.
+  - Next phase: **Phase 7 — Optional WebMCP browser tools** (progressive enhancement exposing interactive browser-side read/propose/navigate tools via `navigator.modelContext` when supported, without ever replacing backend auth or the stdio MCP server).

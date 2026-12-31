@@ -4,6 +4,7 @@ import { AiModule } from "./ai/ai.module";
 import { AuthModule } from "./auth/auth.module";
 import { BoardsModule } from "./boards/boards.module";
 import { HealthController } from "./health/health.controller";
+import { KnowledgeModule } from "./knowledge/knowledge.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { RealtimeModule } from "./realtime/realtime.module";
 import { TasksModule } from "./tasks/tasks.module";
@@ -19,6 +20,7 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
     BoardsModule,
     TasksModule,
     AiModule,
+    KnowledgeModule,
   ],
   controllers: [HealthController],
 })

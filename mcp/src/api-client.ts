@@ -253,4 +253,19 @@ export class KanbanApiClient {
       input,
     );
   }
+
+  searchProjectKnowledge(
+    boardId: string,
+    input: {
+      query: string;
+      limit?: number;
+      mode?: "hybrid" | "keyword" | "vector";
+    },
+  ) {
+    return this.request<Record<string, unknown>>(
+      "POST",
+      `/boards/${encodeURIComponent(boardId)}/knowledge/search`,
+      input,
+    );
+  }
 }

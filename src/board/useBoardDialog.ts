@@ -4,6 +4,7 @@ import { useWorkspaceActions } from "./WorkspaceProvider";
 export type View =
   | {
       type:
+        | "ask-board"
         | "backups"
         | "board-actions"
         | "board-activity"

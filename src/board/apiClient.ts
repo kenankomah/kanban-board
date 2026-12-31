@@ -3,6 +3,7 @@ import {
   activityListResponseSchema,
   agentTokenDtoSchema,
   aiRunsListResponseSchema,
+  askBoardResponseSchema,
   authSessionResponseSchema,
   boardDtoSchema,
   boardsListResponseSchema,
@@ -11,10 +12,13 @@ import {
   conflictErrorSchema,
   createAgentTokenResponseSchema,
   createInvitationResponseSchema,
+  documentDtoSchema,
   importBoardsResponseSchema,
+  indexDocumentResponseSchema,
   invitationDtoSchema,
   memberDtoSchema,
   refineTaskResponseSchema,
+  searchKnowledgeResponseSchema,
   taskCommentDtoSchema,
   validateBriefDraftResponseSchema,
   workspaceSummaryDtoSchema,
@@ -24,6 +28,8 @@ import {
   type AddTaskCommentInput,
   type AgentTokenDto,
   type AiRunsListResponse,
+  type AskBoardInput,
+  type AskBoardResponse,
   type AuthSessionResponse,
   type BoardDto,
   type BoardsListResponse,
@@ -34,12 +40,15 @@ import {
   type CreateAgentTokenInput,
   type CreateAgentTokenResponse,
   type CreateBoardInput,
+  type CreateDocumentInput,
   type CreateInvitationInput,
   type CreateInvitationResponse,
   type CreateTaskInput,
   type CreateWorkspaceInput,
+  type DocumentDto,
   type ImportBoardsInput,
   type ImportBoardsResponse,
+  type IndexDocumentResponse,
   type InvitationDto,
   type LoginInput,
   type MemberDto,
@@ -47,9 +56,12 @@ import {
   type RefineTaskInput,
   type RefineTaskResponse,
   type RegisterInput,
+  type SearchKnowledgeInput,
+  type SearchKnowledgeResponse,
   type TaskCommentDto,
   type ToggleSubtaskInput,
   type UpdateBoardInput,
+  type UpdateDocumentInput,
   type UpdateMemberRoleInput,
   type UpdateTaskInput,
   type ValidateBriefDraftInput,
@@ -499,6 +511,65 @@ export class KanbanApiClient {
       `/tasks/${encodeURIComponent(taskId)}/comments`,
       { method: "POST", body: JSON.stringify(input) },
       taskCommentDtoSchema,
+    );
+  }
+
+  listBoardDocuments(boardId: string): Promise<DocumentDto[]> {
+    return this.request(
+      `/boards/${encodeURIComponent(boardId)}/documents`,
+      { method: "GET" },
+      z.array(documentDtoSchema),
+    );
+  }
+
+  createBoardDocument(
+    boardId: string,
+    input: CreateDocumentInput,
+  ): Promise<IndexDocumentResponse> {
+    return this.request(
+      `/boards/${encodeURIComponent(boardId)}/documents`,
+      { method: "POST", body: JSON.stringify(input) },
+      indexDocumentResponseSchema,
+    );
+  }
+
+  updateDocument(
+    documentId: string,
+    input: UpdateDocumentInput,
+  ): Promise<IndexDocumentResponse> {
+    return this.request(
+      `/documents/${encodeURIComponent(documentId)}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+      indexDocumentResponseSchema,
+    );
+  }
+
+  deleteDocument(documentId: string): Promise<{ deletedId: string }> {
+    return this.request(
+      `/documents/${encodeURIComponent(documentId)}`,
+      { method: "DELETE" },
+    );
+  }
+
+  searchKnowledge(
+    boardId: string,
+    input: SearchKnowledgeInput,
+  ): Promise<SearchKnowledgeResponse> {
+    return this.request(
+      `/boards/${encodeURIComponent(boardId)}/knowledge/search`,
+      { method: "POST", body: JSON.stringify(input) },
+      searchKnowledgeResponseSchema,
+    );
+  }
+
+  askBoard(
+    boardId: string,
+    input: AskBoardInput,
+  ): Promise<AskBoardResponse> {
+    return this.request(
+      `/boards/${encodeURIComponent(boardId)}/ask`,
+      { method: "POST", body: JSON.stringify(input) },
+      askBoardResponseSchema,
     );
   }
 

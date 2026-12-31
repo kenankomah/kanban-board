@@ -493,4 +493,77 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
       await editorCtx.close();
     }
   });
+
+  test("Phase 6: indexes knowledge documents, routes SQL vs hybrid RAG in Ask this board with clickable citations, and abstains on missing evidence", async ({
+    page,
+  }) => {
+    const tag = Date.now().toString(36);
+    await registerUser(page, {
+      name: "RAG Tester",
+      email: `p6-rag-${tag}@test.local`,
+      password: "strong-password-123",
+    });
+
+    // Create a board + task
+    await button(page, "+ Create New Board").click();
+    await page.getByLabel("Board name", { exact: true }).fill(`CompanyLens ${tag}`);
+    await page.getByLabel("Column 1", { exact: true }).fill("Todo");
+    await button(page, "Create board").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      `CompanyLens ${tag}`,
+    );
+
+    await button(page, "Add new task").click();
+    await page.getByLabel("Title").fill("Implement pgvector search");
+    await button(page, "Create task").click();
+
+    // Open Ask this board -> Knowledge docs and index a Markdown spec
+    await page.getByRole("button", { name: "Ask this board" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Ask this board" }),
+    ).toBeVisible();
+
+    await page.getByRole("tab", { name: /Knowledge docs/i }).click();
+    await page.getByLabel("Document title").fill("CompanyLens Architecture ADR");
+    await page
+      .getByLabel("Markdown content")
+      .fill(
+        [
+          "# CompanyLens",
+          "",
+          "## Architecture decision",
+          "We chose PostgreSQL to keep relational company records and searchable document embeddings in one database using pgvector.",
+        ].join("\n"),
+      );
+    await button(page, "Index document").click();
+    await expect(
+      page.getByText(/Indexed "CompanyLens Architecture ADR"/i),
+    ).toBeVisible();
+
+    // 1. Ask an exact SQL board-state question
+    await page.getByRole("tab", { name: "Ask", exact: true }).click();
+    await page
+      .getByLabel(/Ask about/i)
+      .fill("How many tasks are in each column?");
+    await button(page, "Ask board").click();
+    await expect(page.locator(".ask-result")).toContainText("Exact SQL");
+    await expect(page.locator(".ask-answer")).toContainText("1 active task");
+
+    // 2. Ask a semantic RAG question -> grounded answer + server-constructed citation
+    await page.getByLabel(/Ask about/i).fill("Why did we choose PostgreSQL?");
+    await button(page, "Ask board").click();
+    await expect(page.locator(".ask-result")).toContainText("Hybrid RAG");
+    await expect(page.locator(".ask-answer")).toContainText("pgvector");
+    await expect(page.locator(".citation-card")).toContainText(
+      "CompanyLens Architecture ADR",
+    );
+
+    // 3. Ask an ungrounded question -> strict abstention with zero citations
+    await page
+      .getByLabel(/Ask about/i)
+      .fill("What is the cafeteria lunch menu on Mars?");
+    await button(page, "Ask board").click();
+    await expect(page.locator(".ask-abstained")).toBeVisible();
+    await expect(page.locator(".citation-card")).toHaveCount(0);
+  });
 });

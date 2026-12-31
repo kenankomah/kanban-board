@@ -64,13 +64,22 @@ function BoardView() {
             + <span>New </span>task
           </button>
           {board && auth?.status === "authenticated" && (
-            <button
-              className="secondary"
-              aria-label="Board activity"
-              onClick={() => open({ type: "board-activity" })}
-            >
-              Activity
-            </button>
+            <>
+              <button
+                className="secondary"
+                aria-label="Ask this board"
+                onClick={() => open({ type: "ask-board" })}
+              >
+                Ask AI
+              </button>
+              <button
+                className="secondary"
+                aria-label="Board activity"
+                onClick={() => open({ type: "board-activity" })}
+              >
+                Activity
+              </button>
+            </>
           )}
           {board && (
             <button

@@ -32,6 +32,7 @@ export interface RecordActivityParams {
     | "subtask"
     | "comment"
     | "agent_token"
+    | "document"
     | "membership"
     | "invitation";
   entityId: string;

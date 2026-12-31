@@ -35,6 +35,19 @@ enum TaskPriority {
   URGENT
 }
 
+enum DocumentVisibility {
+  BOARD
+  WORKSPACE
+  PRIVATE
+}
+
+enum DocumentSourceType {
+  MARKDOWN
+  BRIEF
+  ADR
+  NOTES
+}
+
 model User {
   id              String          @id @default(cuid())
   email           String          @unique
@@ -49,6 +62,7 @@ model User {
   aiRuns          AiRun[]
   agentTokens     AgentToken[]
   taskComments    TaskComment[]
+  documents       Document[]
 }
 
 model Session {
@@ -77,6 +91,7 @@ model Workspace {
   activityEvents ActivityEvent[]
   aiRuns         AiRun[]
   agentTokens    AgentToken[]
+  documents      Document[]
 }
 
 model Membership {
@@ -151,6 +166,7 @@ model Board {
   taskComments     TaskComment[]
   activityEvents   ActivityEvent[]
   aiRuns           AiRun[]
+  documents        Document[]
 
   @@index([workspaceId, position])
 }
@@ -303,4 +319,73 @@ model ImportBatch {
   createdAt       DateTime  @default(now())
 
   @@unique([workspaceId, idempotencyKey])
+}
+
+model Document {
+  id              String             @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  boardId         String?
+  board           Board?             @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  createdByUserId String?
+  createdBy       User?              @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  title           String
+  sourceType      DocumentSourceType @default(MARKDOWN)
+  visibility      DocumentVisibility @default(BOARD)
+  content         String
+  contentHash     String
+  version         Int                @default(1)
+  embeddingModel  String
+  archivedAt      DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  sections        DocumentSection[]
+  chunks          DocumentChunk[]
+
+  @@index([workspaceId, boardId])
+  @@index([workspaceId, visibility])
+}
+
+model DocumentSection {
+  id          String          @id @default(cuid())
+  documentId  String
+  document    Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version     Int
+  heading     String
+  headingPath String
+  anchor      String
+  content     String
+  contentHash String
+  position    Int
+  createdAt   DateTime        @default(now())
+  chunks      DocumentChunk[]
+
+  @@index([documentId, position])
+}
+
+model DocumentChunk {
+  id              String                               @id @default(cuid())
+  documentId      String
+  document        Document                             @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  sectionId       String
+  section         DocumentSection                      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  workspaceId     String
+  boardId         String?
+  visibility      DocumentVisibility                   @default(BOARD)
+  ownerUserId     String?
+  documentVersion Int
+  headingPath     String
+  anchor          String
+  content         String
+  contentHash     String
+  tokenCount      Int
+  position        Int
+  embeddingModel  String
+  searchVector    Unsupported("tsvector")?
+  embedding       Unsupported("vector(256)")?
+  createdAt       DateTime                             @default(now())
+
+  @@index([workspaceId, boardId, visibility])
+  @@index([documentId, position])
+  @@index([contentHash, embeddingModel])
 }

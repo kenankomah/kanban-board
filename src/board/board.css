@@ -1033,3 +1033,101 @@
 .kanban .activity-detail {
   color: var(--muted);
 }
+
+.kanban .ask-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.kanban .ask-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kanban .ask-chip {
+  font-size: 0.82rem;
+  min-height: 30px;
+  padding: 4px 10px;
+}
+
+.kanban .ask-result {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kanban .ask-abstained {
+  border-color: #b4690e;
+}
+
+.kanban .ask-result-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.kanban .ask-answer {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: 0.94rem;
+}
+
+.kanban .citation-section h3 {
+  margin: 0 0 6px;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.kanban .citation-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kanban .citation-card {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kanban .citation-link {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  min-height: auto;
+}
+
+.kanban .citation-link:hover {
+  text-decoration: underline;
+}
+
+.kanban .citation-excerpt {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ink);
+}
+
+.kanban .doc-highlighted {
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 8px;
+}

@@ -1,4 +1,5 @@
 import { ActivityPanel } from "./ActivityPanel";
+import { AskBoardPanel } from "./AskBoardPanel";
 import { BackupPanel } from "./BackupPanel";
 import { BriefImportPanel } from "./BriefImportPanel";
 import { Dialog } from "./Dialog";
@@ -10,6 +11,7 @@ import { useWorkspaceActions, useWorkspace } from "./WorkspaceProvider";
 import type { Complete, Open, View } from "./useBoardDialog";
 
 const titles = {
+  "ask-board": "Ask this board",
   backups: "Backups",
   "board-actions": "Board actions",
   "board-activity": "Board activity",
@@ -76,12 +78,17 @@ export function BoardDialog({
   complete: Complete;
 }) {
   const { board, auth, canWrite, canDeleteBoard } = useWorkspace();
+  const store = useWorkspaceActions();
   const close = () => open(null);
-  const found = board && "id" in view ? locate(board, view.id) : undefined;
+  const resolvedId =
+    "id" in view ? (store.resolveId?.(view.id) ?? view.id) : undefined;
+  const found = board && resolvedId ? locate(board, resolvedId) : undefined;
   function content() {
     switch (view.type) {
       case "workspace-access":
         return <WorkspacePanel close={close} />;
+      case "ask-board":
+        return board && <AskBoardPanel board={board} open={open} />;
       case "board-activity":
         return board && <ActivityPanel board={board} />;
       case "backups":
@@ -142,12 +149,20 @@ export function BoardDialog({
               </button>
             )}
             {auth?.status === "authenticated" && board && (
-              <button
-                className="secondary"
-                onClick={() => open({ type: "board-activity" })}
-              >
-                Board activity
-              </button>
+              <>
+                <button
+                  className="secondary"
+                  onClick={() => open({ type: "ask-board" })}
+                >
+                  Ask this board
+                </button>
+                <button
+                  className="secondary"
+                  onClick={() => open({ type: "board-activity" })}
+                >
+                  Board activity
+                </button>
+              </>
             )}
             <button
               className="secondary"

@@ -774,3 +774,139 @@ export const realtimeSubscribeAckSchema = z.discriminatedUnion("ok", [
 export type RealtimeSubscribeAckDto = z.infer<
   typeof realtimeSubscribeAckSchema
 >;
+
+// ============================================================================
+// Phase 6: Project Memory with RAG (pgvector + tsvector)
+// ============================================================================
+
+export const documentVisibilitySchema = z.enum([
+  "board",
+  "workspace",
+  "private",
+]);
+export type DocumentVisibilityDto = z.infer<typeof documentVisibilitySchema>;
+
+export const documentSourceTypeSchema = z.enum([
+  "markdown",
+  "brief",
+  "adr",
+  "notes",
+]);
+export type DocumentSourceTypeDto = z.infer<typeof documentSourceTypeSchema>;
+
+export const retrievalModeSchema = z.enum(["hybrid", "keyword", "vector"]);
+export type RetrievalModeDto = z.infer<typeof retrievalModeSchema>;
+
+export const documentDtoSchema = z.object({
+  id: z.string().min(1),
+  workspaceId: z.string().min(1),
+  boardId: z.string().nullable(),
+  createdByUserId: z.string().nullable(),
+  title: trimmedNameSchema.max(200),
+  sourceType: documentSourceTypeSchema,
+  visibility: documentVisibilitySchema,
+  content: z.string(),
+  contentHash: z.string().min(1),
+  version: z.number().int().min(1),
+  embeddingModel: z.string().min(1),
+  sectionCount: z.number().int().min(0),
+  chunkCount: z.number().int().min(0),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type DocumentDto = z.infer<typeof documentDtoSchema>;
+
+export const createDocumentInputSchema = z.object({
+  title: trimmedNameSchema.max(200),
+  content: z.string().trim().min(1).max(100_000),
+  sourceType: documentSourceTypeSchema.default("markdown"),
+  visibility: documentVisibilitySchema.default("board"),
+});
+export type CreateDocumentInput = z.infer<typeof createDocumentInputSchema>;
+
+export const updateDocumentInputSchema = z.object({
+  title: trimmedNameSchema.max(200).optional(),
+  content: z.string().trim().min(1).max(100_000).optional(),
+  sourceType: documentSourceTypeSchema.optional(),
+  visibility: documentVisibilitySchema.optional(),
+});
+export type UpdateDocumentInput = z.infer<typeof updateDocumentInputSchema>;
+
+export const indexDocumentResponseSchema = z.object({
+  document: documentDtoSchema,
+  unchanged: z.boolean(),
+  reusedChunks: z.number().int().min(0),
+  reindexedChunks: z.number().int().min(0),
+});
+export type IndexDocumentResponse = z.infer<typeof indexDocumentResponseSchema>;
+
+export const documentCitationSchema = z.object({
+  id: z.string().min(1),
+  kind: z.literal("document"),
+  documentId: z.string().min(1),
+  documentTitle: z.string().min(1),
+  documentVersion: z.number().int().min(1),
+  visibility: documentVisibilitySchema,
+  sectionHeading: z.string().min(1),
+  anchor: z.string().min(1),
+  excerpt: z.string().min(1),
+  score: z.number(),
+  ftsScore: z.number(),
+  vectorScore: z.number(),
+  url: z.string().min(1),
+});
+export type DocumentCitationDto = z.infer<typeof documentCitationSchema>;
+
+export const taskCitationSchema = z.object({
+  id: z.string().min(1),
+  kind: z.literal("task"),
+  taskId: z.string().min(1),
+  taskKey: z.string().min(1),
+  title: z.string().min(1),
+  columnName: z.string().min(1),
+  columnCategory: workflowCategorySchema,
+  priority: taskPrioritySchema,
+  url: z.string().min(1),
+});
+export type TaskCitationDto = z.infer<typeof taskCitationSchema>;
+
+export const knowledgeCitationSchema = z.discriminatedUnion("kind", [
+  documentCitationSchema,
+  taskCitationSchema,
+]);
+export type KnowledgeCitationDto = z.infer<typeof knowledgeCitationSchema>;
+
+export const searchKnowledgeInputSchema = z.object({
+  query: z.string().trim().min(1).max(1000),
+  limit: z.number().int().min(1).max(20).default(5),
+  mode: retrievalModeSchema.default("hybrid"),
+});
+export type SearchKnowledgeInput = z.infer<typeof searchKnowledgeInputSchema>;
+
+export const searchKnowledgeResponseSchema = z.object({
+  boardId: z.string().min(1),
+  query: z.string(),
+  mode: retrievalModeSchema,
+  embeddingModel: z.string(),
+  results: z.array(documentCitationSchema),
+});
+export type SearchKnowledgeResponse = z.infer<
+  typeof searchKnowledgeResponseSchema
+>;
+
+export const askBoardInputSchema = z.object({
+  question: z.string().trim().min(2).max(2000),
+  limit: z.number().int().min(1).max(10).default(4),
+});
+export type AskBoardInput = z.infer<typeof askBoardInputSchema>;
+
+export const askBoardResponseSchema = z.object({
+  boardId: z.string().min(1),
+  question: z.string(),
+  route: z.enum(["sql", "rag", "hybrid"]),
+  abstained: z.boolean(),
+  answer: z.string(),
+  citations: z.array(knowledgeCitationSchema),
+  usage: aiUsageMetricsSchema,
+});
+export type AskBoardResponse = z.infer<typeof askBoardResponseSchema>;

@@ -166,6 +166,17 @@ export function BriefImportPanel({
         sections: proposal.sections,
         tasks: draftTasks,
       });
+      // Index the source Markdown brief into project memory (best-effort)
+      if (!committed.duplicate && markdown.trim()) {
+        await store.apiClient
+          .createBoardDocument(committed.board.id, {
+            title: `${committed.board.name} — Source Brief`,
+            content: markdown.trim(),
+            sourceType: "brief",
+            visibility: "board",
+          })
+          .catch(() => undefined);
+      }
       store.syncBoardFromServer?.(committed.board, { select: true });
       done(committed.board.name);
     } catch (err) {

@@ -222,7 +222,7 @@ describe("Phase 4 Standard MCP stdio server end-to-end (no browser)", () => {
     const connB = await connectMcpClient(apiBaseUrl, fullToken);
 
     try {
-      // 1. Verify all 11 tools are registered
+      // 1. Verify all 12 tools are registered (11 Phase 4 + Phase 6 search_project_knowledge)
       const toolList = await connA.client.listTools();
       const toolNames = toolList.tools.map((t) => t.name).sort();
       expect(toolNames).toEqual([
@@ -235,6 +235,7 @@ describe("Phase 4 Standard MCP stdio server end-to-end (no browser)", () => {
         "get_task_dependencies",
         "list_boards",
         "move_task",
+        "search_project_knowledge",
         "submit_for_review",
         "update_task",
       ]);
@@ -427,6 +428,40 @@ describe("Phase 4 Standard MCP stdio server end-to-end (no browser)", () => {
         },
       });
       expect(moveOk.isError).toBeFalsy();
+
+      // 10. Index a project knowledge document and query it via MCP search_project_knowledge
+      const docCreate = await apiJson(
+        apiBaseUrl,
+        `/boards/${boardId}/documents`,
+        {
+          method: "POST",
+          cookie: sessionCookie,
+          body: JSON.stringify({
+            title: "Webhook Retry ADR",
+            sourceType: "adr",
+            visibility: "board",
+            content:
+              "# Webhook Retry ADR\n\n## Idempotency Rationale\nWe store webhook delivery IDs in PostgreSQL so duplicate retries never double-charge customers.",
+          }),
+        },
+      );
+      expect(docCreate.status).toBe(201);
+
+      const ragResult = await connA.client.callTool({
+        name: "search_project_knowledge",
+        arguments: {
+          boardId,
+          query: "Why do we store webhook delivery IDs in PostgreSQL?",
+          limit: 3,
+        },
+      });
+      expect(ragResult.isError).toBeFalsy();
+      const ragPayload = parseToolJson<{
+        results: Array<{ documentTitle: string; anchor: string; excerpt: string }>;
+      }>(ragResult as never);
+      expect(ragPayload.results.length).toBeGreaterThanOrEqual(1);
+      expect(ragPayload.results[0].documentTitle).toBe("Webhook Retry ADR");
+      expect(ragPayload.results[0].anchor).toBe("idempotency-rationale");
     } finally {
       await connA.client.close();
       await connB.client.close();

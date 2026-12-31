@@ -714,7 +714,7 @@ export class ApiWorkspaceStore implements BoardStore {
     );
   };
 
-  private resolveId(id: string): string {
+  resolveId = (id: string): string => {
     let current = id;
     const seen = new Set<string>();
     while (this.idMap.has(current) && !seen.has(current)) {
@@ -722,7 +722,7 @@ export class ApiWorkspaceStore implements BoardStore {
       current = this.idMap.get(current)!;
     }
     return current;
-  }
+  };
 
   private findServerRevision(boardId: string): number {
     const resolved = this.resolveId(boardId);

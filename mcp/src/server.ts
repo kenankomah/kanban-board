@@ -557,5 +557,50 @@ export function createKanbanMcpServer(api: KanbanApiClient): McpServer {
       }),
   );
 
+  // 12. search_project_knowledge
+  server.registerTool(
+    "search_project_knowledge",
+    {
+      title: "Search Project Knowledge (RAG)",
+      description:
+        "Search indexed project specifications, ADRs, briefs, and notes scoped strictly to this board and workspace using hybrid full-text (tsvector) + semantic (pgvector) retrieval. Returns server-constructed citations with document title, section heading, anchor, and excerpt.",
+      inputSchema: {
+        boardId: z
+          .string()
+          .min(1)
+          .describe("The board ID whose project memory to search."),
+        query: z
+          .string()
+          .min(1)
+          .max(1000)
+          .describe("Natural-language question or keyword search query."),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(20)
+          .optional()
+          .describe("Maximum number of cited chunks to return (default 5)."),
+        mode: z
+          .enum(["hybrid", "keyword", "vector"])
+          .optional()
+          .describe("Retrieval strategy: hybrid (default), keyword, or vector."),
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+    },
+    ({ boardId, query, limit, mode }) =>
+      runTool(() =>
+        api.searchProjectKnowledge(boardId, {
+          query,
+          ...(limit !== undefined ? { limit } : {}),
+          ...(mode !== undefined ? { mode } : {}),
+        }),
+      ),
+  );
+
   return server;
 }

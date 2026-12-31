@@ -67,9 +67,12 @@ export function resolveUniqueKeyPrefix(
   }
 }
 
-export function extractPrefixFromTaskKey(taskKey: string): string | null {
-  const idx = taskKey.lastIndexOf("-");
-  if (idx <= 0) return null;
-  const prefix = normalizeKeyPrefix(taskKey.slice(0, idx));
-  return isValidKeyPrefix(prefix) ? prefix : null;
+const VALID_TASK_KEY_REGEX = /^([A-Z0-9]{1,12})-([1-9][0-9]*)$/;
+
+export function extractPrefixFromTaskKey(
+  taskKey: string | null | undefined,
+): string | null {
+  if (typeof taskKey !== "string") return null;
+  const match = VALID_TASK_KEY_REGEX.exec(taskKey.trim().toUpperCase());
+  return match ? match[1] : null;
 }

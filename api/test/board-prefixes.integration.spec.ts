@@ -8,6 +8,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../src/app.module";
 import { createRawBodyJsonMiddleware } from "../src/common/raw-body.middleware";
+import { GitHubService } from "../src/github/github.service";
 import { PrismaService } from "../src/prisma/prisma.service";
 import type { BoardDto } from "../../shared/contracts";
 
@@ -580,6 +581,64 @@ describe("Workspace-wide unique board prefixes (PostgreSQL integration)", () => 
       where: { boardId: boardA.id },
     });
     expect(boardATaskLinks).toBe(0);
+  });
+
+  it("handles null/undefined currentKeyPrefix and ignores malformed task keys in getBoardMatchablePrefixes", async () => {
+    const board = (
+      await agent
+        .post("/boards")
+        .send({
+          workspaceId: secondWorkspaceId,
+          name: "Malformed Key Guard",
+          keyPrefix: "MKG",
+          columns: [{ name: "Todo", category: "todo" }],
+        })
+        .expect(201)
+    ).body as BoardDto;
+
+    // Insert a mix of valid historical keys and malformed keys directly into the DB
+    const malformedAndValid = [
+      "LEG-1",
+      "NODASH",
+      "TRAIL-",
+      "-42",
+      "ZERO-0",
+      "NONNUM-abc",
+      "MULTI-DASH-1",
+      "BAD SPACE-1",
+      "TOOLONGPREFIX123-1",
+    ];
+    for (let i = 0; i < malformedAndValid.length; i++) {
+      await prisma.task.create({
+        data: {
+          boardId: board.id,
+          columnId: board.columns[0].id,
+          taskKey: malformedAndValid[i],
+          title: `Task ${i}`,
+          position: i,
+        },
+      });
+    }
+
+    const githubService = app.get(GitHubService);
+
+    // Null or undefined currentKeyPrefix does not throw and still extracts only valid task prefixes
+    await expect(
+      githubService.getBoardMatchablePrefixes(board.id, null),
+    ).resolves.toEqual(["LEG"]);
+    await expect(
+      githubService.getBoardMatchablePrefixes(board.id, undefined),
+    ).resolves.toEqual(["LEG"]);
+    await expect(
+      githubService.getBoardMatchablePrefixes(board.id, "   "),
+    ).resolves.toEqual(["LEG"]);
+
+    // Valid currentKeyPrefix is included alongside valid historical task key prefixes only
+    const withCurrent = await githubService.getBoardMatchablePrefixes(
+      board.id,
+      " mkg ",
+    );
+    expect(withCurrent.sort()).toEqual(["LEG", "MKG"]);
   });
 
   it("deduplicates pre-existing duplicate prefixes deterministically in SQL migration without touching task keys", async () => {

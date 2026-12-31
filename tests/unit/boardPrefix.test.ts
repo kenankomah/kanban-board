@@ -89,7 +89,16 @@ describe("Workspace-wide unique board prefixes (unit)", () => {
   it("extracts prefixes from task keys and matches both current and historical prefixes in GitHub texts", () => {
     expect(extractPrefixFromTaskKey("PL-1")).toBe("PL");
     expect(extractPrefixFromTaskKey("PL2-42")).toBe("PL2");
+    expect(extractPrefixFromTaskKey(" pl-9 ")).toBe("PL");
     expect(extractPrefixFromTaskKey("NOHYPHEN")).toBeNull();
+    expect(extractPrefixFromTaskKey("PL-")).toBeNull();
+    expect(extractPrefixFromTaskKey("-1")).toBeNull();
+    expect(extractPrefixFromTaskKey("PL-0")).toBeNull();
+    expect(extractPrefixFromTaskKey("PL-abc")).toBeNull();
+    expect(extractPrefixFromTaskKey("A-B-1")).toBeNull();
+    expect(extractPrefixFromTaskKey("BAD KEY-1")).toBeNull();
+    expect(extractPrefixFromTaskKey(null)).toBeNull();
+    expect(extractPrefixFromTaskKey(undefined)).toBeNull();
 
     const keys = extractTaskKeys(
       [

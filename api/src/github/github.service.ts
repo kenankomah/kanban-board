@@ -18,7 +18,9 @@ import {
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import {
   githubDiffFileInputSchema,
+  isValidKeyPrefix,
   normalizeColumnKey,
+  normalizeKeyPrefix,
   type BoardGitHubIntegrationResponse,
   type GitHubDiffFileInput,
   type GitHubLinkKindDto,
@@ -788,24 +790,33 @@ export class GitHubService {
     });
   }
 
-  private async getBoardMatchablePrefixes(
+  async getBoardMatchablePrefixes(
     boardId: string,
-    currentKeyPrefix: string,
+    currentKeyPrefix: string | null | undefined,
   ): Promise<string[]> {
     const prefixes = new Set<string>();
-    const normalizedCurrent = currentKeyPrefix.trim().toUpperCase();
-    if (normalizedCurrent) prefixes.add(normalizedCurrent);
+    const normalizedCurrent =
+      typeof currentKeyPrefix === "string"
+        ? normalizeKeyPrefix(currentKeyPrefix)
+        : "";
+    if (normalizedCurrent && isValidKeyPrefix(normalizedCurrent)) {
+      prefixes.add(normalizedCurrent);
+    }
 
     const rows = await this.prisma.$queryRaw<Array<{ prefix: string | null }>>`
-      SELECT DISTINCT
-        UPPER(LEFT("taskKey", LENGTH("taskKey") - POSITION('-' IN REVERSE("taskKey")))) AS prefix
+      SELECT DISTINCT UPPER(SPLIT_PART("taskKey", '-', 1)) AS prefix
       FROM "Task"
       WHERE "boardId" = ${boardId}
         AND "archivedAt" IS NULL
-        AND POSITION('-' IN "taskKey") > 1
+        AND "taskKey" ~* '^[A-Z0-9]{1,12}-[1-9][0-9]*$'
     `;
     for (const row of rows) {
-      if (row.prefix) prefixes.add(row.prefix);
+      if (typeof row.prefix === "string") {
+        const normalized = normalizeKeyPrefix(row.prefix);
+        if (isValidKeyPrefix(normalized)) {
+          prefixes.add(normalized);
+        }
+      }
     }
     return Array.from(prefixes);
   }

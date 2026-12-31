@@ -7,6 +7,7 @@ import { TaskDetails } from "./TaskDetails";
 import { WorkspacePanel } from "./WorkspacePanel";
 import { BoardForm, TaskForm } from "./Forms";
 import { locate, type Board, type Task } from "./model";
+import type { WebMcpStatus } from "./webmcp";
 import { useWorkspaceActions, useWorkspace } from "./WorkspaceProvider";
 import type { Complete, Open, View } from "./useBoardDialog";
 
@@ -72,10 +73,14 @@ export function BoardDialog({
   view,
   open,
   complete,
+  onToggleFilters,
+  webMcpStatus,
 }: {
   view: View;
   open: Open;
   complete: Complete;
+  onToggleFilters?: () => void;
+  webMcpStatus?: WebMcpStatus;
 }) {
   const { board, auth, canWrite, canDeleteBoard } = useWorkspace();
   const store = useWorkspaceActions();
@@ -164,12 +169,30 @@ export function BoardDialog({
                 </button>
               </>
             )}
+            {board && onToggleFilters && (
+              <button
+                className="secondary"
+                onClick={() => {
+                  onToggleFilters();
+                  close();
+                }}
+              >
+                Filter &amp; highlight tasks
+              </button>
+            )}
             <button
               className="secondary"
               onClick={() => open({ type: "backups" })}
             >
               Backups
             </button>
+            {webMcpStatus?.available && (
+              <p className="webmcp-status">
+                Browser tools active ({webMcpStatus.registeredTools.length} WebMCP{" "}
+                {webMcpStatus.registeredTools.length === 1 ? "tool" : "tools"} via{" "}
+                <code>{webMcpStatus.hostKind}</code>)
+              </p>
+            )}
           </>
         );
       case "delete-board":

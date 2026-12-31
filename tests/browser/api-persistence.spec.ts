@@ -566,4 +566,146 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     await expect(page.locator(".ask-abstained")).toBeVisible();
     await expect(page.locator(".citation-card")).toHaveCount(0);
   });
+
+  test("Phase 7: registers board-scoped WebMCP tools only while signed in with an active board and unregisters them on sign-out", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const tools = new Map<
+        string,
+        {
+          name: string;
+          execute: (input?: Record<string, unknown>) => unknown | Promise<unknown>;
+        }
+      >();
+      Object.defineProperty(document, "modelContext", {
+        configurable: true,
+        value: {
+          registerTool(
+            tool: {
+              name: string;
+              execute: (
+                input?: Record<string, unknown>,
+              ) => unknown | Promise<unknown>;
+            },
+            options?: { signal?: AbortSignal },
+          ) {
+            if (options?.signal?.aborted) return Promise.resolve();
+            tools.set(tool.name, tool);
+            options?.signal?.addEventListener(
+              "abort",
+              () => {
+                if (tools.get(tool.name) === tool) tools.delete(tool.name);
+              },
+              { once: true },
+            );
+            return Promise.resolve();
+          },
+        },
+      });
+      (
+        window as unknown as {
+          __apiWebMcp?: {
+            names: () => string[];
+            exec: (name: string, input?: Record<string, unknown>) => Promise<unknown>;
+          };
+        }
+      ).__apiWebMcp = {
+        names: () => Array.from(tools.keys()),
+        exec: async (name, input = {}) => {
+          const t = tools.get(name);
+          if (!t) throw new Error(`Missing tool ${name}`);
+          return await t.execute(input);
+        },
+      };
+    });
+
+    await page.goto("/");
+    // While unauthenticated on AuthScreen, zero board tools are registered
+    await expect(
+      page.getByRole("tab", { name: "Create account" }),
+    ).toBeVisible();
+    const beforeAuth = await page.evaluate(() =>
+      (
+        window as unknown as { __apiWebMcp?: { names: () => string[] } }
+      ).__apiWebMcp?.names(),
+    );
+    expect(beforeAuth).toEqual([]);
+
+    const tag = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    await registerUser(page, {
+      name: "WebMCP Tester",
+      email: `webmcp-${tag}@e2e.local`,
+      password: "password-1234",
+    });
+
+    await button(page, "+ New board").click();
+    await page.getByLabel("Board name", { exact: true }).fill(`WebMCP ${tag}`);
+    await page.getByLabel("Column 1", { exact: true }).fill("Todo");
+    await button(page, "Create board").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      `WebMCP ${tag}`,
+    );
+
+    await button(page, "Add new task").click();
+    await page.getByLabel("Title").fill("Verify WebMCP key resolution");
+    await button(page, "Create task").click();
+    const webMcpCard = page.locator(".card", {
+      hasText: "Verify WebMCP key resolution",
+    });
+    await expect(webMcpCard).toBeVisible();
+    await expect(webMcpCard.locator(".reference")).toHaveText(/-\d+$/);
+
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          (
+            window as unknown as { __apiWebMcp?: { names: () => string[] } }
+          ).__apiWebMcp?.names(),
+        ),
+      )
+      .toEqual([
+        "filter_board",
+        "highlight_tasks",
+        "open_task",
+        "get_current_selection",
+      ]);
+
+    const taskKey = await webMcpCard.locator(".reference").innerText();
+
+    const opened = (await page.evaluate(
+      (key) =>
+        (
+          window as unknown as {
+            __apiWebMcp?: {
+              exec: (
+                name: string,
+                input?: Record<string, unknown>,
+              ) => Promise<unknown>;
+            };
+          }
+        ).__apiWebMcp?.exec("open_task", { taskKey: key }),
+      taskKey.trim(),
+    )) as { opened: boolean };
+    expect(opened.opened).toBe(true);
+    await expect(
+      page.getByRole("dialog", { name: "Verify WebMCP key resolution" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // Signing out unmounts BoardView and unregisters all board tools via AbortSignal
+    await button(page, "Sign out").click();
+    await expect(
+      page.getByRole("tab", { name: "Create account" }),
+    ).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          (
+            window as unknown as { __apiWebMcp?: { names: () => string[] } }
+          ).__apiWebMcp?.names(),
+        ),
+      )
+      .toEqual([]);
+  });
 });

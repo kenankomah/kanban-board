@@ -1131,3 +1131,97 @@
   border-radius: 8px;
   padding: 8px;
 }
+
+.kanban .board-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.kanban .board-filter-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.kanban .filter-input {
+  min-width: 210px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.kanban .filter-select {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.kanban .filter-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.kanban .board-filter-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.kanban .filter-count {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.kanban .highlight-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--paper);
+  font-size: 0.84rem;
+}
+
+.kanban .filter-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.84rem;
+}
+
+.kanban .card.highlighted {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+.kanban .webmcp-status {
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}

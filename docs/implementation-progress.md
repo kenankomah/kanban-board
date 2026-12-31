@@ -295,3 +295,42 @@
 - **Remaining issues and next phase**:
   - Firefox and WebKit Playwright suites not run locally.
   - Next phase: **Phase 7 — Optional WebMCP browser tools** (progressive enhancement exposing interactive browser-side read/propose/navigate tools via `navigator.modelContext` when supported, without ever replacing backend auth or the stdio MCP server).
+
+### Phase 7 — Optional WebMCP browser tools
+- **Outcome and user-visible changes**:
+  - Verified Chrome's late-2026 WebMCP specification (`document.modelContext.registerTool(tool, { signal })` with `AbortSignal`-based unregistration, `waitForToolsUntil`, `outputSchema`, and the W3C WebML CG `window.toolManager` draft; `provideContext()`, `clearContext()`, and `unregisterTool()` removed in Chrome 147–148).
+  - Added ordinary, keyboard-accessible React board filter & highlight controls (`src/board/boardFilter.ts`, `src/board/BoardFilterBar.tsx`, wired into `src/board/BoardView.tsx`, `src/board/Columns.tsx`, and **Board actions -> Filter & highlight tasks** in `src/board/BoardDialog.tsx`) so all users can filter by text query, column, priority, or blocked state and clear highlights while keeping the default unfiltered board screenshot 100% pixel-identical.
+  - Implemented feature-detected, strictly client-side WebMCP tool registration (`src/board/webmcp.ts`, `useWebMcpBoardTools`) with zero SSR hydration mismatch (`detectWebMcpHost` prioritizes `document.modelContext`, then `window.toolManager`, then legacy `navigator.modelContext`, and acts as a clean no-op when absent).
+  - Registered 4 board-scoped tools wrapping ordinary React board controls: `filter_board`, `highlight_tasks`, `open_task` (resolving by task ID, case-insensitive `task.key`, or exact title), and `get_current_selection`. Every tool validates inputs at runtime, honors per-execution `AbortSignal`, and is strictly read/UI-assist (never bypassing backend RBAC or the human-review boundary).
+  - Guaranteed deterministic registration cleanup on board switch, sign-out/unmount, and React StrictMode double-mounts via `AbortController` (`{ signal }` + backward-compatible `unregisterTool?.(name)`), plus a spec-faithful `createMockWebMcpHost()` adapter for CI and automated tests.
+  - Displayed a subtle `"Browser tools active (4 WebMCP tools via ...)"` note inside **Board actions** only when a WebMCP host is actually detected on the client, and disabled `Refine with AI` in `src/board/TaskDetails.tsx` while a brand-new optimistic task is still awaiting its server-assigned `task.key`.
+- **Files or modules to review**:
+  - Board filtering & WebMCP adapter: `src/board/boardFilter.ts`, `src/board/BoardFilterBar.tsx`, `src/board/webmcp.ts`
+  - Board UI integration: `src/board/BoardView.tsx`, `src/board/Columns.tsx`, `src/board/BoardDialog.tsx`, `src/board/TaskDetails.tsx`, `src/board/board.css`
+  - Tests: `tests/unit/webmcp.test.ts`, `tests/browser/webmcp.spec.ts`, `tests/browser/api-persistence.spec.ts`
+- **Setup, migration and run commands**:
+  - No database migration or backend dependency changes required.
+  - `npm test` (unit + SSR + StrictMode/AbortSignal lifecycle tests)
+  - `npm run build`
+  - `npm run test:e2e -- --project=chromium` (local-mode Chromium + mock `document.modelContext` + axe accessibility + visual snapshot regression)
+  - `npm run test:e2e:api` (API-mode Chromium verifying zero tools while signed out, 4 tools on sign-in, `open_task` by server `task.key`, and automatic unregistration on sign-out)
+- **Automated checks and results**:
+  - `npm run lint` — PASS (0 warnings)
+  - `npm run typecheck` — PASS
+  - `npm test` — PASS (7 files, 33 unit tests including `tests/unit/webmcp.test.ts`: filter helpers, host detection priority, SSR `renderToString` hydration safety, StrictMode mount/cleanup/remount, Chrome 148+ `AbortSignal`-only hosts, and all 4 tools)
+  - `npm run build` — PASS
+  - `npm run test:e2e:api` — PASS (7/7 Playwright tests including Phase 7 API-mode auth/sign-out WebMCP lifecycle)
+  - `npm run test:e2e -- --project=chromium` — PASS (42/42 local-mode tests including `tests/browser/webmcp.spec.ts` with zero `@axe-core/playwright` violations and pixel-identical visual snapshots; 7 API tests skipped)
+- **Live integrations verified, simulated or unavailable**:
+  - Verified live: Chromium local & API-mode apps, SSR rendering, axe accessibility checks, and visual snapshot parity.
+  - Simulated for CI: `document.modelContext` WebMCP host injected via spec-faithful mock adapter (`createMockWebMcpHost` / `page.addInitScript`) because Chrome's native WebMCP Origin Trial is browser-version/flag-gated.
+  - Not run in this session: Firefox and WebKit Playwright projects.
+- **One design decision and its trade-off**:
+  - **Progressive enhancement strictly inside `useEffect` with `AbortController`-managed registration and read/UI-assist scope only (`filter_board`, `highlight_tasks`, `open_task`, `get_current_selection`)**: keeps SSR output deterministic (zero hydration mismatch), guarantees clean unregistration across React StrictMode remounts, board switches, and sign-out, and ensures browser-side tools can never become a parallel security boundary around backend RBAC or the stdio MCP server. Trade-off: in Phase 7 WebMCP tools focus on navigation, filtering, highlighting, and selection inspection rather than mutating board data directly (write proposals via `preview_board_changes` will attach cleanly in Phase 8 alongside server-validated `SprintProposal` diffs).
+- **Manual demo steps**:
+  1. Open `http://127.0.0.1:3000` in any standard browser (without WebMCP): verify the board renders with zero console/hydration errors, then click **Board actions (`•••`) -> Filter & highlight tasks** to filter by keyword, column, priority, or blocked state and clear filters.
+  2. In a WebMCP-enabled Chrome build (or via DevTools injecting a `document.modelContext` shim): open a board and inspect registered tools (`filter_board`, `highlight_tasks`, `open_task`, `get_current_selection`).
+  3. Invoke `filter_board({ query: "onboarding" })`, `highlight_tasks({ taskKeys: [...] })`, `open_task({ taskKey: "..." })`, and `get_current_selection()` to watch the ordinary React filter bar, card highlights, and task dialog update in lockstep; switch boards or sign out to confirm immediate `AbortSignal` cleanup.
+- **Remaining issues and next phase**:
+  - Firefox and WebKit Playwright suites not run locally.
+  - Next phase: **Phase 8 — AI sprint planner and automated summaries** (stored revisioned `SprintProposal` with cycle detection & topological sort, dashed-outline preview cards with per-item rejection, `preview_board_changes` WebMCP tool hook-in, and SQL-computed stand-up/weekly summaries).

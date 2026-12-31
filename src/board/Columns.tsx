@@ -29,24 +29,35 @@ const Card = memo(function Card({
   index,
   open,
   canWrite,
+  dragDisabled,
+  highlighted,
 }: {
   task: Task;
   prefix: string;
   index: number;
   open: Open;
   canWrite: boolean;
+  dragDisabled: boolean;
+  highlighted: boolean;
 }) {
   return (
     <Draggable
       draggableId={task.id}
       index={index}
-      isDragDisabled={!canWrite}
+      isDragDisabled={!canWrite || dragDisabled}
       disableInteractiveElementBlocking
     >
       {(provided, { isDropAnimating }) => (
         <button
           id={taskElementId(task.id)}
-          className={isDropAnimating ? "card dropping" : "card"}
+          data-highlighted={highlighted ? "true" : undefined}
+          className={[
+            "card",
+            isDropAnimating ? "dropping" : "",
+            highlighted ? "highlighted" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
           ref={provided.innerRef}
           {...provided.draggableProps}
           {...provided.dragHandleProps}
@@ -71,11 +82,15 @@ export const Columns = memo(function Columns({
   open,
   pages,
   showPage,
+  visibleTaskIds = null,
+  highlightedTaskIds,
 }: {
   board: Board;
   pages: Pages;
   showPage: ShowPage;
   open: Open;
+  visibleTaskIds?: ReadonlySet<string> | null;
+  highlightedTaskIds?: ReadonlySet<string>;
 }) {
   const { dispatch, setEditing } = useWorkspaceActions();
   const { canWrite } = useWorkspace();
@@ -124,13 +139,19 @@ export const Columns = memo(function Columns({
     .map((word) => Array.from(word)[0])
     .join("")
     .toUpperCase();
+  const isFiltered = visibleTaskIds !== null;
   const lanes = board.columns.map((column) => {
-    const page = Math.min(pages[column.id] ?? 0, lastPage(column));
+    const matchedTasks = visibleTaskIds
+      ? column.tasks.filter((task) => visibleTaskIds.has(task.id))
+      : column.tasks;
+    const page = isFiltered
+      ? -1
+      : Math.min(pages[column.id] ?? 0, lastPage(column));
     const start = Math.max(page, 0) * pageSize;
     const size = lastPage(column) ? pageSize : previewSize;
     const visible =
-      page === -1 ? column.tasks : column.tasks.slice(start, start + size);
-    return { column, page, start, visible };
+      page === -1 ? matchedTasks : matchedTasks.slice(start, start + size);
+    return { column, page, start, visible, matchedCount: matchedTasks.length };
   });
   function move({ source, destination, draggableId }: DropResult) {
     if (
@@ -188,11 +209,14 @@ export const Columns = memo(function Columns({
       }}
     >
       <div className={keyboardDrag ? "columns keyboard-drag" : "columns"}>
-        {lanes.map(({ column, page, visible }) => (
+        {lanes.map(({ column, page, visible, matchedCount }) => (
           <section className="lane" key={column.id} id={`lane-${column.id}`}>
             <div className="lane-heading">
               <h2>
-                {column.name} <span>({column.tasks.length})</span>
+                {column.name}{" "}
+                <span>
+                  ({isFiltered ? `${matchedCount}/${column.tasks.length}` : column.tasks.length})
+                </span>
               </h2>
               {canWrite && (
                 <>
@@ -231,7 +255,7 @@ export const Columns = memo(function Columns({
                 </>
               )}
             </div>
-            {lastPage(column) > 0 && (
+            {!isFiltered && lastPage(column) > 0 && (
               <select
                 className="page-select"
                 aria-label={column.name + " task range"}
@@ -262,13 +286,15 @@ export const Columns = memo(function Columns({
                       index={index}
                       open={open}
                       canWrite={canWrite}
+                      dragDisabled={isFiltered}
+                      highlighted={Boolean(highlightedTaskIds?.has(task.id))}
                     />
                   ))}
                   {provided.placeholder}
                 </div>
               )}
             </Droppable>
-            {!lastPage(column) && column.tasks.length > previewSize && (
+            {!isFiltered && !lastPage(column) && column.tasks.length > previewSize && (
               <button
                 className="more"
                 id={`more-${column.id}`}

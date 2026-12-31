@@ -343,7 +343,7 @@ export function TaskDetails({
               <button
                 type="button"
                 className="secondary"
-                disabled={refining}
+                disabled={refining || !task.key}
                 onClick={() => void runRefinement()}
               >
                 {refining ? "Refining with AI…" : "Refine with AI"}

@@ -1,22 +1,136 @@
 "use client";
 import { useColumnPages } from "./useColumnPages";
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import {
+  computeFilteredBoard,
+  EMPTY_BOARD_FILTER,
+  hasActiveFilter,
+  type BoardFilter,
+} from "./boardFilter";
+import { BoardFilterBar } from "./BoardFilterBar";
 import { BoardList } from "./BoardList";
 import { BoardDialog } from "./BoardDialog";
-import { useBoardDialog } from "./useBoardDialog";
-import { useWorkspace, WorkspaceProvider } from "./WorkspaceProvider";
+import { taskElementId, useBoardDialog } from "./useBoardDialog";
+import {
+  useWorkspace,
+  useWorkspaceActions,
+  WorkspaceProvider,
+} from "./WorkspaceProvider";
 import { Columns } from "./Columns";
 import { columnKey } from "./model";
+import { useWebMcpBoardTools } from "./webmcp";
+
+type ScopedBoardUiState = {
+  boardId: string | null;
+  filter: BoardFilter;
+  filterBarOpen: boolean;
+  highlightedTaskIds: string[];
+};
 
 function BoardView() {
   const { pages, showPage, reveal } = useColumnPages();
+  const store = useWorkspaceActions();
   const { board, boards, auth, realtimeStatus, canWrite } = useWorkspace();
   const [compact, setCompact] = useState(false);
+  const [uiState, setUiState] = useState<ScopedBoardUiState>({
+    boardId: null,
+    filter: EMPTY_BOARD_FILTER,
+    filterBarOpen: false,
+    highlightedTaskIds: [],
+  });
+
+  const activeBoardId = board?.id ?? null;
+  const isSameBoard = uiState.boardId === activeBoardId;
+  const filter = isSameBoard ? uiState.filter : EMPTY_BOARD_FILTER;
+  const filterBarOpen = isSameBoard ? uiState.filterBarOpen : false;
+  const highlightedTaskIds = useMemo(
+    () => (isSameBoard ? uiState.highlightedTaskIds : []),
+    [isSameBoard, uiState.highlightedTaskIds],
+  );
+
+  const setFilter = useCallback(
+    (next: BoardFilter) => {
+      setUiState((prev) => ({
+        boardId: activeBoardId,
+        filter: next,
+        filterBarOpen:
+          prev.boardId === activeBoardId ? prev.filterBarOpen : false,
+        highlightedTaskIds:
+          prev.boardId === activeBoardId ? prev.highlightedTaskIds : [],
+      }));
+    },
+    [activeBoardId],
+  );
+
+  const setFilterBarOpen = useCallback(
+    (nextOpen: boolean) => {
+      setUiState((prev) => ({
+        boardId: activeBoardId,
+        filter:
+          prev.boardId === activeBoardId ? prev.filter : EMPTY_BOARD_FILTER,
+        filterBarOpen: nextOpen,
+        highlightedTaskIds:
+          prev.boardId === activeBoardId ? prev.highlightedTaskIds : [],
+      }));
+    },
+    [activeBoardId],
+  );
+
+  const setHighlightedTaskIds = useCallback(
+    (ids: string[]) => {
+      setUiState((prev) => ({
+        boardId: activeBoardId,
+        filter:
+          prev.boardId === activeBoardId ? prev.filter : EMPTY_BOARD_FILTER,
+        filterBarOpen:
+          prev.boardId === activeBoardId ? prev.filterBarOpen : false,
+        highlightedTaskIds: ids,
+      }));
+    },
+    [activeBoardId],
+  );
+
   const total = board?.columns.reduce((sum, c) => sum + c.tasks.length, 0) ?? 0;
   const done =
     board?.columns.find((c) => c.category === "done") ??
     board?.columns.find((c) => columnKey(c.name) === "done");
   const { view, open, complete, announcement } = useBoardDialog(reveal);
+
+  const filtered = useMemo(
+    () => (board ? computeFilteredBoard(board, filter) : null),
+    [board, filter],
+  );
+  const highlightedSet = useMemo(
+    () => new Set(highlightedTaskIds),
+    [highlightedTaskIds],
+  );
+
+  const showFilterBar =
+    Boolean(board) &&
+    (filterBarOpen || hasActiveFilter(filter) || highlightedTaskIds.length > 0);
+
+  const webMcpStatus = useWebMcpBoardTools(board?.id, {
+    getBoard: () => board,
+    getFilter: () => filter,
+    setFilter,
+    setFilterBarOpen,
+    getHighlightedTaskIds: () => highlightedTaskIds,
+    setHighlightedTaskIds,
+    getOpenView: () => view,
+    open,
+    reveal,
+    resolveId: (id) => store.resolveId?.(id) ?? id,
+    mode: store.mode,
+    canWrite,
+    onHighlightScroll: (taskId) => {
+      requestAnimationFrame(() => {
+        document
+          .getElementById(taskElementId(taskId))
+          ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      });
+    },
+  });
+
   return (
     <>
       <header>
@@ -133,6 +247,18 @@ function BoardView() {
               </p>
             )}
           </div>
+          {board && showFilterBar && filtered && (
+            <BoardFilterBar
+              board={board}
+              filter={filter}
+              onChange={setFilter}
+              matchedCount={filtered.matchedTaskCount}
+              totalCount={filtered.totalTaskCount}
+              highlightedCount={highlightedTaskIds.length}
+              onClearHighlights={() => setHighlightedTaskIds([])}
+              onClose={() => setFilterBarOpen(false)}
+            />
+          )}
           {board?.columns.length ? (
             <Columns
               pages={pages}
@@ -140,6 +266,8 @@ function BoardView() {
               key={board.id}
               board={board}
               open={open}
+              visibleTaskIds={filtered?.active ? filtered.matchedTaskIds : null}
+              highlightedTaskIds={highlightedSet}
             />
           ) : (
             <div className="empty">
@@ -185,6 +313,8 @@ function BoardView() {
           key={view.type}
           view={view}
           open={open}
+          onToggleFilters={() => setFilterBarOpen(!showFilterBar)}
+          webMcpStatus={webMcpStatus}
         />
       )}
     </>

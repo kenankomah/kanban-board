@@ -257,8 +257,8 @@ function BoardView() {
   return (
     <>
       <header className="flex items-center justify-between gap-1 border-0 border-b border-solid border-line max-md:flex-wrap md:gap-6">
-        <div className="flex items-center justify-between gap-2 md:w-sidebar md:gap-0 md:pr-3 md:pl-6">
-          <span className="brand">Folio</span>
+        <div className="flex flex-none items-center justify-between gap-2 md:min-w-sidebar md:gap-0 md:pr-3 md:pl-6">
+          <span className="brand">AgentLane</span>
 
           <button
             className="icon toggle"

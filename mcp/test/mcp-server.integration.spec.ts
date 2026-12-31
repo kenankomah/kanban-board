@@ -574,6 +574,6 @@ describe("Phase 4 Standard MCP stdio server end-to-end (no browser)", () => {
       const parsed = JSON.parse(line) as { jsonrpc?: string; id?: number };
       expect(parsed.jsonrpc).toBe("2.0");
     }
-    expect(stderrChunks.join("")).toContain("[folio-kanban-mcp]");
+    expect(stderrChunks.join("")).toContain("[agentlane-kanban-mcp]");
   });
 });

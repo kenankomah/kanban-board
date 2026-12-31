@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   computeFilteredBoard,
   EMPTY_BOARD_FILTER,
@@ -708,7 +708,8 @@ export function useWebMcpBoardTools(
   customHost?: WebMcpHost | null,
 ): WebMcpStatus {
   const bindingsRef = useRef(bindings);
-  useEffect(() => {
+  // Publish the committed view before a host can observe the dialog opening.
+  useLayoutEffect(() => {
     bindingsRef.current = bindings;
   });
 

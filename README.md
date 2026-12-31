@@ -1,4 +1,4 @@
-# Folio — Full-Stack AI Kanban Platform
+# AgentLane — Full-Stack AI Kanban Platform
 
 A resilient, accessible **Next.js 16 + NestJS 11 + PostgreSQL (`pgvector`)** collaborative AI Kanban platform featuring multi-workspace RBAC, optimistic-concurrency persistence, real-time Socket.IO sync, AI task refinement & Markdown brief import, standalone stdio **MCP server** for coding agents, hybrid **pgvector + full-text RAG** project memory, progressive **WebMCP** browser tools, revisioned **AI Sprint Planner** with dashed preview cards & SQL-verified summaries, **GitHub App** raw-body HMAC webhooks with async PR diff summaries, and a **30-case evaluation suite** with operational guardrails.
 
@@ -10,7 +10,7 @@ A resilient, accessible **Next.js 16 + NestJS 11 + PostgreSQL (`pgvector`)** col
 
 ```mermaid
 flowchart TD
-    User[Developer] --> UI["Folio UI (Next.js 16 / React 19)"]
+    User[Developer] --> UI["AgentLane UI (Next.js 16 / React 19)"]
     UI --> Store["BoardStore Adapter"]
     Store -->|"Dev/test only (KANBAN_ALLOW_LOCAL_MODE=true)"| Local["WorkspaceStore (localStorage + Web Locks)"]
     Store -->|"Default API mode (KANBAN_API_URL / NEXT_PUBLIC_API_URL)"| API["NestJS 11 API (api/)"]
@@ -79,7 +79,7 @@ npm run dev:all
 - Pass `npm run dev:all -- --no-db` if you are connecting to an external PostgreSQL instance instead of Docker Compose.
 - To run the servers in separate terminals instead, run `npm run api:dev` in Terminal 1 and `npm run dev:api` in Terminal 2.
 
-Open `http://127.0.0.1:3000` (a built-in 10-step walkthrough is available before signing in via **How to use Folio** or `http://127.0.0.1:3000/guide`). Sign in with the seeded demo owner (`alice@folio.local` / `demo-password-123`), collaborator (`bob@folio.local` / `demo-password-123`), or click **Create account**. To reset the isolated demo sandbox back to starter boards, open **Workspace & access → Workspaces → Reset demo workspace** (or `POST /demo/reset`).
+Open `http://127.0.0.1:3000` (a built-in 10-step walkthrough is available before signing in via **How to use AgentLane** or `http://127.0.0.1:3000/guide`). Sign in with the seeded demo owner (`alice@folio.local` / `demo-password-123`), collaborator (`bob@folio.local` / `demo-password-123`), or click **Create account**. To reset the isolated demo sandbox back to starter boards, open **Workspace & access → Workspaces → Reset demo workspace** (or `POST /demo/reset`).
 
 ### Option B — Dev / Test Local Mode (Opt-In, No Database)
 

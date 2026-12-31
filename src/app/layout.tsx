@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Folio | Project boards",
-  icons: { icon: "/folio.svg" },
+  title: "AgentLane | Project boards",
+  icons: { icon: "/agentlane.svg" },
   description:
-    "Organize tasks, follow progress and manage subtasks across project boards.",
+    "Plan sprints with AI, organize tasks on Kanban boards and track progress with your team.",
 };
 
 export default function RootLayout({

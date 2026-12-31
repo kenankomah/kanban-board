@@ -18,7 +18,9 @@ async function installMockDocumentModelContext(page: Page) {
       string,
       {
         name: string;
-        execute: (input?: Record<string, unknown>) => unknown | Promise<unknown>;
+        execute: (
+          input?: Record<string, unknown>,
+        ) => unknown | Promise<unknown>;
       }
     >();
     const events: Array<{ type: string; name: string; via: string }> = [];
@@ -172,40 +174,51 @@ test.describe("Phase 7 — Optional WebMCP browser tools", () => {
     expect(axeResults.violations).toEqual([]);
 
     // 4. open_task opens the ordinary TaskDetails dialog, and get_current_selection reflects it
-    const openRes = (await page.evaluate(
-      (id) =>
-        (window as MockWebMcpWindow).__webMcpMock?.executeTool("open_task", {
-          taskId: id,
-        }),
-      targetId,
-    )) as { opened: boolean; task: { id: string } };
-    expect(openRes.opened).toBe(true);
+    const { openRes, selection } = await page.evaluate(async (taskId) => {
+      const host = (window as MockWebMcpWindow).__webMcpMock!;
+      // Read on the first DOM notification so a Playwright round trip can't hide stale bindings.
+      const onOpen = new Promise<unknown>((resolve) => {
+        const observer = new MutationObserver(() => {
+          if (!document.querySelector("dialog[open]")) return;
+          observer.disconnect();
+          resolve(host.executeTool("get_current_selection"));
+        });
+        observer.observe(document.body, {
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["open"],
+          childList: true,
+        });
+      });
+      const openRes = await host.executeTool("open_task", { taskId });
+      return { openRes, selection: await onOpen };
+    }, targetId);
+    expect(openRes).toMatchObject({ opened: true });
     await expect(page.getByRole("dialog")).toBeVisible();
 
-    const selection = (await page.evaluate(() =>
-      (window as MockWebMcpWindow).__webMcpMock?.executeTool(
-        "get_current_selection",
-      ),
-    )) as {
-      board: { name: string };
-      openView: string;
-      selectedTask: { id: string };
-      filterActive: boolean;
-      highlightedTaskIds: string[];
-    };
-    expect(selection.board.name).toBe("Platform Launch");
-    expect(selection.openView).toBe("view-task");
-    expect(selection.selectedTask.id).toBe(targetId);
-    expect(selection.filterActive).toBe(true);
-    expect(selection.highlightedTaskIds).toEqual([targetId]);
+    expect(selection).toMatchObject({
+      board: { name: "Platform Launch" },
+      openView: "view-task",
+      selectedTask: { id: targetId },
+      filterActive: true,
+      highlightedTaskIds: [targetId],
+    });
 
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    const afterClose = await page.evaluate(() =>
+      (window as MockWebMcpWindow).__webMcpMock?.executeTool(
+        "get_current_selection",
+      ),
+    );
+    expect(afterClose).toMatchObject({ openView: null, selectedTask: null });
 
     // 5. Board actions shows subtle active WebMCP host status
     await page.getByRole("button", { name: "Board actions" }).click();
     await expect(
-      page.getByText(/Browser tools active \(4 WebMCP tools via document\.modelContext\)/i),
+      page.getByText(
+        /Browser tools active \(4 WebMCP tools via document\.modelContext\)/i,
+      ),
     ).toBeVisible();
     await page.keyboard.press("Escape");
 
@@ -232,8 +245,9 @@ test.describe("Phase 7 — Optional WebMCP browser tools", () => {
       "get_current_selection",
     ]);
     expect(
-      afterSwitch.events.filter((e) => e.type === "unregister" && e.via === "signal")
-        .length,
+      afterSwitch.events.filter(
+        (e) => e.type === "unregister" && e.via === "signal",
+      ).length,
     ).toBeGreaterThanOrEqual(4);
 
     const nextSelection = (await page.evaluate(() =>

@@ -61,7 +61,7 @@ async function runTool(fn: () => Promise<unknown>): Promise<CallToolResult> {
 
 export function createKanbanMcpServer(api: KanbanApiClient): McpServer {
   const server = new McpServer({
-    name: "folio-kanban-mcp",
+    name: "agentlane-kanban-mcp",
     version: "0.1.0",
   });
 

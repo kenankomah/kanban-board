@@ -45,6 +45,6 @@ describe("Home local-mode gating", () => {
 
     const html = renderToString(createElement(Home));
     expect(html).not.toContain("Backend API not configured");
-    expect(html).toContain("Folio");
+    expect(html).toContain("AgentLane");
   });
 });

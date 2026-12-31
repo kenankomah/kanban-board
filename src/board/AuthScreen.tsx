@@ -42,7 +42,7 @@ export function AuthScreen() {
     <main className="grid min-h-0 flex-1 place-items-center overflow-y-auto px-5 py-8">
       <section className="auth-card" aria-labelledby="auth-heading">
         <div className="flex flex-col gap-1.5">
-          <span className="brand">Folio</span>
+          <span className="brand">AgentLane</span>
           <h1 id="auth-heading">
             {mode === "login"
               ? "Sign in to your workspace"
@@ -140,7 +140,7 @@ export function AuthScreen() {
         </form>
         <div className="mt-1 flex flex-col gap-2.5 border-0 border-t border-solid border-line pt-3.5">
           <p className="summary">
-            New to Folio? Read the walkthrough before signing in.
+            New to AgentLane? Read the walkthrough before signing in.
           </p>
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <button
@@ -148,7 +148,7 @@ export function AuthScreen() {
               className="secondary min-h-9.5 px-3.5 py-2 text-[14px]"
               onClick={() => setShowGuide(true)}
             >
-              How to use Folio
+              How to use AgentLane
             </button>
             <Link
               href="/guide"
@@ -162,7 +162,7 @@ export function AuthScreen() {
       {showGuide && (
         <Dialog
           wide
-          title="How to use Folio — step-by-step guide"
+          title="How to use AgentLane — step-by-step guide"
           close={() => setShowGuide(false)}
         >
           <HowToGuide compact />

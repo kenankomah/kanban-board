@@ -195,7 +195,7 @@
 - **Manual demo steps**:
   1. Start `npm run api:dev` and `npm run dev:api`, open `http://127.0.0.1:3000`, and sign in as `alice@folio.local` (`demo-password-123`).
   2. Open **Workspace & access -> Agent tokens**, mint a token (e.g. `Cursor Coding Agent`), and copy the one-time `folio_pat_...` token and the generated Cursor MCP stdio JSON config snippet into `.cursor/mcp.json`.
-  3. Close the browser completely (or leave it open to observe afterwards) and instruct your coding agent: *"Use folio-kanban MCP tools to find the next unblocked task, claim it, add a progress comment, and submit it for human review."*
+  3. Close the browser completely (or leave it open to observe afterwards) and instruct your coding agent: *"Use agentlane-kanban MCP tools to find the next unblocked task, claim it, add a progress comment, and submit it for human review."*
   4. Re-open the browser (or reload) and click the task in **Review**: confirm the agent assignee badge, structured review comment with tests/evidence, and `Activity` log entries, then drag the card into **Done** as the human reviewer.
 - **Remaining issues and next phase**:
   - Firefox and WebKit Playwright suites not run locally.

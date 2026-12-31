@@ -1,6 +1,6 @@
-# Folio — Full Feature List
+# AgentLane — Full Feature List
 
-This document provides a complete inventory of implemented features across **Folio**, covering both **Local / Offline Mode** (zero-backend Next.js app) and **Full-Stack Collaborative AI Mode** (`Next.js 16` + `NestJS 11` + `PostgreSQL 16 / pgvector` + `Socket.IO` + standalone `stdio` MCP server).
+This document provides a complete inventory of implemented features across **AgentLane**, covering both **Local / Offline Mode** (zero-backend Next.js app) and **Full-Stack Collaborative AI Mode** (`Next.js 16` + `NestJS 11` + `PostgreSQL 16 / pgvector` + `Socket.IO` + standalone `stdio` MCP server).
 
 ---
 

@@ -1,6 +1,6 @@
 # Operations, Security & Deployment Runbook
 
-This runbook covers deploying, operating, backing up, and securing the full-stack **Folio AI Kanban** platform (`Next.js 16` frontend + `NestJS 11` API + `PostgreSQL 16 / pgvector` + optional `Redis` queue + standalone `stdio` MCP server).
+This runbook covers deploying, operating, backing up, and securing the full-stack **AgentLane AI Kanban** platform (`Next.js 16` frontend + `NestJS 11` API + `PostgreSQL 16 / pgvector` + optional `Redis` queue + standalone `stdio` MCP server).
 
 ---
 

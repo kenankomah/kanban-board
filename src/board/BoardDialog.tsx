@@ -30,7 +30,7 @@ const titles = {
   "edit-task": "Edit task",
   "delete-task": "Delete task",
   "github-integration": "GitHub integration",
-  "how-to-guide": "How to use Folio — step-by-step guide",
+  "how-to-guide": "How to use AgentLane — step-by-step guide",
   "sprint-planner": "Sprint planner & summaries",
   "view-task": "View task",
   "workspace-access": "Workspace & access",

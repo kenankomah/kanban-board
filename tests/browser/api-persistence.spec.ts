@@ -591,7 +591,8 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
       hasText: "Verify WebMCP key resolution",
     });
     await expect(webMcpCard).toBeVisible();
-    await expect(webMcpCard.locator(".reference")).toHaveText(/-\d+$/);
+    // The optimistic ID can also end in digits. The first saved task on this board is #1.
+    await expect(webMcpCard.locator(".reference")).toHaveText(/-1$/);
 
     await expect
       .poll(() =>
@@ -952,7 +953,7 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     if (process.platform === "win32")
       await expect(page).toHaveScreenshot("sign-in.png");
 
-    await button(page, "How to use Folio").click();
+    await button(page, "How to use AgentLane").click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText("Step 1 of 10")).toBeVisible();

@@ -234,7 +234,7 @@ export function WorkspacePanel({ close }: { close: () => void }) {
     ? JSON.stringify(
         {
           mcpServers: {
-            "folio-kanban": {
+            "agentlane-kanban": {
               command: "node",
               args: ["<path-to-repo>/mcp/dist/index.js"],
               env: {
@@ -476,7 +476,7 @@ export function WorkspacePanel({ close }: { close: () => void }) {
             <legend>Mint MCP agent token</legend>
             <p className="summary">
               Scoped tokens let coding agents (Cursor, Claude Code, Codex) talk
-              to Folio over standard MCP stdio. Agents can submit work to Review
+              to AgentLane over standard MCP stdio. Agents can submit work to Review
               but can never move cards to Done.
             </p>
             <form className="gap-3" onSubmit={handleCreateAgentToken}>

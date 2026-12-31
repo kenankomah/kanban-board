@@ -164,7 +164,7 @@ describe("WebMCP feature detection, registration lifecycle, and tools", () => {
 
   it("renders BoardView on SSR without WebMCP globals or hydration side effects", () => {
     const html = renderToString(createElement(App));
-    expect(html).toContain("Folio");
+    expect(html).toContain("AgentLane");
     expect(html).not.toContain("Browser tools active");
   });
 

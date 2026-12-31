@@ -4,7 +4,7 @@ import { KanbanApiClient } from "./api-client.js";
 import { createKanbanMcpServer } from "./server.js";
 
 function logStderr(message: string): void {
-  process.stderr.write(`[folio-kanban-mcp] ${message}\n`);
+  process.stderr.write(`[agentlane-kanban-mcp] ${message}\n`);
 }
 
 async function main(): Promise<void> {
@@ -15,7 +15,7 @@ async function main(): Promise<void> {
 
   if (!token) {
     logStderr(
-      "Missing required environment variable KANBAN_AGENT_TOKEN. Mint a scoped token in the Folio workspace panel and pass it via env.",
+      "Missing required environment variable KANBAN_AGENT_TOKEN. Mint a scoped token in the AgentLane workspace panel and pass it via env.",
     );
     process.exit(1);
   }

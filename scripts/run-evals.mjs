@@ -34,7 +34,7 @@ const env = {
 };
 
 console.log(
-  `\nRunning Folio AI Kanban Evaluation Suite v${suite.suiteVersion} (${suite.cases.length} labelled cases)`,
+  `\nRunning AgentLane AI Kanban Evaluation Suite v${suite.suiteVersion} (${suite.cases.length} labelled cases)`,
 );
 console.log(
   `Mode: ${mode} | AI_PROVIDER: ${env.AI_PROVIDER} | Model: ${mode === "live" ? (process.env.OPENAI_MODEL ?? "gpt-4o-mini") : "stub-deterministic-v1"} | Retrieval: ${suite.retrievalVersion} | Spend Cap: $${maxSpendUsd.toFixed(2)} USD\n`,

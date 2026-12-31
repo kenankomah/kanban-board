@@ -73,7 +73,7 @@ export const GUIDE_STEPS: GuideStep[] = [
       "Open Board actions → Create board from brief, paste Markdown or upload a .md file, and click Generate draft board.",
       "Review flagged duplicates, inferred items, and dependency validation before clicking Commit board.",
     ],
-    tip: "Folio checks for circular or missing dependencies automatically whenever you edit or remove draft cards.",
+    tip: "AgentLane checks for circular or missing dependencies automatically whenever you edit or remove draft cards.",
   },
   {
     number: 6,

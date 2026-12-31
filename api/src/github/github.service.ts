@@ -365,7 +365,7 @@ export class GitHubService {
 
     if (!repoLink) {
       throw new NotFoundException(
-        `No Folio board is linked to GitHub repository ID "${repositoryId}".`,
+        `No AgentLane board is linked to GitHub repository ID "${repositoryId}".`,
       );
     }
 

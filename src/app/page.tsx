@@ -16,11 +16,11 @@ export default function Home() {
         <main className="grid min-h-0 flex-1 place-items-center overflow-y-auto px-5 py-8">
           <section className="auth-card" aria-labelledby="config-error-heading">
             <div className="flex flex-col gap-1.5">
-              <p className="brand">Folio</p>
+              <p className="brand">AgentLane</p>
               <h1 id="config-error-heading">Backend API not configured</h1>
               <p>
                 Set <code>KANBAN_API_URL</code> (or{" "}
-                <code>NEXT_PUBLIC_API_URL</code>) to connect Folio to its
+                <code>NEXT_PUBLIC_API_URL</code>) to connect AgentLane to its
                 PostgreSQL backend, or run <code>npm run dev:api</code> to start
                 the full stack locally.
               </p>

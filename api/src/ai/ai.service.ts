@@ -17,6 +17,10 @@ import {
   validateBriefDraft,
 } from "../../../shared/brief-validation";
 import {
+  detectPromptInjection,
+  redactSecrets,
+} from "../../../shared/security-redaction";
+import {
   briefProposalModelOutputSchema,
   normalizeColumnKey,
   refineTaskProposalSchema,
@@ -85,21 +89,77 @@ export class AiService {
     return positiveIntEnv("AI_MAX_RUNS_PER_USER_PER_HOUR", 60);
   }
 
-  private async enforceUsageCap(actor: AuthenticatedActor): Promise<void> {
+  private getMaxWorkspaceRunsPerHour(): number {
+    return positiveIntEnv("AI_MAX_RUNS_PER_WORKSPACE_PER_HOUR", 250);
+  }
+
+  private getMaxDailyWorkspaceCostUsd(): number {
+    const raw = Number(process.env.AI_MAX_DAILY_COST_USD);
+    return Number.isFinite(raw) && raw > 0 ? raw : 5;
+  }
+
+  private async enforceUsageCap(
+    actor: AuthenticatedActor,
+    workspaceId: string,
+  ): Promise<void> {
     const maxRuns = this.getMaxRunsPerHour();
+    const maxWorkspaceRuns = this.getMaxWorkspaceRunsPerHour();
+    const maxDailyCostUsd = this.getMaxDailyWorkspaceCostUsd();
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
-    const recentCount = await this.prisma.aiRun.count({
-      where: {
-        actorUserId: actor.id,
-        createdAt: { gte: oneHourAgo },
-      },
-    });
-    if (recentCount >= maxRuns) {
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+    const [recentUserCount, recentWorkspaceCount, dailySpend] =
+      await Promise.all([
+        this.prisma.aiRun.count({
+          where: {
+            actorUserId: actor.id,
+            createdAt: { gte: oneHourAgo },
+          },
+        }),
+        this.prisma.aiRun.count({
+          where: {
+            workspaceId,
+            createdAt: { gte: oneHourAgo },
+          },
+        }),
+        this.prisma.aiRun.aggregate({
+          where: {
+            workspaceId,
+            createdAt: { gte: oneDayAgo },
+          },
+          _sum: { estimatedCostUsd: true },
+        }),
+      ]);
+
+    if (recentUserCount >= maxRuns) {
       throw new HttpException(
         {
           statusCode: HttpStatus.TOO_MANY_REQUESTS,
           error: "Too Many Requests",
           message: `AI usage cap reached (${maxRuns} runs per hour). Please retry later.`,
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    if (recentWorkspaceCount >= maxWorkspaceRuns) {
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.TOO_MANY_REQUESTS,
+          error: "Too Many Requests",
+          message: `Workspace AI quota reached (${maxWorkspaceRuns} runs per hour). Please retry later.`,
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    const spentToday = dailySpend._sum.estimatedCostUsd ?? 0;
+    if (spentToday >= maxDailyCostUsd) {
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.TOO_MANY_REQUESTS,
+          error: "Too Many Requests",
+          message: `Workspace daily AI spend budget reached ($${maxDailyCostUsd.toFixed(2)} USD/24h). Please retry tomorrow or raise AI_MAX_DAILY_COST_USD.`,
         },
         HttpStatus.TOO_MANY_REQUESTS,
       );
@@ -166,7 +226,7 @@ export class AiService {
       "task:write",
     );
 
-    await this.enforceUsageCap(actor);
+    await this.enforceUsageCap(actor, workspaceId);
 
     const task = await this.prisma.task.findFirst({
       where: { id: taskId, boardId, archivedAt: null },
@@ -197,19 +257,28 @@ export class AiService {
       "Do not invent unrelated scope. Keep subtasks concise and actionable, and acceptance criteria objectively verifiable.",
     ].join(" ");
 
-    const userPrompt = JSON.stringify({
-      boardName: task.board.name,
-      columnName: task.column.name,
-      taskKey: task.taskKey,
-      title: task.title,
-      description: task.description,
-      existingSubtasks: task.subtasks.map((s) => ({
-        title: s.title,
-        isCompleted: s.isCompleted,
-      })),
-      existingAcceptanceCriteria: task.acceptanceCriteria,
-      instruction: input.instruction ?? null,
-    });
+    const sanitizedInstruction = input.instruction
+      ? redactSecrets(input.instruction)
+      : null;
+    const injectionFlags = detectPromptInjection(
+      `${task.title}\n${task.description}\n${sanitizedInstruction ?? ""}`,
+    );
+
+    const userPrompt = redactSecrets(
+      JSON.stringify({
+        boardName: task.board.name,
+        columnName: task.column.name,
+        taskKey: task.taskKey,
+        title: task.title,
+        description: task.description,
+        existingSubtasks: task.subtasks.map((s) => ({
+          title: s.title,
+          isCompleted: s.isCompleted,
+        })),
+        existingAcceptanceCriteria: task.acceptanceCriteria,
+        instruction: sanitizedInstruction,
+      }),
+    );
 
     try {
       const completion = await this.provider.generateStructured({
@@ -242,6 +311,7 @@ export class AiService {
           attempts: completion.attempts,
           proposedSubtasksCount: completion.data.subtasks.length,
           proposedCriteriaCount: completion.data.acceptanceCriteria.length,
+          promptInjectionFlags: injectionFlags,
         },
       });
 
@@ -305,7 +375,7 @@ export class AiService {
       "board:create",
     );
 
-    await this.enforceUsageCap(actor);
+    await this.enforceUsageCap(actor, workspaceId);
 
     const parsed = parseMarkdownBrief(input.markdown);
     if (parsed.sections.length === 0) {

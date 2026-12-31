@@ -2,12 +2,14 @@ import "dotenv/config";
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
+import { createRateLimitMiddleware } from "./common/rate-limit.middleware";
 import { createRawBodyJsonMiddleware } from "./common/raw-body.middleware";
 import { corsOriginCallback } from "./realtime/cors.util";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bodyParser: false });
-  app.use(createRawBodyJsonMiddleware("12mb"));
+  app.use(createRateLimitMiddleware());
+  app.use(createRawBodyJsonMiddleware());
 
   app.enableCors({
     origin: corsOriginCallback,

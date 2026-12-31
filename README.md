@@ -1,48 +1,137 @@
-# Folio
+# Folio — Full-Stack AI Kanban Platform
 
-A Next.js application for managing boards, columns, tasks and subtasks. Switch projects or create a board from the sidebar. Use the navigation toggle to hide the sidebar and expand the board. On phones, the sidebar stacks above the board, columns stack vertically, and the project summary remains available in portrait view. Select **+** beside a column to add a task there, or select **+ New column** in the header (**+ Column** on small screens) to name and save a new column. The same shortcut is available under **Board actions**. Select the pencil beside a column name to edit it, then choose **Save changes**. Columns preview three tasks by default. Select **Show more** to focus the first hidden task. **Show fewer** returns focus to the toggle. Open a task, choose a status and confirm with **Move task**. Closing a changed form asks whether to discard the draft.
+A resilient, accessible **Next.js 16 + NestJS 11 + PostgreSQL (`pgvector`)** Kanban platform that operates seamlessly in two modes:
 
-To drag with the keyboard, focus a card and press Space. On phones, the columns temporarily sit side by side. Use Left and Right to change columns or Up and Down to reorder. Press Space to drop or Escape to cancel. Columns with more than 100 cards show a range picker. Choose **Show all tasks** to drag between ranges in the same column. Newly created and moved tasks reveal their destination automatically.
+- **Local / Offline Mode** (zero backend required): browser `localStorage` persistence (`kanban.workspace.v1`), Web Locks conflict recovery, JSON backup/export, 1,000-task column pagination, full keyboard drag-and-drop, and mobile reflow.
+- **Full-Stack Collaborative AI Platform** (`NEXT_PUBLIC_API_URL`): multi-workspace RBAC, optimistic-concurrency persistence, real-time Socket.IO sync, AI task refinement & Markdown brief import, standalone stdio **MCP server** for coding agents, hybrid **pgvector + full-text RAG** project memory, progressive **WebMCP** browser tools, revisioned **AI Sprint Planner** with dashed preview cards & SQL-verified summaries, **GitHub App** raw-body HMAC webhooks with async PR diff summaries, and a **30-case evaluation suite** with operational guardrails.
 
-## Local development
+---
 
-Use Node 22.13 or newer and npm. Keep dependencies available locally if your project directory syncs to cloud storage.
+## Architecture
+
+```mermaid
+flowchart TD
+    User[Developer] --> UI["Folio UI (Next.js 16 / React 19)"]
+    UI --> Store["BoardStore Adapter"]
+    Store -->|"Local mode (offline)"| Local["LocalWorkspaceStore (localStorage + Web Locks)"]
+    Store -->|"API mode (NEXT_PUBLIC_API_URL)"| API["NestJS 11 API (api/)"]
+    Agent["Coding Agent (Cursor / Codex)"] --> MCP["Stdio MCP Server (mcp/)"]
+    MCP -->|"Scoped AgentToken"| API
+    BrowserAgent["Browser Assistant"] --> WebMCP["WebMCP Adapter (document.modelContext)"]
+    WebMCP --> UI
+    GitHub["GitHub App Webhooks"] -->|"Raw-body HMAC-SHA256"| API
+    API --> Guard["Rate Limit · Payload Caps · RBAC · Quotas"]
+    Guard --> DB[("PostgreSQL 16 + pgvector")]
+    Guard --> RT["Socket.IO Gateway (persist-before-emit)"]
+    RT --> UI
+    Guard --> AI["AI Services · Hybrid RAG · Sprint Planner · Async Diff Queue"]
+```
+
+---
+
+## Capabilities Built Across Phases 1–10
+
+1. **Persistence & Optimistic Concurrency** (`api/src/boards/`, `api/src/tasks/`, `src/board/apiStorage.ts`): PostgreSQL + Prisma schema with persistent board-scoped task keys (`PL-1`), workflow categories (`backlog`, `todo`, `in_progress`, `review`, `done`, `custom`), atomic `Board.revision` locking (`409 Conflict` recovery), and non-destructive `localStorage` import preview.
+2. **Identity, Workspaces & RBAC** (`api/src/auth/`, `api/src/workspaces/`): `scrypt` password hashing, HTTP-only session cookies, centralized `AccessPolicyService` (`OWNER`/`EDITOR`/`VIEWER` with `404` cross-workspace isolation), expiring single-use invitations, and persisted `ActivityEvent` audit logs.
+3. **AI Task Refinement & Brief Import** (`api/src/ai/`, `shared/brief-validation.ts`): Zod-validated structured outputs, field-level diff accept/reject in `TaskDetails`, Markdown brief parsing with stable `sourceIds`, duplicate/cycle/unknown-dependency checks, and `AiRun` telemetry.
+4. **Standard Stdio MCP Server for Coding Agents** (`mcp/`): Official TypeScript MCP SDK (`stdio` transport, `stderr`-only logs) exposing 12 tools (`list_boards`, `get_board`, `get_task`, `get_task_dependencies`, `get_next_task`, `claim_task`, `add_comment`, `submit_for_review`, `create_task`, `update_task`, `move_task`, `search_project_knowledge`) backed by revocable scoped `AgentToken` credentials and a strict **human-controlled `DONE` boundary**.
+5. **Real-Time Collaboration** (`api/src/realtime/`, `src/board/ActivityPanel.tsx`): Authenticated Socket.IO gateway using persist-before-emit, revision-based reconciliation, and immediate room eviction upon membership revocation.
+6. **Project Memory with Hybrid RAG** (`api/src/knowledge/`, `shared/knowledge-chunking.ts`, `src/board/AskBoardPanel.tsx`): Incremental heading-aligned Markdown chunking with SHA-256 reuse, `pgvector` + PostgreSQL `tsvector` Reciprocal Rank Fusion, pre-model visibility filtering, SQL-vs-RAG intent routing, clickable `#doc-` / `#task-` citations, and missing-evidence abstention.
+7. **Optional WebMCP Browser Tools** (`src/board/webmcp.ts`, `src/board/BoardFilterBar.tsx`): SSR-safe feature detection of Chrome's `document.modelContext.registerTool(tool, { signal })` with `AbortController` cleanup, exposing `filter_board`, `highlight_tasks`, `open_task`, `get_current_selection`, and `preview_board_changes`.
+8. **AI Sprint Planner & Deterministic Summaries** (`api/src/planner/`, `shared/sprint-planner.ts`, `src/board/SprintPlannerPanel.tsx`): Revisioned `SprintProposal` diffs with 3-color DFS cycle detection, Kahn's topological sort, dashed-outline preview cards on the board with per-item rejection, atomic transactional apply, SQL-computed stand-up/weekly summaries with workflow state durations, and an opt-in scheduled worker.
+9. **GitHub App Integration** (`api/src/github/`, `shared/github-utils.ts`, `src/board/GitHubIntegrationPanel.tsx`): One-repo-per-board linking, raw-body `X-Hub-Signature-256` HMAC verification (`timingSafeEqual`), atomic `X-GitHub-Delivery` deduplication, PR/commit/CI check linking by `taskKey`, ready-PR auto-move to `REVIEW` (while merged PRs post audit comments and never auto-complete `DONE`), and async `GitHubDiffJob` summarization with commit SHA attribution and omitted-file disclosure.
+10. **Evaluation Suite & Operational Guardrails** (`evals/cases.json`, `scripts/run-evals.mjs`, `api/src/common/rate-limit.middleware.ts`, `shared/security-redaction.ts`, `api/src/demo/`): 30 labelled cases across planning, retrieval, grounding, abstention, agent behavior, and adversarial security; bucketed rate limits (`429`), route-aware payload caps (`413`), per-user/workspace/daily-USD AI quotas, secret redaction, enriched `GET /health`, and an isolated resettable demo workspace (`POST /demo/reset`).
+
+---
+
+## Quick Start
+
+Use **Node 22.13+** and **npm**.
+
+### Option A — Local / Offline Mode (No Database)
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the address printed by Next.js. The first visit starts with the example boards from `src/board/data.json`. Changes persist in this browser under `kanban.workspace.v1`. Each origin has its own data. Clearing site data deletes saved changes. There is no server backup.
+Open `http://localhost:3000`. Starter boards from `src/board/data.json` persist locally under `kanban.workspace.v1` with Web Locks conflict recovery and JSON import/export in **Board actions → Backups**.
 
-## Saving and recovery
-
-Use localhost or HTTPS in a modern browser with Web Locks and Web Crypto. Tabs remember the selected board independently in session storage. Switching boards never rewrites project data. Existing saves with an embedded board selection are supported.
-
-- Idle tabs pick up saves and repairs automatically. While a dialog or drag is active, remote changes wait until the interaction ends. If another tab repairs the workspace while you have unsaved edits, you can keep your changed boards as copies.
-- Saves use an exclusive browser lock and compare the last read snapshot against the saved revision. If another tab saved first, the newer copy is preserved. Choose **Keep changed boards as copies** to add the locally edited boards alongside the latest saved version. This preserves both versions and does not replay board deletions. Alternatively download your local copy before discarding it.
-- If storage is full, free space and use **Retry saving**. If data is unreadable, **Archive and repair** requires confirmation and saves the original bytes under a separate recovery key before writing the visible boards. If the archive or save fails, download your in-memory changes before leaving the tab.
-- From **Board actions → Backups**, download the entire workspace or choose a local JSON file, review the count, and import as copies. With no boards, use **Backups** on the empty screen. Imports accept JSON files up to 10 MiB, validate the schema and assign fresh IDs. If a download exceeds that limit, Folio asks whether to continue. You can keep the full file, but you must reduce its size before importing it. Each imported board needs unique column names, ignoring case and surrounding whitespace. Older saves with duplicate columns still open. You can download a copy as-is, or rename duplicate columns before exporting to make the backup importable. The reader supports unversioned saves and version 1. Backups contain plain text, so keep them private.
-
-## Structure
-
-- `src/app` contains the server layout, route, error fallback and global defaults. Board-specific styles are scoped in `src/board/board.css`.
-- `src/board/model.ts` defines the storage schema and pure board operations. Stable IDs are independent of names and positions. A task's containing column determines its status.
-- `WorkspaceProvider.tsx` connects the external store after hydration. `storage.ts` handles locking and recovery, and `backup.ts` validates file formats. Forms own their drafts until submission.
-- `BoardView.tsx` selects one native dialog at a time. `Columns.tsx` handles drag events. Dragging and status selection share the reducer.
-- `tests/fixtures/large-board.json` is the larger sample used by the schema tests.
-
-## Verification
+### Option B — Full-Stack Mode (PostgreSQL 16 + pgvector + NestJS API)
 
 ```sh
+# 1. Start PostgreSQL 16 with pgvector (add `--profile queue` for optional Redis)
+npm run db:up
+
+# 2. Install & configure API + MCP packages
+npm ci
+npm run api:install
+npm run mcp:install
+cp .env.example api/.env
+
+# 3. Run Prisma migrations, seed demo accounts, and build API
+npm run api:generate
+npm run api:migrate
+npm run api:seed
+npm run api:build
+
+# 4. Run API (Terminal 1) and API-backed Next.js UI (Terminal 2)
+npm run api:dev
+npm run dev:api
+```
+
+Open `http://127.0.0.1:3000` and sign in with the seeded local demo owner (`alice@folio.local` / `demo-password-123`) or collaborator (`bob@folio.local` / `demo-password-123`). To reset the isolated demo sandbox back to starter boards, open **Workspace & access → Workspaces → Reset demo workspace** (or `POST /demo/reset`).
+
+### Option C — Connect a Coding Agent via Stdio MCP
+
+1. Sign in to the UI and open **Workspace & access → Agent tokens** to mint a scoped token (`KANBAN_AGENT_TOKEN`).
+2. Build and launch the stdio server:
+
+```sh
+npm run mcp:build
+KANBAN_API_URL=http://127.0.0.1:4000 KANBAN_AGENT_TOKEN=agtk_... npm run mcp:start
+```
+
+---
+
+## Verification & Evaluation Commands
+
+```sh
+# Frontend lint, typecheck, unit tests & production build
 npm run lint
 npm run typecheck
 npm test
 npm run build
+
+# Backend typecheck, build & PostgreSQL integration tests
+npm run api:typecheck
+npm run api:build
+npm run api:test
+
+# Standalone stdio MCP server checks
+npm run mcp:typecheck
+npm run mcp:build
+npm run mcp:test
+
+# 30-case labelled evaluation suite & operational guardrails
+npm run eval:ci
+# Optional explicit live-model run (spend-capped):
+# OPENAI_API_KEY=sk-... EVAL_MAX_SPEND_USD=1.00 npm run eval:live
+
+# Playwright E2E suites (local offline mode + full-stack API mode)
 npx playwright install chromium firefox webkit
-npm run test:e2e
+npm run test:e2e -- --project=chromium
+npm run test:e2e:api
 ```
 
-Playwright launches the production build on port 3187. Chromium, Firefox and WebKit cover core flows, storage conflicts, focus, mobile layout and axe checks. Chromium also runs touch drag and a 1,000-task timing sample. For an isolated sample run `npm run test:e2e -- --project=chromium --workers=1 -g "profile board"`. The 1,000-task sample checks broad CI limits of 5 seconds to render and 2 seconds to persist an edit. Timings include browser automation. Set `KANBAN_PROFILE_SIZE` to 5000 or 10000 to record larger diagnostic samples without applying those limits.
+---
 
-The Windows Chromium job compares desktop and mobile screenshots. For intentional layout changes, inspect the diff before updating baselines with `npm run test:e2e -- --project=chromium -g "visual layouts" --update-snapshots` on Windows. CI uploads failed traces and screenshot diffs.
+## Documentation & Project Layout
+
+- `src/app/`, `src/board/` — Next.js 16 App Router UI, `BoardStore` adapters, keyboard DnD, WebMCP, Sprint Planner, Ask this board, and GitHub integration panels.
+- `api/` — Standalone NestJS 11 API, Prisma schema & SQL migrations (`api/prisma/`), Socket.IO gateway, hybrid RAG, sprint planner, GitHub webhooks, and PostgreSQL integration tests (`api/test/`).
+- `mcp/` — Standalone TypeScript stdio MCP server for coding agents.
+- `shared/` — Shared Zod 4 contracts, brief/sprint graph validators, heading-aligned chunker, GitHub diff summarizer, and secret redaction utilities.
+- `evals/cases.json` & `scripts/run-evals.mjs` — 30-case labelled evaluation dataset and deterministic/live runner.
+- `docs/operations-and-deployment.md` — Production configuration, rate limits, quotas, health checks, PostgreSQL backup/restore, and security boundaries.
+- `docs/implementation-progress.md` — Chronological stage-by-stage engineering handoff log across Phases 0–10.

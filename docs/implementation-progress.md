@@ -428,3 +428,47 @@
 - **Remaining issues and next phase**:
   - Firefox and WebKit Playwright suites not run locally.
   - Next phase (final): **Phase 10 — Evaluation suite, operational guardrails, and portfolio release** (automated AI/RAG/MCP evaluation harness with fixtures & pass thresholds, per-workspace rate limits/quotas/cost budgets, prompt-injection & secret-redaction checks, production deployment documentation, and final portfolio release verification).
+
+### Phase 10 — Evaluation suite, operational guardrails, and portfolio release
+- **Outcome and user-visible changes**:
+  - Added a **30-case labelled evaluation suite** (`evals/cases.json`) covering all 6 required domains (5 cases each): `planning` (`PLAN-01..05`), `retrieval` (`RET-01..05`), `grounding` (`GND-01..05`), `abstention` (`ABS-01..05`), `agent_behavior` (`AGT-01..05`), and `adversarial` (`ADV-01..05`), executed by `api/test/evaluation-and-guardrails.integration.spec.ts` and the CLI runner `scripts/run-evals.mjs`:
+    - `npm run eval:ci`: deterministic zero-spend PR CI mode verifying all 30 cases against PostgreSQL (`pgvector/pg16`) and logging `[EvalReport]` with `suiteVersion`, `model`, `embeddingModel`, `promptVersions`, `retrievalVersion`, `passRate`, and `estimatedCostUsd`.
+    - `npm run eval:live`: explicit live-model mode requiring `OPENAI_API_KEY` and a positive `EVAL_MAX_SPEND_USD` cap (aborts immediately if unset).
+  - Added operational guardrails & resilience across the NestJS API (`api/src/common/`, `api/src/ai/`, `api/src/health/`, `api/src/demo/`):
+    - **Sliding-window API rate limiter** (`api/src/common/rate-limit.middleware.ts`) with route-bucketed limits (`auth`, `ai`, `webhook`, `general`), standard `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, and `Retry-After` headers, returning structured `429 Too Many Requests` JSON responses.
+    - **Route-aware JSON payload caps** (`api/src/common/raw-body.middleware.ts`): tight `1mb` default (`API_MAX_JSON_BODY`), `10mb` on `/boards/import`, `2mb` on `/webhooks/github`, `/documents`, and `/ai/brief/*`, while preserving `req.rawBody` for GitHub HMAC verification and returning clean `413 Payload Too Large` JSON responses.
+    - **AI workspace quotas, daily USD spend budget & secret redaction** (`api/src/ai/ai.service.ts`, `shared/security-redaction.ts`): enforces per-user hourly run caps, per-workspace hourly run caps (`AI_MAX_RUNS_PER_WORKSPACE_PER_HOUR`), and 24-hour workspace USD spend budgets (`AI_MAX_DAILY_COST_USD`), redacts credentials (`sk-`, `ghp_`, `ghwh_`, `agtk_`, Bearer tokens, PostgreSQL passwords) before external model calls, and records `promptInjectionFlags` in `AiRun.metrics`.
+    - **Enriched health check** (`api/src/health/health.controller.ts`): `GET /health` reports `status`, `database`, `uptimeSeconds`, `version`, `aiProvider`, `demoResetEnabled`, and `timestamp` (`503` if DB disconnected).
+    - **Isolated resettable demo sandbox** (`api/src/demo/demo.controller.ts`, `src/board/WorkspacePanel.tsx`): `POST /demo/reset` strictly scoped to `LOCAL_DEMO_WORKSPACE_SLUG` and requiring `OWNER` membership on that workspace (never touches any other user's workspace), exposed in the UI under **Workspace & access → Workspaces → Reset demo workspace** only for the demo workspace owner.
+  - Added production operations & deployment runbook (`docs/operations-and-deployment.md`), added a full PostgreSQL `pgvector/pg16` + API + MCP + `eval:ci` job to `.github/workflows/checks.yml`, and updated `README.md` into a portfolio-ready overview covering both offline local mode and the full-stack AI Kanban platform.
+- **Files or modules to review**:
+  - Evaluation suite & CLI runner: `evals/cases.json`, `scripts/run-evals.mjs`, `api/test/evaluation-and-guardrails.integration.spec.ts`, `tests/unit/securityAndRateLimit.test.ts`
+  - Guardrails, redaction, health & demo reset: `shared/security-redaction.ts`, `api/src/common/rate-limit.middleware.ts`, `api/src/common/raw-body.middleware.ts`, `api/src/main.ts`, `api/src/ai/ai.service.ts`, `api/src/health/health.controller.ts`, `api/src/demo/demo.controller.ts`, `api/src/demo/demo.module.ts`, `api/src/app.module.ts`, `api/test/boards-and-tasks.integration.spec.ts`
+  - Frontend demo reset action: `src/board/apiClient.ts`, `src/board/WorkspacePanel.tsx`
+  - Docs, env & CI: `docs/operations-and-deployment.md`, `README.md`, `.env.example`, `.github/workflows/checks.yml`, `package.json`
+- **Setup, migration and run commands**:
+  - `npm run eval:ci` (runs all 30 labelled cases + operational guardrail checks against PostgreSQL with zero paid API spend)
+  - `OPENAI_API_KEY=sk-... EVAL_MAX_SPEND_USD=1.00 npm run eval:live` (explicit spend-capped live model evaluation)
+  - Full stack: `npm run db:up`, `npm run api:migrate`, `npm run api:seed`, `npm run api:build`, then `npm run api:dev` & `npm run dev:api`
+- **Automated checks and results**:
+  - `npm run api:typecheck` & `npm run api:build` — PASS
+  - `npm run api:test` — PASS (9 files, 28 PostgreSQL integration tests including all 30 labelled evaluation cases & operational guardrail checks)
+  - `npm run mcp:typecheck`, `npm run mcp:build`, `npm run mcp:test` — PASS (1 file, 2 live stdio integration tests)
+  - `npm run eval:ci` — PASS (30/30 labelled cases passed, 100% pass rate, `[EvalReport]` emitted with recorded model/prompt/retrieval/embedding versions)
+  - `npm run lint` & `npm run typecheck` — PASS (0 warnings)
+  - `npm test` — PASS (10 files, 42 unit tests including `tests/unit/securityAndRateLimit.test.ts`)
+  - `npm run build` — PASS
+  - `npm run test:e2e:api` — PASS (9/9 Playwright API-backed E2E tests)
+  - `npm run test:e2e -- --project=chromium` — PASS (42/42 local-mode tests, 9 API tests skipped)
+- **Live integrations verified, simulated or unavailable**:
+  - Verified live: PostgreSQL 16 (`pgvector`), NestJS API with rate limiting + payload caps + workspace spend budgets + RBAC + Socket.IO + stdio MCP + GitHub HMAC webhooks + isolated `POST /demo/reset`, 30-case evaluation suite (`eval:ci`), and both Chromium E2E suites.
+  - Explicit opt-in not executed without API key: `npm run eval:live` (verified spend-cap / API-key gate; ready for live OpenAI runs when `OPENAI_API_KEY` is provided).
+  - Not run locally: Firefox and WebKit Playwright suites (covered in `.github/workflows/checks.yml`).
+- **One design decision and its trade-off**:
+  - **Executing all 30 labelled cases from `evals/cases.json` directly against the live NestJS + PostgreSQL stack in deterministic PR CI (`eval:ci`) while gating paid LLM runs behind explicit `eval:live` + `EVAL_MAX_SPEND_USD`**: guarantees every PR exercises real database queries, real RBAC/HMAC/rate-limit middleware, and real RAG/planner code paths with zero flaky network calls or runaway CI bills. Trade-off: live LLM prose quality regressions are caught during explicit `eval:live` runs rather than on every automated PR commit.
+- **Manual demo steps**:
+  1. Run `npm run eval:ci` to inspect the 30-case evaluation suite and `[EvalReport]` metadata output.
+  2. Start `npm run api:dev` and `npm run dev:api`, open `http://127.0.0.1:3000`, sign in as `alice@folio.local` (`demo-password-123`), modify a demo board, and click **Workspace & access → Workspaces → Reset demo workspace** to confirm the isolated demo sandbox restores cleanly without affecting `bob@folio.local`'s private workspace.
+  3. Inspect `GET http://127.0.0.1:4000/health` and verify `X-RateLimit-*` headers on API responses.
+- **Status**:
+  - **All 10 phases across Stages 0–4 (Releases 1, 2, and 3) are complete and verified.**

@@ -29,7 +29,9 @@
     "mcp:build": "npm --prefix mcp run build",
     "mcp:typecheck": "npm --prefix mcp run typecheck",
     "mcp:start": "npm --prefix mcp run start",
-    "mcp:test": "npm --prefix mcp test"
+    "mcp:test": "npm --prefix mcp test",
+    "eval:ci": "node scripts/run-evals.mjs --mode=deterministic",
+    "eval:live": "node scripts/run-evals.mjs --mode=live"
   },
   "dependencies": {
     "@hello-pangea/dnd": "^18.0.1",

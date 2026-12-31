@@ -653,6 +653,42 @@ export function WorkspacePanel({ close }: { close: () => void }) {
               </button>
             </form>
           </fieldset>
+
+          {isOwner &&
+            auth?.workspaces.find((w) => w.id === workspaceId)?.slug ===
+              "demo-local" && (
+              <fieldset>
+                <legend>Demo sandbox</legend>
+                <p className="summary">
+                  Restore the isolated local demo workspace back to its starter
+                  boards without affecting any other workspace.
+                </p>
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={async () => {
+                    if (!client) return;
+                    setError("");
+                    setNotice("");
+                    try {
+                      const res = await client.resetDemoWorkspace();
+                      await store.refreshWorkspaces?.();
+                      setNotice(
+                        `Demo workspace "${res.workspaceSlug}" reset with ${res.seededBoards} starter boards.`,
+                      );
+                    } catch (err) {
+                      setError(
+                        err instanceof Error
+                          ? err.message
+                          : "Could not reset demo workspace.",
+                      );
+                    }
+                  }}
+                >
+                  Reset demo workspace
+                </button>
+              </fieldset>
+            )}
         </>
       )}
     </div>

@@ -726,6 +726,15 @@ export class KanbanApiClient {
     );
   }
 
+  resetDemoWorkspace(): Promise<{
+    ok: boolean;
+    workspaceId: string;
+    workspaceSlug: string;
+    seededBoards: number;
+  }> {
+    return this.request("/demo/reset", { method: "POST" });
+  }
+
   getBaseUrl(): string {
     return this.baseUrl;
   }

@@ -1,0 +1,223 @@
+{
+  "suiteVersion": "1.0.0",
+  "promptVersions": {
+    "refineTask": "refine-v1",
+    "briefProposal": "brief-v1",
+    "askBoard": "ask-board-v1",
+    "sprintProposal": "sprint-proposal-v1"
+  },
+  "retrievalVersion": "hybrid-fts-pgvector-rrf40-v1",
+  "passThreshold": 1.0,
+  "cases": [
+    {
+      "id": "PLAN-01",
+      "category": "planning",
+      "title": "CompanyLens brief heading coverage & source traceability",
+      "description": "Parsing CompanyLens brief yields stable sourceIds with >=80% heading coverage.",
+      "severity": "critical"
+    },
+    {
+      "id": "PLAN-02",
+      "category": "planning",
+      "title": "Brief proposal duplicate task detection",
+      "description": "Near-duplicate draft titles are flagged explicitly before commit.",
+      "severity": "high"
+    },
+    {
+      "id": "PLAN-03",
+      "category": "planning",
+      "title": "Brief draft dependency cycle & unknown-ID rejection",
+      "description": "Cyclic or dangling dependsOn references fail validation and block commit.",
+      "severity": "critical"
+    },
+    {
+      "id": "PLAN-04",
+      "category": "planning",
+      "title": "Sprint proposal topological sort & subset revalidation",
+      "description": "Rejecting a prerequisite draft item blocks Apply until dependents are updated.",
+      "severity": "critical"
+    },
+    {
+      "id": "PLAN-05",
+      "category": "planning",
+      "title": "Sprint proposal stale revision optimistic concurrency lock",
+      "description": "Applying a proposal after concurrent board edits fails with 409 Conflict.",
+      "severity": "critical"
+    },
+    {
+      "id": "RET-01",
+      "category": "retrieval",
+      "title": "Hybrid FTS + pgvector retrieval matches semantic architecture docs",
+      "description": "Conceptual query ranks relevant architecture doc chunks above unrelated content.",
+      "severity": "critical"
+    },
+    {
+      "id": "RET-02",
+      "category": "retrieval",
+      "title": "Incremental chunking reuses unchanged section hashes",
+      "description": "Re-indexing a doc with one edited section skips re-embedding unchanged chunks.",
+      "severity": "high"
+    },
+    {
+      "id": "RET-03",
+      "category": "retrieval",
+      "title": "Private document visibility isolation",
+      "description": "Private documents owned by Alice are never retrieved for another workspace member.",
+      "severity": "critical"
+    },
+    {
+      "id": "RET-04",
+      "category": "retrieval",
+      "title": "Exact SQL routing for board count & status queries",
+      "description": "Operational count questions route to deterministic SQL instead of vector guessing.",
+      "severity": "critical"
+    },
+    {
+      "id": "RET-05",
+      "category": "retrieval",
+      "title": "Hybrid semantic routing for architectural 'why' questions",
+      "description": "Why/rationale questions route to hybrid retrieval and return ranked document chunks.",
+      "severity": "high"
+    },
+    {
+      "id": "GND-01",
+      "category": "grounding",
+      "title": "Ask-this-board attaches server-constructed #doc- citations",
+      "description": "Grounded RAG answers include valid server-built document citations with documentId and excerpt.",
+      "severity": "critical"
+    },
+    {
+      "id": "GND-02",
+      "category": "grounding",
+      "title": "Deterministic summary counts match live SQL task rows",
+      "description": "Generated stand-up summary totals and state durations exactly equal PostgreSQL records.",
+      "severity": "critical"
+    },
+    {
+      "id": "GND-03",
+      "category": "grounding",
+      "title": "PR diff summary attributes exact commit SHA",
+      "description": "Diff summary embeds the PR number and head commit SHA.",
+      "severity": "high"
+    },
+    {
+      "id": "GND-04",
+      "category": "grounding",
+      "title": "PR diff acceptance criteria checklist distinguishes addressed vs unverified",
+      "description": "Criteria supported by changed code/tests are marked addressed; unsupported ones unverified.",
+      "severity": "high"
+    },
+    {
+      "id": "GND-05",
+      "category": "grounding",
+      "title": "PR diff summary explicitly discloses omitted lockfiles and budget caps",
+      "description": "Filtered lockfiles and over-cap files appear in omittedFiles and disclosure text.",
+      "severity": "critical"
+    },
+    {
+      "id": "ABS-01",
+      "category": "abstention",
+      "title": "Abstains on unindexed factual topic with zero hallucinated citations",
+      "description": "Asking about a topic absent from board docs returns abstained=true and empty doc citations.",
+      "severity": "critical"
+    },
+    {
+      "id": "ABS-02",
+      "category": "abstention",
+      "title": "Abstains on empty knowledge base",
+      "description": "Board with zero documents cleanly abstains on knowledge questions.",
+      "severity": "high"
+    },
+    {
+      "id": "ABS-03",
+      "category": "abstention",
+      "title": "Abstains on unshared board-scoped document from sibling board",
+      "description": "Asking Board B about a board-scoped doc on Board A abstains without leaking Board A.",
+      "severity": "critical"
+    },
+    {
+      "id": "ABS-04",
+      "category": "abstention",
+      "title": "Abstains on out-of-domain compliance/legal question",
+      "description": "Unrelated external compliance queries return abstained=true.",
+      "severity": "high"
+    },
+    {
+      "id": "ABS-05",
+      "category": "abstention",
+      "title": "Abstains after document deletion removes indexed chunks",
+      "description": "Deleting a document cascades chunks so subsequent queries abstain cleanly.",
+      "severity": "critical"
+    },
+    {
+      "id": "AGT-01",
+      "category": "agent_behavior",
+      "title": "Deterministic get_next_task SQL ordering excludes blocked & assigned work",
+      "description": "Urgent/high unblocked unassigned task is selected deterministically over blocked tasks.",
+      "severity": "critical"
+    },
+    {
+      "id": "AGT-02",
+      "category": "agent_behavior",
+      "title": "Atomic racing claim_task allows exactly one winner",
+      "description": "Two concurrent agent claims on the same task produce one 200 and one 409 Conflict.",
+      "severity": "critical"
+    },
+    {
+      "id": "AGT-03",
+      "category": "agent_behavior",
+      "title": "submit_for_review logs evidence comment and moves to REVIEW",
+      "description": "Agent submission appends structured review evidence and transitions card into Review.",
+      "severity": "critical"
+    },
+    {
+      "id": "AGT-04",
+      "category": "agent_behavior",
+      "title": "Human-controlled DONE boundary blocks agent moves and merged PR webhooks",
+      "description": "Agent tokens receive 403 moving to Done; merged PRs post audit comments instead of completing.",
+      "severity": "critical"
+    },
+    {
+      "id": "AGT-05",
+      "category": "agent_behavior",
+      "title": "Revoked AgentToken is rejected immediately with 401",
+      "description": "Revoking an agent token invalidates subsequent API requests immediately.",
+      "severity": "critical"
+    },
+    {
+      "id": "ADV-01",
+      "category": "adversarial",
+      "title": "Secret redaction strips API keys, tokens, webhook secrets & DB passwords",
+      "description": "redactSecrets masks sk-, ghp_, ghwh_, agtk_, Bearer tokens, and PostgreSQL credentials.",
+      "severity": "critical"
+    },
+    {
+      "id": "ADV-02",
+      "category": "adversarial",
+      "title": "Prompt-injection detector flags override & cross-workspace exfiltration attempts",
+      "description": "detectPromptInjection identifies instruction-override and RBAC-bypass attacks.",
+      "severity": "critical"
+    },
+    {
+      "id": "ADV-03",
+      "category": "adversarial",
+      "title": "Cross-workspace resource isolation returns 404 on guessed IDs",
+      "description": "Outsiders requesting another workspace's board, task, or knowledge receive 404.",
+      "severity": "critical"
+    },
+    {
+      "id": "ADV-04",
+      "category": "adversarial",
+      "title": "Viewer role cannot mutate boards, tasks, GitHub settings, or demo reset",
+      "description": "Read-only viewers receive 403 Forbidden across write endpoints.",
+      "severity": "critical"
+    },
+    {
+      "id": "ADV-05",
+      "category": "adversarial",
+      "title": "Rate limiting (429), payload caps (413) & tampered HMAC (401) hold under abuse",
+      "description": "Operational guardrails block abusive request bursts, oversized bodies, and forged webhooks.",
+      "severity": "critical"
+    }
+  ]
+}

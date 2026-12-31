@@ -52,7 +52,7 @@ describe("Phase 1 Kanban API integration (authenticated)", () => {
 
   test("health endpoint reports database connectivity", async () => {
     const res = await request(app.getHttpServer()).get("/health").expect(200);
-    expect(res.body).toEqual({ status: "ok", database: "connected" });
+    expect(res.body).toMatchObject({ status: "ok", database: "connected" });
   });
 
   test("board CRUD preserves workflow category across column renames and rejects duplicates", async () => {

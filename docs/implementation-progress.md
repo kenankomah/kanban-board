@@ -380,3 +380,51 @@
 - **Remaining issues and next phase**:
   - Firefox and WebKit Playwright suites not run locally.
   - **Stage 3 (Release 2: Phases 5–8) is now complete.** Next phase: **Phase 9 — GitHub App integration** (one-repo-per-board GitHub App linking, raw-body HMAC webhook verification, delivery deduplication, PR/commit/check linking by `taskKey`, and optional BullMQ/Redis async diff summarization while keeping `DONE` human-controlled).
+
+### Phase 9 — GitHub App integration
+- **Outcome and user-visible changes**:
+  - Added PostgreSQL models `GitHubRepoLink` (`boardId @unique`, `repositoryId @unique` — strict one-repo-per-board enforcement), `GitHubWebhookDelivery` (`deliveryId @unique` — atomic delivery deduplication), `GitHubTaskLink` (`GitHubLinkKind`: `PULL_REQUEST`, `COMMIT`, `CHECK_RUN`), and `GitHubDiffJob` (`GitHubDiffJobStatus`: `QUEUED`, `PROCESSING`, `COMPLETED`, `FAILED`), applied via `api/prisma/migrations/20261231011500_phase9_github_integration/migration.sql`.
+  - Added optional Redis service (`redis:7-alpine`) under `profiles: ["queue"]` in `docker-compose.yml` and documented `GITHUB_WEBHOOK_SECRET` and `REDIS_URL` in `.env.example`.
+  - Added raw-body JSON capture middleware (`api/src/common/raw-body.middleware.ts`) wired into `api/src/main.ts` (`bodyParser: false`) so `POST /webhooks/github` verifies exact raw HTTP request bytes with `crypto.timingSafeEqual` against `X-Hub-Signature-256`.
+  - Added shared utilities (`shared/github-utils.ts`): board-scoped `extractTaskKeys(texts, keyPrefix)` and deterministic `summarizeDiffAgainstCriteria(...)` enforcing strict file/byte caps (12 files / 24,000 chars), lockfile/generated/binary filtering, commit SHA attribution, per-criterion `addressed | partial | unverified` checklists, and explicit omitted-file disclosure.
+  - Added NestJS `GitHubModule` (`api/src/github/github.service.ts`, `diff-queue.service.ts`, `github.controller.ts`, `github-webhook.controller.ts`, `github.module.ts`):
+    - Authenticated board settings & activity routes (`GET/PUT/DELETE /boards/:boardId/github`, `GET /tasks/:taskId/github`, `POST /boards/:boardId/github/jobs/process`) protected by workspace RBAC (`403` for viewers on writes, `404` for non-members) with one-time `webhookSecret` disclosure on link creation/rotation.
+    - Unauthenticated webhook receiver (`POST /webhooks/github`) validating repo-to-board mapping (`404` on unknown repo), installation ID match (`403` on mismatch), raw-body HMAC signature (`401` on missing/invalid signature), and atomic delivery deduplication (`status: "duplicate"` on replay).
+    - Handles `ping`, `pull_request`, `push`, and `check_run` / `check_suite` events: links PRs/commits/checks by explicit `taskKey`, optionally moves ready non-draft PR tasks into `REVIEW` with live Socket.IO broadcast, **strictly preserves the human-controlled `DONE` boundary** (merged PRs record an audit comment and never auto-move tasks to `DONE`), and enqueues expensive diff summarization off the webhook response path via durable `GitHubDiffJob` rows in `DiffQueueService` (posting audit comments and emitting live updates upon completion).
+    - Fixed `ActivityService.record` to persist `actorUserId: null` for `ActorType.SYSTEM` actors (e.g. GitHub App webhooks) so audit logs never violate `ActivityEvent_actorUserId_fkey`.
+  - Added frontend **GitHub integration** panel (`src/board/GitHubIntegrationPanel.tsx`, accessible via **Board actions → GitHub integration** in authenticated API mode; local mode untouched) and **GitHub activity** section in `src/board/TaskDetails.tsx` displaying linked PRs, commits, CI checks, and async diff summaries with commit SHA, per-criterion checklist, and explicit omitted-file disclosure.
+- **Files or modules to review**:
+  - Prisma schema & migration: `api/prisma/schema.prisma`, `api/prisma/migrations/20261231011500_phase9_github_integration/migration.sql`
+  - Shared utilities & contracts: `shared/github-utils.ts`, `shared/contracts.ts`
+  - Infrastructure & env: `docker-compose.yml`, `.env.example`
+  - Backend raw-body middleware & `GitHubModule`: `api/src/common/raw-body.middleware.ts`, `api/src/main.ts`, `api/src/activity/activity.service.ts`, `api/src/github/diff-queue.service.ts`, `api/src/github/github.service.ts`, `api/src/github/github.controller.ts`, `api/src/github/github-webhook.controller.ts`, `api/src/github/github.module.ts`, `api/src/app.module.ts`
+  - Frontend integration UI: `src/board/apiClient.ts`, `src/board/GitHubIntegrationPanel.tsx`, `src/board/BoardDialog.tsx`, `src/board/useBoardDialog.ts`, `src/board/TaskDetails.tsx`, `src/board/board.css`
+  - Tests: `tests/unit/githubUtils.test.ts`, `api/test/github-integration.integration.spec.ts`, `tests/browser/api-persistence.spec.ts`
+- **Setup, migration and run commands**:
+  - `npm run db:up` (or `docker compose --profile queue up -d` to include optional Redis)
+  - `npm run api:migrate` (creates `GitHubRepoLink`, `GitHubWebhookDelivery`, `GitHubTaskLink`, `GitHubDiffJob`)
+  - `npm run api:build`
+  - `npm run api:dev` (Terminal 1) and `npm run dev:api` (Terminal 2)
+- **Automated checks and results**:
+  - `npm run api:typecheck` & `npm run api:build` — PASS
+  - `npm run api:test` — PASS (8 files, 24 PostgreSQL integration tests including `api/test/github-integration.integration.spec.ts`: RBAC viewer `403` / outsider `404`, one-repo-per-board `409`, missing/invalid raw-body HMAC `401`, unmapped repo `404`, installation mismatch `403`, delivery replay deduplication, ready PR auto-move to `REVIEW`, `push` commit & `check_run` linking, async diff summary with commit SHA & omitted-file disclosure, and merged PR audit comment without auto-moving to `DONE`)
+  - `npm run mcp:test` — PASS (1 file, 2 live stdio integration tests)
+  - `npm run lint` — PASS (0 warnings)
+  - `npm run typecheck` — PASS
+  - `npm test` — PASS (9 files, 39 unit tests including `tests/unit/githubUtils.test.ts`)
+  - `npm run build` — PASS
+  - `npm run test:e2e:api` — PASS (9/9 Playwright tests including Phase 9 Test 9: UI repo linking, one-time secret capture, signed webhook delivery, live Socket.IO move to `Review`, TaskDetails PR + commit SHA + omitted-file diff summary, and merged PR keeping `Done` human-controlled)
+  - `npm run test:e2e -- --project=chromium` — PASS (42/42 local-mode tests, 9 API tests skipped)
+- **Live integrations verified, simulated or unavailable**:
+  - Verified live: PostgreSQL tables & migrations, NestJS raw-body HMAC webhook endpoint, Socket.IO real-time board updates, durable PostgreSQL async diff queue (`DiffQueueService`), and Chromium API + local E2E suites.
+  - Simulated in tests: GitHub App webhook deliveries signed with real HMAC-SHA256 (`X-Hub-Signature-256`) and real raw JSON payloads sent over HTTP; Redis queue profile added in `docker-compose.yml` while default local/CI execution uses the durable PostgreSQL `GitHubDiffJob` worker so zero extra containers are required.
+  - Not run in this session: Firefox and WebKit Playwright projects.
+- **One design decision and its trade-off**:
+  - **Durable PostgreSQL `GitHubDiffJob` queue processed asynchronously off the webhook HTTP path (with optional `profiles: ["queue"]` Redis in Docker Compose) rather than requiring Redis/BullMQ for every local run**: keeps webhook acknowledgment fast, guarantees job durability and idempotency in the same PostgreSQL database, and works out-of-the-box without mandatory Redis setup. Trade-off: multi-node horizontal worker fan-out would later plug BullMQ/Redis in front of `DiffQueueService.processJob(jobId)` using the existing `REDIS_URL` config.
+- **Manual demo steps**:
+  1. Start `npm run api:dev` and `npm run dev:api`, open `http://127.0.0.1:3000`, sign in, and open a board with `Todo`, `In Progress`, `Review`, and `Done` columns.
+  2. Click **Board actions (`•••`) → GitHub integration**, link a repository (owner, repo, repository ID, installation ID), and copy the one-time webhook secret and `/webhooks/github` URL.
+  3. Send a signed `pull_request` (`action: "opened"`) webhook mentioning a card's task key (e.g. `PL-1`) with changed files (including `package-lock.json`); watch the card move live into **Review**, open the card to inspect **GitHub activity** (linked PR, commit SHA, criteria checklist, and omitted-file disclosure), and send a signed merged PR webhook to confirm the card stays in **Review** with an audit comment until a human moves it to **Done**.
+- **Remaining issues and next phase**:
+  - Firefox and WebKit Playwright suites not run locally.
+  - Next phase (final): **Phase 10 — Evaluation suite, operational guardrails, and portfolio release** (automated AI/RAG/MCP evaluation harness with fixtures & pass thresholds, per-workspace rate limits/quotas/cost budgets, prompt-injection & secret-redaction checks, production deployment documentation, and final portfolio release verification).

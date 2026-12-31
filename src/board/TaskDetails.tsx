@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type {
   RefineTaskResponse,
   TaskCommentDto,
+  TaskGitHubActivityResponse,
 } from "../../shared/contracts";
 import { Status } from "./Forms";
 import { TaskProgress } from "./TaskProgress";
@@ -46,6 +47,10 @@ export function TaskDetails({
   const [commentError, setCommentError] = useState("");
   const [postingComment, setPostingComment] = useState(false);
 
+  // Phase 9: Linked GitHub PRs, commits, checks, and async diff summaries
+  const [githubActivity, setGithubActivity] =
+    useState<TaskGitHubActivityResponse | null>(null);
+
   const isApiMode = store.mode === "api" && Boolean(store.apiClient);
 
   useEffect(() => {
@@ -59,23 +64,46 @@ export function TaskDetails({
       .catch(() => {
         /* Comments are optional if task is still unsynced. */
       });
+    store.apiClient
+      .getTaskGitHubActivity(task.id)
+      .then((data) => {
+        if (active) setGithubActivity(data);
+      })
+      .catch(() => {
+        /* GitHub activity is optional if task is still unsynced. */
+      });
     return () => {
       active = false;
     };
   }, [isApiMode, store.apiClient, task.id]);
 
-  // Append incoming real-time comments (e.g. from another user or MCP agent)
+  // Append incoming real-time comments & refresh GitHub activity on live task updates
   useEffect(() => {
     if (!isApiMode || !store.subscribeRealtimeEvents) return;
     return store.subscribeRealtimeEvents((event) => {
       const incoming = event.payload.comment;
-      if (!incoming || incoming.taskId !== task.id) return;
-      setComments((prev) => {
-        if (prev.some((c) => c.id === incoming.id)) return prev;
-        return [...prev, incoming];
-      });
+      if (incoming && incoming.taskId === task.id) {
+        setComments((prev) => {
+          if (prev.some((c) => c.id === incoming.id)) return prev;
+          return [...prev, incoming];
+        });
+      }
+      if (
+        store.apiClient &&
+        event.boardId === board.id &&
+        (incoming?.taskId === task.id ||
+          event.action.startsWith("github.") ||
+          event.action === "task.moved")
+      ) {
+        void store.apiClient
+          .getTaskGitHubActivity(task.id)
+          .then((data) => setGithubActivity(data))
+          .catch(() => {
+            /* ignore transient refresh errors */
+          });
+      }
     });
-  }, [isApiMode, store, task.id]);
+  }, [board.id, isApiMode, store, task.id]);
 
   const dependencies = useMemo(() => {
     const depIds = task.dependsOnTaskIds ?? [];
@@ -279,6 +307,96 @@ export function TaskDetails({
           </label>
         ))}
       </fieldset>
+
+      {isApiMode &&
+        githubActivity &&
+        (githubActivity.links.length > 0 ||
+          githubActivity.diffJobs.length > 0) && (
+          <section className="task-meta-section" aria-label="GitHub activity">
+            <h3>GitHub activity</h3>
+            {githubActivity.links.length > 0 && (
+              <ul className="github-links-list">
+                {githubActivity.links.map((link) => (
+                  <li key={link.id} className="github-link-item">
+                    <div className="github-link-row">
+                      <span>
+                        <span className="badge">
+                          {link.kind === "pull_request"
+                            ? "PR"
+                            : link.kind === "commit"
+                              ? "Commit"
+                              : "Check"}
+                        </span>{" "}
+                        {link.url ? (
+                          <a
+                            href={link.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="github-link-anchor"
+                          >
+                            {link.title}
+                          </a>
+                        ) : (
+                          <strong>{link.title}</strong>
+                        )}
+                      </span>
+                      <span className="badge badge-inferred">
+                        {link.checkConclusion ?? link.state}
+                      </span>
+                    </div>
+                    <div className="github-link-meta">
+                      {link.headSha && (
+                        <span>
+                          SHA <code>{link.headSha.slice(0, 7)}</code>
+                        </span>
+                      )}
+                      {link.branch && (
+                        <span>
+                          Branch <code>{link.branch}</code>
+                        </span>
+                      )}
+                      {link.authorLogin && <span>by {link.authorLogin}</span>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {githubActivity.diffJobs.length > 0 && (
+              <div className="github-diff-list">
+                {githubActivity.diffJobs.map((job) => (
+                  <article key={job.id} className="github-diff-card">
+                    <div className="github-link-row">
+                      <strong>
+                        PR #{job.prNumber} diff summary (
+                        <code>{job.commitSha.slice(0, 7)}</code>)
+                      </strong>
+                      <span className="badge">{job.status}</span>
+                    </div>
+                    {job.summary && <p className="summary">{job.summary}</p>}
+                    {job.criteriaChecklist.length > 0 && (
+                      <ul className="github-criteria-list">
+                        {job.criteriaChecklist.map((item, idx) => (
+                          <li key={`${idx}-${item.criterion}`}>
+                            <span className="badge">{item.status}</span>{" "}
+                            <strong>{item.criterion}</strong> — {item.evidence}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {job.omittedFiles.length > 0 && (
+                      <p className="github-omitted-note">
+                        Omitted files ({job.omittedFiles.length}):{" "}
+                        {job.omittedFiles.join(", ")}
+                        {job.omissionReason ? ` (${job.omissionReason})` : ""}
+                      </p>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
       {isApiMode && (comments.length > 0 || canWrite) && (
         <section className="task-meta-section" aria-label="Task comments">

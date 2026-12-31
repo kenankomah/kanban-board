@@ -7,6 +7,7 @@ import {
   askBoardResponseSchema,
   authSessionResponseSchema,
   boardDtoSchema,
+  boardGitHubIntegrationResponseSchema,
   boardsListResponseSchema,
   boardSummariesResponseSchema,
   boardSummaryDtoSchema,
@@ -16,6 +17,7 @@ import {
   createAgentTokenResponseSchema,
   createInvitationResponseSchema,
   documentDtoSchema,
+  githubDiffJobDtoSchema,
   importBoardsResponseSchema,
   indexDocumentResponseSchema,
   invitationDtoSchema,
@@ -25,6 +27,8 @@ import {
   sprintProposalDtoSchema,
   summaryScheduleDtoSchema,
   taskCommentDtoSchema,
+  taskGitHubActivityResponseSchema,
+  upsertGitHubRepoLinkResponseSchema,
   validateBriefDraftResponseSchema,
   validateSprintProposalSubsetResponseSchema,
   workspaceSummaryDtoSchema,
@@ -40,6 +44,7 @@ import {
   type AskBoardResponse,
   type AuthSessionResponse,
   type BoardDto,
+  type BoardGitHubIntegrationResponse,
   type BoardsListResponse,
   type BoardSummariesResponse,
   type BoardSummaryDto,
@@ -58,6 +63,7 @@ import {
   type CreateWorkspaceInput,
   type DocumentDto,
   type GenerateBoardSummaryInput,
+  type GitHubDiffJobDto,
   type ImportBoardsInput,
   type ImportBoardsResponse,
   type IndexDocumentResponse,
@@ -73,11 +79,14 @@ import {
   type SprintProposalDto,
   type SummaryScheduleDto,
   type TaskCommentDto,
+  type TaskGitHubActivityResponse,
   type ToggleSubtaskInput,
   type UpdateBoardInput,
   type UpdateDocumentInput,
   type UpdateMemberRoleInput,
   type UpdateSummaryScheduleInput,
+  type UpsertGitHubRepoLinkInput,
+  type UpsertGitHubRepoLinkResponse,
   type ValidateSprintProposalSubsetInput,
   type ValidateSprintProposalSubsetResponse,
   type UpdateTaskInput,
@@ -671,6 +680,49 @@ export class KanbanApiClient {
       `/boards/${encodeURIComponent(boardId)}/summaries/schedule`,
       { method: "PATCH", body: JSON.stringify(input) },
       summaryScheduleDtoSchema,
+    );
+  }
+
+  getBoardGitHubIntegration(
+    boardId: string,
+  ): Promise<BoardGitHubIntegrationResponse> {
+    return this.request(
+      `/boards/${encodeURIComponent(boardId)}/github`,
+      { method: "GET" },
+      boardGitHubIntegrationResponseSchema,
+    );
+  }
+
+  upsertBoardGitHubRepoLink(
+    boardId: string,
+    input: UpsertGitHubRepoLinkInput,
+  ): Promise<UpsertGitHubRepoLinkResponse> {
+    return this.request(
+      `/boards/${encodeURIComponent(boardId)}/github`,
+      { method: "PUT", body: JSON.stringify(input) },
+      upsertGitHubRepoLinkResponseSchema,
+    );
+  }
+
+  deleteBoardGitHubRepoLink(boardId: string): Promise<{ unlinked: boolean }> {
+    return this.request(`/boards/${encodeURIComponent(boardId)}/github`, {
+      method: "DELETE",
+    });
+  }
+
+  getTaskGitHubActivity(taskId: string): Promise<TaskGitHubActivityResponse> {
+    return this.request(
+      `/tasks/${encodeURIComponent(taskId)}/github`,
+      { method: "GET" },
+      taskGitHubActivityResponseSchema,
+    );
+  }
+
+  processBoardGitHubDiffJobs(boardId: string): Promise<GitHubDiffJobDto[]> {
+    return this.request(
+      `/boards/${encodeURIComponent(boardId)}/github/jobs/process`,
+      { method: "POST" },
+      z.array(githubDiffJobDtoSchema),
     );
   }
 

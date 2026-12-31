@@ -1,7 +1,9 @@
+import { createHmac } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 
 const apiEnabled =
   process.env.KANBAN_E2E_API === "1" || Boolean(process.env.NEXT_PUBLIC_API_URL);
+const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:4001";
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
@@ -825,5 +827,180 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     await page.locator(".summary-card .citation-link").first().click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page.getByText(/Acceptance criteria/i)).toBeVisible();
+  });
+
+  test("Phase 9: links GitHub repo via UI, auto-moves task to Review on signed PR webhook, shows commit SHA & omitted-file diff summary, and keeps Done human-controlled on merge", async ({
+    page,
+    request,
+  }) => {
+    const tag = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const repoId = `88${Date.now().toString().slice(-7)}`;
+    const installId = `55${Date.now().toString().slice(-5)}`;
+
+    await registerUser(page, {
+      name: "GitHub Integrator",
+      email: `p9-${tag}@e2e.local`,
+      password: "password-1234",
+    });
+
+    // Create a board with Todo, In Progress, Review, Done
+    await button(page, "+ New board").click();
+    await page.getByLabel("Board name", { exact: true }).fill(`Ship ${tag}`);
+    await page.getByLabel("Column 1", { exact: true }).fill("Todo");
+    await button(page, "+ Add Column").click();
+    await page.getByLabel("Column 2", { exact: true }).fill("In Progress");
+    await button(page, "+ Add Column").click();
+    await page.getByLabel("Column 3", { exact: true }).fill("Review");
+    await button(page, "+ Add Column").click();
+    await page.getByLabel("Column 4", { exact: true }).fill("Done");
+    await button(page, "Create board").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      `Ship ${tag}`,
+    );
+
+    // Add a task in Todo
+    await button(page, "Add task to Todo").click();
+    await page
+      .getByLabel("Title")
+      .fill("Verify raw-body webhook HMAC signatures");
+    await page
+      .getByLabel("Description")
+      .fill("Ensure timingSafeEqual verifies raw request bytes.");
+    await button(page, "Create task").click();
+
+    const firstCard = page.locator(".lane").first().locator(".card").first();
+    await expect(firstCard).toBeVisible();
+    await expect(firstCard.locator(".reference")).toHaveText(/^[A-Z0-9]+-1$/);
+    const taskKey = (
+      await firstCard.locator(".reference").textContent()
+    )?.trim();
+    expect(taskKey).toMatch(/^[A-Z0-9]+-1$/);
+
+    // Link GitHub repository through Board actions -> GitHub integration
+    await button(page, "Board actions").click();
+    await button(page, "GitHub integration").click();
+    await page.getByLabel("Repository owner").fill("acme");
+    await page.getByLabel("Repository name").fill(`ship-${tag}`);
+    await page.getByLabel("GitHub repository ID").fill(repoId);
+    await page.getByLabel("App installation ID").fill(installId);
+    await button(page, "Link GitHub repository").click();
+
+    const secretEl = page.getByTestId("github-webhook-secret");
+    await expect(secretEl).toBeVisible();
+    const webhookSecret = ((await secretEl.textContent()) ?? "").trim();
+    expect(webhookSecret.length).toBeGreaterThanOrEqual(12);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // Send signed raw-body pull_request webhook with diff files (including omitted lockfile)
+    const commitSha = "9876543210abcdef9876543210abcdef98765432";
+    const prRaw = JSON.stringify({
+      action: "opened",
+      installation: { id: Number(installId) },
+      repository: { id: Number(repoId), full_name: `acme/ship-${tag}` },
+      pull_request: {
+        number: 77,
+        title: `feat: ${taskKey} verify webhook HMAC signatures`,
+        state: "open",
+        draft: false,
+        merged: false,
+        html_url: `https://github.com/acme/ship-${tag}/pull/77`,
+        user: { login: "dev-bot" },
+        head: { sha: commitSha, ref: `feat/${taskKey?.toLowerCase()}-hmac` },
+        files: [
+          {
+            filename: "api/src/github/verify.ts",
+            additions: 40,
+            deletions: 4,
+            patch:
+              "+ export function verifyRawBodyHmac(rawBody: Buffer) { return timingSafeEqual(a, b); }",
+          },
+          {
+            filename: "package-lock.json",
+            additions: 600,
+            deletions: 300,
+            patch: "+ omitted lockfile",
+          },
+        ],
+      },
+    });
+    const prSig =
+      "sha256=" +
+      createHmac("sha256", webhookSecret)
+        .update(Buffer.from(prRaw, "utf8"))
+        .digest("hex");
+
+    const webhookRes = await request.post(`${apiBaseUrl}/webhooks/github`, {
+      data: prRaw,
+      headers: {
+        "Content-Type": "application/json",
+        "X-GitHub-Delivery": `e2e-pr-open-${tag}`,
+        "X-GitHub-Event": "pull_request",
+        "X-Hub-Signature-256": prSig,
+      },
+    });
+    expect(webhookRes.status()).toBe(200);
+
+    // Card moves LIVE into Review column via Socket.IO
+    const reviewLane = page
+      .locator(".lane")
+      .filter({ has: page.getByRole("heading", { name: /^Review/i }) });
+    await expect(reviewLane.locator(".card")).toHaveCount(1);
+
+    // Open task details -> see GitHub PR link, commit SHA, and omitted-file diff summary
+    await reviewLane.locator(".card").first().click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("GitHub activity")).toBeVisible();
+    await expect(
+      dialog.getByText(`feat: ${taskKey} verify webhook HMAC signatures`),
+    ).toBeVisible();
+    await expect(dialog.getByText(commitSha.slice(0, 7)).first()).toBeVisible();
+    await expect(dialog.locator(".github-omitted-note")).toContainText(
+      "package-lock.json",
+    );
+    await expect(dialog.locator(".github-diff-card")).toContainText(
+      /PR #77 diff summary/i,
+    );
+
+    // Send signed PR merged webhook -> Done MUST remain human-controlled
+    const mergeRaw = JSON.stringify({
+      action: "closed",
+      installation: { id: Number(installId) },
+      repository: { id: Number(repoId), full_name: `acme/ship-${tag}` },
+      pull_request: {
+        number: 77,
+        title: `feat: ${taskKey} verify webhook HMAC signatures`,
+        state: "closed",
+        draft: false,
+        merged: true,
+        html_url: `https://github.com/acme/ship-${tag}/pull/77`,
+        user: { login: "dev-bot" },
+        head: { sha: commitSha, ref: `feat/${taskKey?.toLowerCase()}-hmac` },
+      },
+    });
+    const mergeSig =
+      "sha256=" +
+      createHmac("sha256", webhookSecret)
+        .update(Buffer.from(mergeRaw, "utf8"))
+        .digest("hex");
+
+    const mergeRes = await request.post(`${apiBaseUrl}/webhooks/github`, {
+      data: mergeRaw,
+      headers: {
+        "Content-Type": "application/json",
+        "X-GitHub-Delivery": `e2e-pr-merge-${tag}`,
+        "X-GitHub-Event": "pull_request",
+        "X-Hub-Signature-256": mergeSig,
+      },
+    });
+    expect(mergeRes.status()).toBe(200);
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const doneLane = page
+      .locator(".lane")
+      .filter({ has: page.getByRole("heading", { name: /^Done/i }) });
+    await expect(doneLane.locator(".card")).toHaveCount(0);
+    await expect(reviewLane.locator(".card")).toHaveCount(1);
   });
 });

@@ -60,6 +60,19 @@ enum BoardSummaryKind {
   WEEKLY
 }
 
+enum GitHubLinkKind {
+  PULL_REQUEST
+  COMMIT
+  CHECK_RUN
+}
+
+enum GitHubDiffJobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
 model User {
   id              String          @id @default(cuid())
   email           String          @unique
@@ -77,6 +90,7 @@ model User {
   documents       Document[]
   sprintProposals SprintProposal[]
   boardSummaries  BoardSummary[]
+  githubRepoLinks GitHubRepoLink[]
 }
 
 model Session {
@@ -106,9 +120,12 @@ model Workspace {
   aiRuns          AiRun[]
   agentTokens     AgentToken[]
   documents       Document[]
-  sprintProposals SprintProposal[]
-  boardSummaries  BoardSummary[]
+  sprintProposals  SprintProposal[]
+  boardSummaries   BoardSummary[]
   summarySchedules SummarySchedule[]
+  githubRepoLinks  GitHubRepoLink[]
+  githubTaskLinks  GitHubTaskLink[]
+  githubDiffJobs   GitHubDiffJob[]
 }
 
 model Membership {
@@ -187,6 +204,9 @@ model Board {
   sprintProposals  SprintProposal[]
   boardSummaries   BoardSummary[]
   summarySchedule  SummarySchedule?
+  githubRepoLink   GitHubRepoLink?
+  githubTaskLinks  GitHubTaskLink[]
+  githubDiffJobs   GitHubDiffJob[]
 
   @@index([workspaceId, position])
 }
@@ -232,6 +252,8 @@ model Task {
   comments           TaskComment[]
   activityEvents     ActivityEvent[]
   aiRuns             AiRun[]
+  githubLinks        GitHubTaskLink[]
+  githubDiffJobs     GitHubDiffJob[]
 
   @@unique([boardId, taskKey])
   @@index([columnId, position])
@@ -474,4 +496,95 @@ model SummarySchedule {
   updatedAt      DateTime  @updatedAt
 
   @@index([standupEnabled, weeklyEnabled])
+}
+
+model GitHubRepoLink {
+  id               String   @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  boardId          String   @unique
+  board            Board    @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  createdByUserId  String?
+  createdBy        User?    @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  installationId   String
+  repositoryId     String   @unique
+  owner            String
+  repo             String
+  fullName         String
+  webhookSecret    String
+  autoMoveToReview Boolean  @default(true)
+  summarizeDiffs   Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([workspaceId])
+  @@index([installationId, repositoryId])
+}
+
+model GitHubWebhookDelivery {
+  id             String    @id @default(cuid())
+  deliveryId     String    @unique
+  eventName      String
+  repositoryId   String?
+  installationId String?
+  boardId        String?
+  status         String
+  resultSummary  Json
+  receivedAt     DateTime  @default(now())
+  processedAt    DateTime?
+
+  @@index([boardId, receivedAt])
+  @@index([repositoryId, receivedAt])
+}
+
+model GitHubTaskLink {
+  id              String         @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  boardId         String
+  board           Board          @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  taskId          String
+  task            Task           @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  kind            GitHubLinkKind
+  externalId      String
+  number          Int?
+  title           String
+  url             String
+  state           String
+  headSha         String?
+  branch          String?
+  authorLogin     String?
+  checkConclusion String?
+  metadata        Json?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@unique([taskId, kind, externalId])
+  @@index([boardId, kind])
+  @@index([taskId, updatedAt])
+}
+
+model GitHubDiffJob {
+  id                String              @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  boardId           String
+  board             Board               @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  taskId            String
+  task              Task                @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  prNumber          Int
+  commitSha         String
+  status            GitHubDiffJobStatus @default(QUEUED)
+  files             Json
+  summary           String?
+  criteriaChecklist Json?
+  omittedFiles      String[]            @default([])
+  omissionReason    String?
+  errorMessage      String?
+  queuedAt          DateTime            @default(now())
+  completedAt       DateTime?
+
+  @@index([status, queuedAt])
+  @@index([boardId, queuedAt])
+  @@index([taskId, queuedAt])
 }

@@ -48,14 +48,17 @@ export class ActivityService {
     db: DbClient,
     params: RecordActivityParams,
   ): Promise<ActivityEventDto> {
+    const isSystemActor = params.actor.actorType === ActorType.SYSTEM;
     const created = await db.activityEvent.create({
       data: {
         workspaceId: params.workspaceId,
         boardId: params.boardId ?? null,
         taskId: params.taskId ?? null,
-        actorUserId: params.actor.id,
+        actorUserId: isSystemActor ? null : params.actor.id,
         actorType: params.actor.actorType,
-        actorLabel: `${params.actor.name} (${params.actor.email})`,
+        actorLabel: isSystemActor
+          ? params.actor.name
+          : `${params.actor.name} (${params.actor.email})`,
         entityType: params.entityType,
         entityId: params.entityId,
         action: params.action,

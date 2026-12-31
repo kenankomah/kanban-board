@@ -1144,3 +1144,145 @@ export const boardSummariesResponseSchema = z.object({
 export type BoardSummariesResponse = z.infer<
   typeof boardSummariesResponseSchema
 >;
+
+// --- Phase 9: GitHub App Integration ---
+
+export const githubLinkKindSchema = z.enum([
+  "pull_request",
+  "commit",
+  "check_run",
+]);
+export type GitHubLinkKindDto = z.infer<typeof githubLinkKindSchema>;
+
+export const githubDiffJobStatusSchema = z.enum([
+  "queued",
+  "processing",
+  "completed",
+  "failed",
+]);
+export type GitHubDiffJobStatusDto = z.infer<typeof githubDiffJobStatusSchema>;
+
+export const upsertGitHubRepoLinkInputSchema = z.object({
+  installationId: z.string().trim().min(1).max(64),
+  repositoryId: z.string().trim().min(1).max(64),
+  owner: z.string().trim().min(1).max(120),
+  repo: z.string().trim().min(1).max(120),
+  webhookSecret: z.string().trim().min(12).max(200).optional(),
+  autoMoveToReview: z.boolean().default(true),
+  summarizeDiffs: z.boolean().default(true),
+});
+export type UpsertGitHubRepoLinkInput = z.infer<
+  typeof upsertGitHubRepoLinkInputSchema
+>;
+
+export const githubRepoLinkDtoSchema = z.object({
+  id: z.string().min(1),
+  workspaceId: z.string().min(1),
+  boardId: z.string().min(1),
+  installationId: z.string().min(1),
+  repositoryId: z.string().min(1),
+  owner: z.string().min(1),
+  repo: z.string().min(1),
+  fullName: z.string().min(1),
+  autoMoveToReview: z.boolean(),
+  summarizeDiffs: z.boolean(),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1),
+});
+export type GitHubRepoLinkDto = z.infer<typeof githubRepoLinkDtoSchema>;
+
+export const upsertGitHubRepoLinkResponseSchema = z.object({
+  link: githubRepoLinkDtoSchema,
+  webhookSecret: z.string().min(1).optional(),
+  webhookPath: z.string().min(1),
+});
+export type UpsertGitHubRepoLinkResponse = z.infer<
+  typeof upsertGitHubRepoLinkResponseSchema
+>;
+
+export const githubWebhookDeliveryDtoSchema = z.object({
+  id: z.string().min(1),
+  deliveryId: z.string().min(1),
+  eventName: z.string().min(1),
+  repositoryId: z.string().nullable(),
+  boardId: z.string().nullable(),
+  status: z.string().min(1),
+  resultSummary: z.record(z.string(), z.unknown()),
+  receivedAt: z.string().min(1),
+  processedAt: z.string().nullable(),
+});
+export type GitHubWebhookDeliveryDto = z.infer<
+  typeof githubWebhookDeliveryDtoSchema
+>;
+
+export const githubTaskLinkDtoSchema = z.object({
+  id: z.string().min(1),
+  taskId: z.string().min(1),
+  kind: githubLinkKindSchema,
+  externalId: z.string().min(1),
+  number: z.number().int().nullable(),
+  title: z.string().min(1),
+  url: z.string().min(1),
+  state: z.string().min(1),
+  headSha: z.string().nullable(),
+  branch: z.string().nullable(),
+  authorLogin: z.string().nullable(),
+  checkConclusion: z.string().nullable(),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1),
+});
+export type GitHubTaskLinkDto = z.infer<typeof githubTaskLinkDtoSchema>;
+
+export const githubDiffFileInputSchema = z.object({
+  filename: z.string().min(1),
+  status: z.string().optional(),
+  additions: z.number().int().min(0).optional(),
+  deletions: z.number().int().min(0).optional(),
+  patch: z.string().optional(),
+});
+export type GitHubDiffFileInput = z.infer<typeof githubDiffFileInputSchema>;
+
+export const diffCriterionAssessmentSchema = z.object({
+  criterion: z.string().min(1),
+  status: z.enum(["addressed", "partial", "unverified"]),
+  evidence: z.string().min(1),
+});
+export type DiffCriterionAssessmentDto = z.infer<
+  typeof diffCriterionAssessmentSchema
+>;
+
+export const githubDiffJobDtoSchema = z.object({
+  id: z.string().min(1),
+  boardId: z.string().min(1),
+  taskId: z.string().min(1),
+  prNumber: z.number().int().min(1),
+  commitSha: z.string().min(1),
+  status: githubDiffJobStatusSchema,
+  summary: z.string().nullable(),
+  criteriaChecklist: z.array(diffCriterionAssessmentSchema),
+  omittedFiles: z.array(z.string()),
+  omissionReason: z.string().nullable(),
+  errorMessage: z.string().nullable(),
+  queuedAt: z.string().min(1),
+  completedAt: z.string().nullable(),
+});
+export type GitHubDiffJobDto = z.infer<typeof githubDiffJobDtoSchema>;
+
+export const boardGitHubIntegrationResponseSchema = z.object({
+  link: githubRepoLinkDtoSchema.nullable(),
+  webhookPath: z.string().min(1),
+  deliveries: z.array(githubWebhookDeliveryDtoSchema),
+  diffJobs: z.array(githubDiffJobDtoSchema),
+});
+export type BoardGitHubIntegrationResponse = z.infer<
+  typeof boardGitHubIntegrationResponseSchema
+>;
+
+export const taskGitHubActivityResponseSchema = z.object({
+  taskId: z.string().min(1),
+  links: z.array(githubTaskLinkDtoSchema),
+  diffJobs: z.array(githubDiffJobDtoSchema),
+});
+export type TaskGitHubActivityResponse = z.infer<
+  typeof taskGitHubActivityResponseSchema
+>;

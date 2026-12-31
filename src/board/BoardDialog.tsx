@@ -3,6 +3,7 @@ import { AskBoardPanel } from "./AskBoardPanel";
 import { BackupPanel } from "./BackupPanel";
 import { BriefImportPanel } from "./BriefImportPanel";
 import { Dialog } from "./Dialog";
+import { GitHubIntegrationPanel } from "./GitHubIntegrationPanel";
 import {
   SprintPlannerPanel,
   type ActiveSprintPreview,
@@ -27,6 +28,7 @@ const titles = {
   "create-task": "Add new task",
   "edit-task": "Edit task",
   "delete-task": "Delete task",
+  "github-integration": "GitHub integration",
   "sprint-planner": "Sprint planner & summaries",
   "view-task": "View task",
   "workspace-access": "Workspace & access",
@@ -118,6 +120,8 @@ export function BoardDialog({
         );
       case "board-activity":
         return board && <ActivityPanel board={board} />;
+      case "github-integration":
+        return board && <GitHubIntegrationPanel board={board} />;
       case "backups":
         return <BackupPanel done={() => complete("Boards imported")} />;
       case "create-board":
@@ -194,6 +198,12 @@ export function BoardDialog({
                   onClick={() => open({ type: "board-activity" })}
                 >
                   Board activity
+                </button>
+                <button
+                  className="secondary"
+                  onClick={() => open({ type: "github-integration" })}
+                >
+                  GitHub integration
                 </button>
               </>
             )}

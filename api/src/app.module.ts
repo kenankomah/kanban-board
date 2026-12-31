@@ -3,6 +3,7 @@ import { ActivityModule } from "./activity/activity.module";
 import { AiModule } from "./ai/ai.module";
 import { AuthModule } from "./auth/auth.module";
 import { BoardsModule } from "./boards/boards.module";
+import { GitHubModule } from "./github/github.module";
 import { HealthController } from "./health/health.controller";
 import { KnowledgeModule } from "./knowledge/knowledge.module";
 import { PlannerModule } from "./planner/planner.module";
@@ -23,6 +24,7 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
     AiModule,
     KnowledgeModule,
     PlannerModule,
+    GitHubModule,
   ],
   controllers: [HealthController],
 })

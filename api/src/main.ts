@@ -1,18 +1,18 @@
 import "dotenv/config";
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
-import { json } from "express";
 import { AppModule } from "./app.module";
+import { createRawBodyJsonMiddleware } from "./common/raw-body.middleware";
 import { corsOriginCallback } from "./realtime/cors.util";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  app.use(json({ limit: "12mb" }));
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  app.use(createRawBodyJsonMiddleware("12mb"));
 
   app.enableCors({
     origin: corsOriginCallback,
     credentials: true,
-    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
   });
 
   const host = process.env.API_HOST ?? "127.0.0.1";

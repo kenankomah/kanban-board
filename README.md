@@ -65,9 +65,9 @@ npm run api:migrate
 npm run api:seed
 npm run api:build
 
-# 4. Run API (Terminal 1) and API-backed Next.js UI (Terminal 2)
-npm run api:dev
-npm run dev:api
+# 4. Run Postgres, NestJS API, and Next.js UI together in one terminal
+npm run dev:all
+# (Or run them separately: `npm run api:dev` in Terminal 1 and `npm run dev:api` in Terminal 2)
 ```
 
 Open `http://127.0.0.1:3000` and sign in with the seeded local demo owner (`alice@folio.local` / `demo-password-123`) or collaborator (`bob@folio.local` / `demo-password-123`). To reset the isolated demo sandbox back to starter boards, open **Workspace & access → Workspaces → Reset demo workspace** (or `POST /demo/reset`).

@@ -18,7 +18,8 @@ export const GUIDE_STEPS: GuideStep[] = [
     summary:
       "Start with an account on the collaborative server and organize your team in an isolated workspace.",
     actions: [
-      "On the sign-in screen, choose Create account to register your own email, password, and optional workspace name.",
+      "On the sign-in screen, choose Create account to register with your email, password, and optional workspace name — or click Sign up with Google to create an account and workspace in one step.",
+      "Returning users can sign in with email and password, or click Continue with Google when Google OAuth is enabled on the server. Google accounts with a verified email matching an existing account link automatically.",
       "If you are testing the seeded local demo, sign in with alice@folio.local (workspace owner) or bob@folio.local using password demo-password-123.",
     ],
     tip: "Every new workspace starts isolated — members from other workspaces cannot see or guess your board IDs.",
@@ -56,8 +57,8 @@ export const GUIDE_STEPS: GuideStep[] = [
     summary:
       "Share workspaces with role-based permissions and watch edits sync across browsers in real time.",
     actions: [
-      "Open Workspace & access from the sidebar to invite teammates as Owner, Editor, or Viewer using expiring single-use invite tokens.",
-      "Switch between workspaces anytime from Workspace & access, or promote/demote and remove members.",
+      "Select your workspace at the bottom of the sidebar, or its initial in the header, then open Workspace & access to invite teammates using expiring single-use tokens.",
+      "Choose a workspace from the same menu to switch. Owners can manage roles and remove members in Workspace & access.",
       "Open Board actions → Board activity to inspect the chronological audit log showing human, coding agent, and system changes.",
     ],
     tip: "Viewers can read boards, activity, and project memory safely without modifying tasks.",

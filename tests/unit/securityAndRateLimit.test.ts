@@ -7,9 +7,10 @@ import {
 } from "../../shared/security-redaction";
 
 describe("Phase 10 — Security Redaction, Prompt-Injection Detection & Eval Dataset", () => {
-  it("redacts API keys, GitHub tokens, webhook secrets, agent tokens, bearer tokens, and DB passwords", () => {
+  it("redacts API keys, Google OAuth secrets, GitHub tokens, webhook secrets, agent tokens, bearer tokens, and DB passwords", () => {
     const sample = [
       "OPENAI=sk-proj-abc1234567890XYZ987654",
+      "GOOGLE=GOCSPX-abc1234567890XYZ987654",
       "GH=ghp_1234567890abcdefghij1234567890",
       "WH=ghwh_abcdef0123456789abcdef0123456789",
       "AG=agtk_secretTokenValue1234567890",
@@ -19,12 +20,14 @@ describe("Phase 10 — Security Redaction, Prompt-Injection Detection & Eval Dat
 
     const redacted = redactSecrets(sample);
     expect(redacted).not.toContain("sk-proj-");
+    expect(redacted).not.toContain("GOCSPX-abc123");
     expect(redacted).not.toContain("ghp_123456");
     expect(redacted).not.toContain("ghwh_abcdef");
     expect(redacted).not.toContain("agtk_secret");
     expect(redacted).not.toContain("eyJhbGciOi");
     expect(redacted).not.toContain("super_secret_pw");
     expect(redacted).toContain("[REDACTED_API_KEY]");
+    expect(redacted).toContain("[REDACTED_GOOGLE_OAUTH_SECRET]");
     expect(redacted).toContain("[REDACTED_GITHUB_TOKEN]");
     expect(redacted).toContain("[REDACTED_WEBHOOK_SECRET]");
     expect(redacted).toContain("[REDACTED_AGENT_TOKEN]");

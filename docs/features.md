@@ -42,7 +42,8 @@ This document provides a complete inventory of implemented features across **Age
 ## 3. Identity, Workspaces, RBAC & Audit History (`api/src/auth/`, `api/src/workspaces/`, `api/src/activity/`)
 
 - **Authentication & Sessions**
-  - Email/password registration, sign-in, session restore (`GET /auth/me`), and sign-out using `scrypt` password hashing and signed HTTP-only session cookies.
+  - Email/password registration, sign-in, session restore (`GET /auth/me`), and sign-out using `scrypt` password hashing and database-backed opaque tokens in HTTP-only session cookies (`kanban_session`).
+  - Optional **Google OAuth 2.0 + PKCE + OIDC** sign-up and sign-in (`GET /auth/providers`, `GET /auth/google/start`, `GET /auth/google/callback`) with HMAC-signed HTTP-only state cookies, `id_token` (`iss`/`aud`/`exp`/`nonce`/`email_verified`) verification, open-redirect validation, passwordless account + workspace creation, and automatic verified-email linking onto existing accounts.
 - **Multi-Workspace Management & Invitations**
   - Create and switch between workspaces in **Workspace & access** (`src/board/WorkspacePanel.tsx`).
   - Expiring, single-use workspace invitations (`POST /workspaces/:id/invitations`, `POST /invitations/accept`, revocation support) with role selection.
@@ -174,7 +175,7 @@ This document provides a complete inventory of implemented features across **Age
   - **Bucketed Sliding-Window Rate Limiter** (`api/src/common/rate-limit.middleware.ts`): separate limits for `auth`, `ai`, `webhook`, and `general` routes with `X-RateLimit-*`, `Retry-After`, and `429 Too Many Requests`.
   - **Route-Aware Payload Caps** (`api/src/common/raw-body.middleware.ts`): `1mb` default (`API_MAX_JSON_BODY`), `10mb` for `/boards/import`, `2mb` for `/webhooks/github`, `/documents`, and `/ai/brief/*`, returning clean `413 Payload Too Large` JSON responses.
   - **AI Quotas & Cost Budgets** (`api/src/ai/ai.service.ts`): per-user hourly cap, per-workspace hourly cap, and 24-hour workspace USD spend cap (`AI_MAX_DAILY_COST_USD`).
-  - **Secret Redaction & Prompt-Injection Telemetry** (`shared/security-redaction.ts`): redacts OpenAI keys, GitHub tokens, webhook secrets, agent tokens, Bearer tokens, and DB passwords before model calls and records prompt-injection pattern flags in `AiRun.metrics`.
+  - **Secret Redaction & Prompt-Injection Telemetry** (`shared/security-redaction.ts`): redacts OpenAI keys, Google OAuth client secrets (`GOCSPX-`), GitHub tokens, webhook secrets, agent tokens, Bearer tokens, and DB passwords before model calls and records prompt-injection pattern flags in `AiRun.metrics`.
 - **Operational Readiness & Demo Sandbox**
   - Enriched `GET /health` endpoint reporting database connectivity, uptime, version, active AI provider, and demo reset availability (`503` on DB outage).
   - Isolated resettable demo sandbox (`POST /demo/reset`, plus **Workspace & access → Workspaces → Reset demo workspace**) strictly restricted to `LOCAL_DEMO_WORKSPACE_SLUG` for its `OWNER`.

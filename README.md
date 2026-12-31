@@ -31,7 +31,7 @@ flowchart TD
 ## Capabilities Built Across Phases 1–10
 
 1. **Persistence & Optimistic Concurrency** (`api/src/boards/`, `api/src/tasks/`, `src/board/apiStorage.ts`): PostgreSQL + Prisma schema with persistent board-scoped task keys (`PL-1`), workflow categories (`backlog`, `todo`, `in_progress`, `review`, `done`, `custom`), atomic `Board.revision` locking (`409 Conflict` recovery), and idempotent JSON backup export/import.
-2. **Identity, Workspaces & RBAC** (`api/src/auth/`, `api/src/workspaces/`): `scrypt` password hashing, HTTP-only session cookies, centralized `AccessPolicyService` (`OWNER`/`EDITOR`/`VIEWER` with `404` cross-workspace isolation), expiring single-use invitations, and persisted `ActivityEvent` audit logs.
+2. **Identity, Workspaces & RBAC** (`api/src/auth/`, `api/src/workspaces/`): `scrypt` password hashing, optional **Google OAuth 2.0 + PKCE + OIDC** sign-up/sign-in (passwordless accounts + verified-email linking), HTTP-only session cookies, centralized `AccessPolicyService` (`OWNER`/`EDITOR`/`VIEWER` with `404` cross-workspace isolation), expiring single-use invitations, and persisted `ActivityEvent` audit logs.
 3. **AI Task Refinement & Brief Import** (`api/src/ai/`, `shared/brief-validation.ts`): Zod-validated structured outputs, field-level diff accept/reject in `TaskDetails`, Markdown brief parsing with stable `sourceIds`, duplicate/cycle/unknown-dependency checks, and `AiRun` telemetry.
 4. **Standard Stdio MCP Server for Coding Agents** (`mcp/`): Official TypeScript MCP SDK (`stdio` transport, `stderr`-only logs) exposing 12 tools (`list_boards`, `get_board`, `get_task`, `get_task_dependencies`, `get_next_task`, `claim_task`, `add_comment`, `submit_for_review`, `create_task`, `update_task`, `move_task`, `search_project_knowledge`) backed by revocable scoped `AgentToken` credentials and a strict **human-controlled `DONE` boundary**.
 5. **Real-Time Collaboration** (`api/src/realtime/`, `src/board/ActivityPanel.tsx`): Authenticated Socket.IO gateway using persist-before-emit, revision-based reconciliation, and immediate room eviction upon membership revocation.
@@ -79,7 +79,20 @@ npm run dev:all
 - Pass `npm run dev:all -- --no-db` if you are connecting to an external PostgreSQL instance instead of Docker Compose.
 - To run the servers in separate terminals instead, run `npm run api:dev` in Terminal 1 and `npm run dev:api` in Terminal 2.
 
-Open `http://127.0.0.1:3000` (a built-in 10-step walkthrough is available before signing in via **How to use AgentLane** or `http://127.0.0.1:3000/guide`). Sign in with the seeded demo owner (`alice@folio.local` / `demo-password-123`), collaborator (`bob@folio.local` / `demo-password-123`), or click **Create account**. To reset the isolated demo sandbox back to starter boards, open **Workspace & access → Workspaces → Reset demo workspace** (or `POST /demo/reset`).
+Open `http://127.0.0.1:3000` (a built-in 10-step walkthrough is available before signing in via **How to use AgentLane** or `http://127.0.0.1:3000/guide`). Sign in with the seeded demo owner (`alice@folio.local` / `demo-password-123`), collaborator (`bob@folio.local` / `demo-password-123`), or click **Create account** to register with email/password or **Sign up with Google**. To reset the isolated demo sandbox back to starter boards, open **Workspace & access → Workspaces → Reset demo workspace** (or `POST /demo/reset`).
+
+#### Optional: Enable Google Sign-Up / Sign-In
+
+1. In [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials), create an **OAuth 2.0 Client ID** (**Web application**).
+2. Add your API callback URL under **Authorized redirect URIs** (matching the host you use in `NEXT_PUBLIC_API_URL` so `SameSite=Lax` cookies apply — e.g. `http://127.0.0.1:4000/auth/google/callback` or `http://localhost:4000/auth/google/callback`).
+3. Set the following in `api/.env` and restart the API:
+
+```env
+GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-google-client-secret
+GOOGLE_CALLBACK_URL=http://127.0.0.1:4000/auth/google/callback
+APP_URL=http://127.0.0.1:3000
+```
 
 ### Option B — Dev / Test Local Mode (Opt-In, No Database)
 

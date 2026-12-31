@@ -43,7 +43,7 @@
     @apply mb-1 flex w-full items-baseline gap-3 rounded-control px-2.5 py-[13px] text-left hover:bg-sidebar-hover;
   }
   .account-action {
-    @apply inline-flex min-h-9 w-full items-center justify-center rounded-md border border-solid border-line bg-paper px-2.5 py-[7px] text-center text-[13px] text-ink hover:bg-account-hover flex-none gap-3;
+    @apply w-full rounded-control px-3 py-2 text-left text-sm hover:bg-account-hover;
   }
   .project {
     @apply min-h-[114px] pr-[32%] md:min-h-[clamp(152px,15vw,200px)] md:pr-[34%];

@@ -30,6 +30,8 @@ export default defineConfig({
         CORS_ORIGIN: appBaseUrl,
         LOCAL_DEMO_ENABLED: "true",
         LOCAL_DEMO_WORKSPACE_SLUG: "e2e-p1",
+        GOOGLE_CLIENT_ID: "",
+        GOOGLE_CLIENT_SECRET: "",
         DATABASE_URL:
           process.env.DATABASE_URL ??
           "postgresql://kanban:kanban_dev_password@127.0.0.1:5432/kanban?schema=public",

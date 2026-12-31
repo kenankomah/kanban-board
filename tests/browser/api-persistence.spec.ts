@@ -7,6 +7,14 @@ const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:4001";
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
+const workspaceTrigger = (page: Page) =>
+  page.getByRole("button", { name: /^Switch workspace:/ });
+
+async function openWorkspaceAccess(page: Page) {
+  await workspaceTrigger(page).click();
+  await button(page, "Workspace & access").click();
+}
+
 async function registerUser(
   page: Page,
   opts: { name: string; email: string; password: string; workspace?: string },
@@ -28,6 +36,81 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     !apiEnabled,
     "Skipped in local storage mode (run npm run test:e2e:api for API checks).",
   );
+
+  test("workspace switcher follows the sidebar and header across screen sizes", async ({
+    page,
+  }) => {
+    const tag = Date.now().toString(36);
+    await registerUser(page, {
+      name: "Alex Morgan",
+      email: `switch-${tag}@e2e.local`,
+      password: "password-1234",
+      workspace: `North Studio ${tag}`,
+    });
+
+    const trigger = workspaceTrigger(page);
+    const panel = page.getByRole("group", { name: "Workspace and account" });
+    await expect(
+      page
+        .locator(".sidebar")
+        .getByRole("button", { name: /^Switch workspace:/ }),
+    ).toBeVisible();
+    await expect(trigger).toContainText("Alex Morgan");
+    await trigger.press("Enter");
+    await expect(panel).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await button(page, "+ New board").click();
+    await page.getByLabel("Board name", { exact: true }).fill("Launch");
+    await page.getByLabel("Column 1", { exact: true }).fill("Todo");
+    await button(page, "Create board").click();
+    await expect(page.getByRole("heading", { name: "Launch" })).toBeVisible();
+
+    await openWorkspaceAccess(page);
+    await expect(panel).toBeHidden();
+    await page.getByRole("tab", { name: "Join / Create" }).click();
+    await page
+      .getByLabel("Workspace name", { exact: true })
+      .fill(`Personal ${tag}`);
+    await button(page, "Create workspace").click();
+    await expect(trigger).toHaveAccessibleName(
+      `Switch workspace: Personal ${tag}`,
+    );
+
+    await button(page, "Hide navigation").click();
+    await expect(
+      page
+        .locator("header")
+        .getByRole("button", { name: /^Switch workspace:/ }),
+    ).toBeVisible();
+    await trigger.click();
+    await panel.getByRole("button", { name: /^North Studio/ }).click();
+    await expect(trigger).toHaveAccessibleName(
+      `Switch workspace: North Studio ${tag}`,
+    );
+    await expect(page.getByRole("heading", { name: "Launch" })).toBeVisible();
+    await expect(panel).toBeHidden();
+
+    await button(page, "Show navigation").click();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect(button(page, "Board actions")).toBeInViewport({ ratio: 1 });
+    await expect(
+      page
+        .locator("header")
+        .getByRole("button", { name: /^Switch workspace:/ }),
+    ).toBeVisible();
+    await trigger.click();
+    await expect(panel).toBeInViewport({ ratio: 1 });
+    await page.locator(".brand").click();
+    await expect(panel).toBeHidden();
+    await button(page, "Hide navigation").click();
+    await openWorkspaceAccess(page);
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+  });
 
   test("two users collaborate via invitation with editor edits, activity audit, and viewer downgrade", async ({
     browser,
@@ -66,7 +149,7 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     await expect(page.locator(".card", { hasText: "Card Beta" })).toBeVisible();
 
     // Invite collaborator as editor via Workspace & access dialog.
-    await button(page, "Workspace & access").click();
+    await openWorkspaceAccess(page);
     await page.getByLabel("Collaborator email").fill(collabEmail);
     await page
       .getByRole("combobox", { name: "Role", exact: true })
@@ -88,7 +171,7 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
       workspace: `Bob Private ${tag}`,
     });
 
-    await button(secondPage, "Workspace & access").click();
+    await openWorkspaceAccess(secondPage);
     await secondPage.getByRole("tab", { name: "Join / Create" }).click();
     await secondPage.getByLabel("Invitation token").fill(inviteToken);
     await button(secondPage, "Accept invitation").click();
@@ -127,7 +210,7 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
       "Card Alpha Edited",
     );
 
-    await button(page, "Workspace & access").click();
+    await openWorkspaceAccess(page);
     await page.getByRole("tab", { name: /^Activity/ }).click();
     await expect(page.locator(".activity-list")).toContainText("task.updated");
     await expect(page.locator(".activity-list")).toContainText(collabEmail);
@@ -321,7 +404,7 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     await expect(page.locator(".live-indicator")).toHaveText("Live");
 
     // Invite editor & mint an agent token from the Owner's Workspace & access panel
-    await button(page, "Workspace & access").click();
+    await openWorkspaceAccess(page);
     await page.getByLabel("Collaborator email").fill(editorEmail);
     await button(page, "Create invitation").click();
     const inviteToken = await page
@@ -344,7 +427,7 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
         email: editorEmail,
         password: "strong-password-123",
       });
-      await button(editorPage, "Workspace & access").click();
+      await openWorkspaceAccess(editorPage);
       await editorPage.getByRole("tab", { name: "Join / Create" }).click();
       await editorPage.getByLabel("Invitation token").fill(inviteToken);
       await button(editorPage, "Accept invitation").click();
@@ -416,7 +499,7 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
       await page.keyboard.press("Escape");
 
       // 3. Owner revokes Editor's membership -> Editor's browser drops the workspace LIVE without reload
-      await button(page, "Workspace & access").click();
+      await openWorkspaceAccess(page);
       const editorRow = page.locator(".member-row", { hasText: editorEmail });
       await editorRow.getByRole("button", { name: "Revoke" }).click();
       await page.keyboard.press("Escape");
@@ -667,6 +750,7 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     await expect(page.locator(".sprint-preview-banner")).toHaveCount(0);
 
     // Signing out unmounts BoardView and unregisters all board tools via AbortSignal
+    await workspaceTrigger(page).click();
     await button(page, "Sign out").click();
     await expect(
       page.getByRole("tab", { name: "Create account" }),

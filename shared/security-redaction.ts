@@ -4,6 +4,10 @@ const SECRET_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
     replacement: "[REDACTED_API_KEY]",
   },
   {
+    pattern: /\b(GOCSPX-[A-Za-z0-9_-]{16,})\b/g,
+    replacement: "[REDACTED_GOOGLE_OAUTH_SECRET]",
+  },
+  {
     pattern: /\b(gh[pousr]_[A-Za-z0-9]{16,})\b/g,
     replacement: "[REDACTED_GITHUB_TOKEN]",
   },

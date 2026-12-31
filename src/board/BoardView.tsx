@@ -9,6 +9,7 @@ import {
   type BoardFilter,
 } from "./boardFilter";
 import { BoardFilterBar } from "./BoardFilterBar";
+import { WorkspaceSwitcher, WorkspaceTrigger } from "./WorkspaceSwitcher";
 import { BoardList } from "./BoardList";
 import { BoardDialog } from "./BoardDialog";
 import {
@@ -257,7 +258,9 @@ function BoardView() {
   return (
     <>
       <header className="flex items-center justify-between gap-1 border-0 border-b border-solid border-line max-md:flex-wrap md:gap-6">
-        <div className="flex flex-none items-center justify-between gap-2 md:min-w-sidebar md:gap-0 md:pr-3 md:pl-6">
+        <div
+          className={`flex flex-none items-center justify-between gap-2 md:min-w-sidebar md:gap-0 md:pr-3 md:pl-6 ${auth?.status === "authenticated" ? "max-md:w-full" : ""}`}
+        >
           <span className="brand">AgentLane</span>
 
           <button
@@ -281,8 +284,13 @@ function BoardView() {
               {compact && <path d="M12 7l3 3-3 3" />}
             </svg>
           </button>
+          {auth?.status === "authenticated" && (
+            <div className={compact ? "ml-auto" : "ml-auto md:hidden"}>
+              <WorkspaceTrigger header />
+            </div>
+          )}
         </div>
-        <div className="tools flex flex-none items-center gap-1 md:gap-1.5">
+        <div className="tools flex max-w-full flex-none items-center gap-1 md:gap-1.5">
           {board && board.columns.length > 0 && canWrite && (
             <button
               className="secondary add"
@@ -500,6 +508,7 @@ function BoardView() {
           </span>
         </main>
       </div>
+      <WorkspaceSwitcher open={open} compact={compact} />
       {view && (
         <BoardDialog
           complete={complete}

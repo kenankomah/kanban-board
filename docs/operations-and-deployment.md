@@ -23,6 +23,10 @@ Copy `.env.example` to `api/.env` (and configure platform secrets in your deploy
   - `API_PORT=4000`
   - `CORS_ORIGIN=https://app.example.com` (comma-separated exact origins; never `*` with `credentials: true`).
   - `SESSION_COOKIE_SECURE=true` (mandatory over HTTPS in production).
+- **Google OAuth 2.0 (Optional)**:
+  - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a **Web application** OAuth 2.0 client in Google Cloud Console.
+  - `GOOGLE_CALLBACK_URL=https://api.example.com/auth/google/callback` (must exactly match an Authorized redirect URI in Google Cloud Console).
+  - `APP_URL=https://app.example.com` (used as the default post-login redirect target and allowed origin). Keep the API and frontend on the same site/host scheme so `SameSite=Lax` session cookies are sent cleanly, and set `SESSION_COOKIE_SECURE=true` over HTTPS.
 - **Demo Sandbox Isolation**:
   - Set `LOCAL_DEMO_ENABLED=false` in production unless hosting a public portfolio demo sandbox.
   - When hosting a public demo, set `LOCAL_DEMO_ENABLED=true`, `LOCAL_DEMO_WORKSPACE_SLUG=demo-local`, and rotate `DEMO_USER_PASSWORD`. `POST /demo/reset` is strictly scoped to that single workspace slug and requires `OWNER` membership on that workspace.
@@ -37,7 +41,7 @@ Copy `.env.example` to `api/.env` (and configure platform secrets in your deploy
   - `API_MAX_JSON_BODY=1mb` (default JSON body limit; `/boards/import` allows `10mb`, `/webhooks/github`, `/documents`, and `/ai/brief/*` allow `2mb`).
   - `API_RATE_LIMIT_WINDOW_MS=60000`
   - `API_RATE_LIMIT_MAX_REQUESTS=600` (general routes)
-  - `API_AUTH_RATE_LIMIT_MAX_REQUESTS=30` (`/auth/login`, `/auth/register`)
+  - `API_AUTH_RATE_LIMIT_MAX_REQUESTS=30` (`/auth/login`, `/auth/register`, `/auth/google/*`)
   - `API_AI_RATE_LIMIT_MAX_REQUESTS=40` (`/ai/*`, `/refine`, `/ask`, `/sprint-proposals`, `/summaries/generate`)
   - `API_WEBHOOK_RATE_LIMIT_MAX_REQUESTS=120` (`/webhooks/github`)
 - **Scheduled Summaries & Optional Queue**:
@@ -98,8 +102,9 @@ Recommended schedule: daily automated `pg_dump -Fc` snapshots shipped to encrypt
 2. **Scoped Agent Tokens (`mcp/`)**: `AgentToken` values are stored as SHA-256 hashes, scoped to a subset of the issuing user's permissions, and revoked immediately on `DELETE /workspaces/:workspaceId/agent-tokens/:id`.
 3. **Human-Controlled `DONE` Boundary**: Neither `AgentToken` mutations nor merged GitHub PR webhooks can move tasks into `DONE` columns. Agents and PRs can advance work to `REVIEW` and append audit comments; human members approve completion.
 4. **Raw-Body GitHub HMAC & Replay Protection**: `POST /webhooks/github` verifies raw request bytes (`req.rawBody`) with `crypto.timingSafeEqual` against `X-Hub-Signature-256`, enforces one-repo-per-board + installation ID matching, and deduplicates `X-GitHub-Delivery` atomically in PostgreSQL.
-5. **Secret Redaction & Prompt-Injection Telemetry**: `shared/security-redaction.ts` strips API keys (`sk-`), GitHub tokens (`ghp_`, `ghwh_`), agent tokens (`agtk_`), Bearer headers, and PostgreSQL credentials before external model calls, and flags prompt-injection patterns in `AiRun.metrics`.
+5. **Secret Redaction & Prompt-Injection Telemetry**: `shared/security-redaction.ts` strips API keys (`sk-`), Google OAuth client secrets (`GOCSPX-`), GitHub tokens (`ghp_`, `ghwh_`), agent tokens (`agtk_`), Bearer headers, and PostgreSQL credentials before external model calls, and flags prompt-injection patterns in `AiRun.metrics`.
 6. **Progressive WebMCP Boundary**: Browser-side `document.modelContext` tools strictly wrap existing React UI controls inside `useEffect` (`AbortSignal` cleanup) and never bypass backend authorization.
+7. **Google OAuth 2.0 + PKCE & Open-Redirect Protection**: `api/src/auth/google-oauth.service.ts` uses PKCE (`S256`), a 10-minute HMAC-signed HttpOnly `kanban_google_oauth` state cookie, OIDC `id_token` verification (`iss`, `aud`, `exp`, `nonce`, `sub`, `email_verified`), and allowed-origin validation on `redirectTo` targets (`CORS_ORIGIN` / `APP_URL`) before redirecting back with a `kanban_session` cookie.
 
 ---
 

@@ -25,7 +25,11 @@ export function classifyRateLimitBucket(
   path: string,
 ): RateLimitBucket | null {
   if (method === "OPTIONS" || path === "/health") return null;
-  if (path.startsWith("/auth/login") || path.startsWith("/auth/register")) {
+  if (
+    path.startsWith("/auth/login") ||
+    path.startsWith("/auth/register") ||
+    path.startsWith("/auth/google")
+  ) {
     return "auth";
   }
   if (path.startsWith("/webhooks/github")) {

@@ -152,6 +152,14 @@ export const authSessionResponseSchema = z.object({
 });
 export type AuthSessionResponse = z.infer<typeof authSessionResponseSchema>;
 
+export const authProvidersResponseSchema = z.object({
+  google: z.object({
+    enabled: z.boolean(),
+    startPath: z.string().min(1),
+  }),
+});
+export type AuthProvidersResponse = z.infer<typeof authProvidersResponseSchema>;
+
 export const registerInputSchema = z.object({
   email: z.string().trim().email().max(254),
   name: trimmedNameSchema.max(120),

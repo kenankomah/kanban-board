@@ -19,6 +19,7 @@ import {
   normalizeEmail,
   verifyPassword,
 } from "./crypto.util";
+import type { GoogleVerifiedProfile } from "./google-oauth.service";
 import { fromPrismaRole } from "./policies";
 import { SESSION_COOKIE_NAME } from "./session-auth.guard";
 
@@ -173,7 +174,7 @@ export class AuthService {
       select: { id: true, email: true, name: true, passwordHash: true },
     });
 
-    if (!user || !verifyPassword(input.password, user.passwordHash)) {
+    if (!user || !user.passwordHash || !verifyPassword(input.password, user.passwordHash)) {
       throw new UnauthorizedException("Invalid email or password.");
     }
 
@@ -195,6 +196,129 @@ export class AuthService {
       user: { id: user.id, email: user.email, name: user.name },
       workspaces,
     };
+  }
+
+  async authenticateWithGoogle(
+    profile: GoogleVerifiedProfile,
+    options: { workspaceName?: string },
+    res: Response,
+  ): Promise<AuthSessionResponse> {
+    if (!profile.emailVerified) {
+      throw new UnauthorizedException(
+        "Your Google email address must be verified to continue.",
+      );
+    }
+
+    const email = normalizeEmail(profile.email);
+    const googleId = profile.googleId.trim();
+    if (!email || !googleId) {
+      throw new UnauthorizedException("Incomplete Google profile.");
+    }
+    const displayName =
+      profile.name.trim().slice(0, 120) || email.split("@")[0] || "Google User";
+
+    const rawToken = generateOpaqueToken(32);
+    const tokenHash = hashOpaqueToken(rawToken);
+    const expiresAt = new Date(Date.now() + sessionTtlMs());
+
+    const user = await this.prisma.$transaction(async (tx) => {
+      const existingByGoogleId = await tx.user.findUnique({
+        where: { googleId },
+        select: { id: true, email: true, name: true },
+      });
+
+      if (existingByGoogleId) {
+        await tx.session.create({
+          data: {
+            userId: existingByGoogleId.id,
+            tokenHash,
+            expiresAt,
+          },
+        });
+        return existingByGoogleId;
+      }
+
+      const existingByEmail = await tx.user.findUnique({
+        where: { email },
+        select: { id: true, email: true, name: true, googleId: true },
+      });
+
+      if (existingByEmail) {
+        if (existingByEmail.googleId && existingByEmail.googleId !== googleId) {
+          throw new ConflictException(
+            "This email address is already linked to another Google account.",
+          );
+        }
+
+        const linkedUser = await tx.user.update({
+          where: { id: existingByEmail.id },
+          data: { googleId },
+          select: { id: true, email: true, name: true },
+        });
+
+        await tx.session.create({
+          data: {
+            userId: linkedUser.id,
+            tokenHash,
+            expiresAt,
+          },
+        });
+        return linkedUser;
+      }
+
+      const workspaceName =
+        options.workspaceName?.trim().slice(0, 120) ||
+        `${displayName}'s Workspace`;
+
+      const createdUser = await tx.user.create({
+        data: {
+          email,
+          name: displayName,
+          googleId,
+          passwordHash: null,
+        },
+        select: { id: true, email: true, name: true },
+      });
+
+      const workspace = await tx.workspace.create({
+        data: {
+          slug: makeWorkspaceSlug(workspaceName),
+          name: workspaceName,
+          memberships: {
+            create: {
+              userId: createdUser.id,
+              role: WorkspaceRole.OWNER,
+            },
+          },
+        },
+      });
+
+      await tx.session.create({
+        data: {
+          userId: createdUser.id,
+          tokenHash,
+          expiresAt,
+        },
+      });
+
+      await tx.activityEvent.create({
+        data: {
+          workspaceId: workspace.id,
+          actorUserId: createdUser.id,
+          actorLabel: `${createdUser.name} (${createdUser.email})`,
+          entityType: "workspace",
+          entityId: workspace.id,
+          action: "workspace.created",
+          changes: { name: workspace.name, authProvider: "google" },
+        },
+      });
+
+      return createdUser;
+    });
+
+    this.setSessionCookie(res, rawToken, expiresAt);
+    const workspaces = await this.listUserWorkspaces(user.id);
+    return { user, workspaces };
   }
 
   async logout(sessionId: string, res: Response): Promise<{ ok: true }> {

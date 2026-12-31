@@ -5,6 +5,7 @@ import {
   aiRunsListResponseSchema,
   applySprintProposalResponseSchema,
   askBoardResponseSchema,
+  authProvidersResponseSchema,
   authSessionResponseSchema,
   boardDtoSchema,
   boardGitHubIntegrationResponseSchema,
@@ -42,6 +43,7 @@ import {
   type ApplySprintProposalResponse,
   type AskBoardInput,
   type AskBoardResponse,
+  type AuthProvidersResponse,
   type AuthSessionResponse,
   type BoardDto,
   type BoardGitHubIntegrationResponse,
@@ -217,6 +219,34 @@ export class KanbanApiClient {
 
   me(): Promise<AuthSessionResponse> {
     return this.request("/auth/me", { method: "GET" }, authSessionResponseSchema);
+  }
+
+  getAuthProviders(): Promise<AuthProvidersResponse> {
+    return this.request(
+      "/auth/providers",
+      { method: "GET" },
+      authProvidersResponseSchema,
+    );
+  }
+
+  buildGoogleAuthStartUrl(options: {
+    mode: "login" | "register";
+    workspaceName?: string;
+    redirectTo?: string;
+    startPath?: string;
+  }): string {
+    const startPath = options.startPath?.startsWith("/")
+      ? options.startPath
+      : "/auth/google/start";
+    const url = new URL(`${this.baseUrl}${startPath}`);
+    url.searchParams.set("mode", options.mode);
+    if (options.workspaceName?.trim()) {
+      url.searchParams.set("workspaceName", options.workspaceName.trim());
+    }
+    if (options.redirectTo?.trim()) {
+      url.searchParams.set("redirectTo", options.redirectTo.trim());
+    }
+    return url.toString();
   }
 
   register(input: RegisterInput): Promise<AuthSessionResponse> {

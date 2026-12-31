@@ -15,6 +15,17 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Apply explicit preferences before the first paint. CSS handles System. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try {
+              const theme = localStorage.getItem("agentlane.theme");
+              if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+            } catch {}`,
+          }}
+        />
+      </head>
       <body className="m-0 flex h-dvh flex-col bg-paper font-sans text-[15px] leading-[1.45] text-ink">
         {children}
       </body>

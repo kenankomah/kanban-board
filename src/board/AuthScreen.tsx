@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { AuthProvidersResponse } from "../../shared/contracts";
 import { Dialog } from "./Dialog";
 import { HowToGuide } from "./HowToGuide";
+import { ThemePicker } from "./ThemePicker";
 import { useWorkspaceActions } from "./WorkspaceProvider";
 
 function GoogleLogo() {
@@ -144,7 +145,10 @@ export function AuthScreen() {
     <main className="grid min-h-0 flex-1 place-items-center overflow-y-auto px-5 py-8">
       <section className="auth-card" aria-labelledby="auth-heading">
         <div className="flex flex-col gap-1.5">
-          <span className="brand">AgentLane</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="brand">AgentLane</span>
+            <ThemePicker compact />
+          </div>
           <h1 id="auth-heading">
             {mode === "login"
               ? "Sign in to your workspace"

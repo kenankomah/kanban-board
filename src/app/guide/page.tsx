@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HowToGuide } from "../../board/HowToGuide";
+import { ThemePicker } from "../../board/ThemePicker";
 
 export const metadata: Metadata = {
   title: "AgentLane | Step-by-step how-to guide",
@@ -18,12 +19,15 @@ export default function GuidePage() {
             Step-by-step how-to guide
           </h1>
         </div>
-        <Link
-          href="/"
-          className="text-[0.9rem] font-semibold text-accent underline underline-offset-[3px]"
-        >
-          ← Back to sign in &amp; boards
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href="/"
+            className="text-[0.9rem] font-semibold text-accent underline underline-offset-[3px]"
+          >
+            ← Back to sign in &amp; boards
+          </Link>
+          <ThemePicker compact />
+        </div>
       </header>
       <main className="mx-auto my-0 w-[min(860px,100%)]">
         <HowToGuide />

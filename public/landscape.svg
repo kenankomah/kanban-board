@@ -1,14 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 130">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .sun { fill: #f38c69 }
+      .hill { fill: #819078 }
+      .ridge { fill: #405b50 }
+      .field { fill: #ebb461 }
+      .foreground { fill: #cc7354 }
+      .birds { stroke: #c3b6a7 }
+    }
+  </style>
   <defs>
     <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
       <path stroke="#27291f" stroke-width="2" d="M0 0V5"/>
     </pattern>
   </defs>
-  <circle cx="201" cy="56" r="46" fill="#ed6a42"/>
-  <path d="M0 130Q68 8 159 91T310 67V130" fill="#94ae91"/>
+  <circle class="sun" cx="201" cy="56" r="46" fill="#ed6a42"/>
+  <path class="hill" d="M0 130Q68 8 159 91T310 67V130" fill="#94ae91"/>
   <path d="M45 130Q124 42 214 100L276 130" fill="url(#hatch)"/>
-  <path d="M132 130C180 116 205 55 310 45V130" fill="#24554c"/>
-  <path d="M173 130Q242 70 310 78V130" fill="#f3bd65"/>
-  <path d="M210 130Q255 117 310 93V130" fill="#b8482b"/>
-  <path d="M28 46q7-4 13 1 5-9 14-9M70 23q6-3 11 1 3-8 11-9M95 38q6-2 10 1 3-6 10-6" fill="none" stroke="#27291f" stroke-width="2"/>
+  <path class="ridge" d="M132 130C180 116 205 55 310 45V130" fill="#24554c"/>
+  <path class="field" d="M173 130Q242 70 310 78V130" fill="#f3bd65"/>
+  <path class="foreground" d="M210 130Q255 117 310 93V130" fill="#b8482b"/>
+  <path class="birds" d="M28 46q7-4 13 1 5-9 14-9M70 23q6-3 11 1 3-8 11-9M95 38q6-2 10 1 3-6 10-6" fill="none" stroke="#27291f" stroke-width="2"/>
 </svg>

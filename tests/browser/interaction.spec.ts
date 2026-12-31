@@ -59,16 +59,20 @@ test("visual layouts at desktop and phone widths", async ({
     browserName !== "chromium" || process.platform !== "win32",
     "Baseline uses Windows Chromium and system fonts",
   );
-  await page.goto("/");
-  await expect(page.locator(".workspace:not([inert])")).toBeVisible();
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(page).toHaveScreenshot("board.png", { maxDiffPixelRatio: 0.01 });
-  await page.setViewportSize({ width: 360, height: 640 });
-  await page.getByRole("button", { name: "Add new task" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(page).toHaveScreenshot("task-form.png", {
-    maxDiffPixelRatio: 0.01,
-  });
+  for (const colorScheme of ["light", "dark"] as const) {
+    const suffix = colorScheme === "light" ? "" : "-dark";
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    await expect(page.locator(".workspace:not([inert])")).toBeVisible();
+    await expect(page).toHaveScreenshot(`board${suffix}.png`, { maxDiffPixelRatio: 0.01 });
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.getByRole("button", { name: "Add new task" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page).toHaveScreenshot(`task-form${suffix}.png`, {
+      maxDiffPixelRatio: 0.01,
+    });
+  }
 });
 
 test("profile board and check a persisted edit", async ({

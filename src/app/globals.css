@@ -7,41 +7,43 @@
 @source "../**/*.tsx";
 
 @theme {
-  --color-accent: #b84025;
-  --color-muted: #646559;
-  --color-paper: #f6f3ea;
-  --color-surface: #fffef9;
-  --color-line: #d8d6c9;
-  --color-ink: #27291f;
-  --color-sidebar: #efecdf;
-  --color-sidebar-hover: #e7e3d4;
-  --color-selected: #f3daca;
-  --color-selected-ink: #942f19;
-  --color-accent-hover: #94351f;
-  --color-secondary: #f3eee2;
-  --color-secondary-ink: #643d2b;
-  --color-secondary-hover: #f0e9d9;
-  --color-danger: #a42c29;
-  --color-danger-hover: #83201e;
-  --color-focus: #2e61b8;
-  --color-input: #898878;
-  --color-invalid: #bb3333;
-  --color-complete: #306849;
-  --color-field-error: #a02626;
-  --color-account-hover: #ebe4d4;
-  --color-success: #2f7d4c;
-  --color-success-ink: #1f5c36;
-  --color-warning: #b4690e;
-  --color-warning-ink: #8a4f08;
-  --color-inferred: #5b4bb7;
-  --color-inferred-ink: #423394;
-  --color-error: #b42318;
-  --color-error-ink: #912018;
-  --color-notice: #fff4d6;
-  --color-notice-ink: #503916;
-  --color-backdrop: #28271f80;
-  --shadow-dialog: 0 20px 56px rgba(39, 41, 31, 0.2);
-  --shadow-auth: 0 12px 32px rgba(39, 41, 31, 0.08);
+  --color-on-accent: light-dark(#fff, #211e1b);
+  --color-field: light-dark(#fff, #25221f);
+  --color-accent: light-dark(#b84025, #f38c69);
+  --color-muted: light-dark(#646559, #c3b6a7);
+  --color-paper: light-dark(#f6f3ea, #211e1b);
+  --color-surface: light-dark(#fffef9, #34302b);
+  --color-line: light-dark(#d8d6c9, #504940);
+  --color-ink: light-dark(#27291f, #f6edde);
+  --color-sidebar: light-dark(#efecdf, #2a2622);
+  --color-sidebar-hover: light-dark(#e7e3d4, #3b352e);
+  --color-selected: light-dark(#f3daca, #493029);
+  --color-selected-ink: light-dark(#942f19, #ffab8c);
+  --color-accent-hover: light-dark(#94351f, #ffa887);
+  --color-secondary: light-dark(#f3eee2, #3e352e);
+  --color-secondary-ink: light-dark(#643d2b, #f6edde);
+  --color-secondary-hover: light-dark(#f0e9d9, #504138);
+  --color-danger: light-dark(#a42c29, #a83334);
+  --color-danger-hover: light-dark(#83201e, #922d2d);
+  --color-focus: light-dark(#2e61b8, #ffbc87);
+  --color-input: light-dark(#898878, #9b9083);
+  --color-invalid: light-dark(#bb3333, #ff9289);
+  --color-complete: light-dark(#306849, #90c598);
+  --color-field-error: light-dark(#a02626, #ffa59c);
+  --color-account-hover: light-dark(#ebe4d4, #493e34);
+  --color-success: light-dark(#2f7d4c, #90c598);
+  --color-success-ink: light-dark(#1f5c36, #a2d9ae);
+  --color-warning: light-dark(#b4690e, #ebb461);
+  --color-warning-ink: light-dark(#8a4f08, #ffcd8a);
+  --color-inferred: light-dark(#5b4bb7, #c5b3ff);
+  --color-inferred-ink: light-dark(#423394, #d5c5ff);
+  --color-error: light-dark(#b42318, #ff9289);
+  --color-error-ink: light-dark(#912018, #ffa59c);
+  --color-notice: light-dark(#fff4d6, #46351f);
+  --color-notice-ink: light-dark(#503916, #ffdda0);
+  --color-backdrop: light-dark(#28271f80, #100d0bcc);
+  --shadow-dialog: 0 20px 56px light-dark(#27291f33, #0007);
+  --shadow-auth: 0 12px 32px light-dark(#27291f14, #0003);
   --spacing-sidebar: clamp(212px, 20vw, 288px);
   --font-sans: "Segoe UI", Arial, sans-serif;
   --font-serif: Georgia, "Times New Roman", serif;
@@ -55,6 +57,17 @@
 
 /* Preserve native form and dialog defaults instead of applying Preflight. */
 @layer base {
+  :root {
+    color-scheme: light dark;
+    background: var(--color-paper);
+  }
+  :root[data-theme="light"] {
+    color-scheme: only light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
   * {
     box-sizing: border-box;
   }

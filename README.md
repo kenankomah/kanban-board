@@ -154,7 +154,8 @@ npm run test:e2e:api
 
 ## Documentation & Project Layout
 
-- `src/app/globals.css` defines the Tailwind theme and scans frontend TSX files. Use utilities for layouts and keep shared controls, illustrations and drag states in `src/board/board.css`. Preflight is omitted to preserve native form and dialog defaults.
+- Choose **Light**, **Dark** (Warm charcoal) or **System** in the workspace menu, local board sidebar, sign-in screen or guide. System follows the device by default. Explicit choices are saved in this browser under `agentlane.theme` and shared across tabs.
+- `src/app/globals.css` defines the Tailwind theme and scans frontend TSX files. Pair light and dark colours with `light-dark()` in the theme. Use utilities for layouts and keep shared controls, illustrations and drag states in `src/board/board.css`. Preflight is omitted to preserve native form and dialog defaults.
 - `src/app/`, `src/board/` — Next.js 16 App Router UI with Tailwind CSS v4 (`/` and `/guide`), `BoardStore` adapters, keyboard DnD, WebMCP, Sprint Planner, Ask this board, and GitHub integration panels.
 - `api/` — Standalone NestJS 11 API, Prisma schema & SQL migrations (`api/prisma/`), Socket.IO gateway, hybrid RAG, sprint planner, GitHub webhooks, and PostgreSQL integration tests (`api/test/`).
 - `mcp/` — Standalone TypeScript stdio MCP server for coding agents.

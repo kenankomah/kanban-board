@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { ThemePicker } from "./ThemePicker";
 import { useWorkspace, useWorkspaceActions } from "./WorkspaceProvider";
 import type { Open } from "./useBoardDialog";
 
@@ -108,6 +109,9 @@ export function WorkspaceSwitcher({
             </button>
           );
         })}
+      </div>
+      <div className="px-3 py-2">
+        <ThemePicker />
       </div>
       <button
         type="button"

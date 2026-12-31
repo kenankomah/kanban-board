@@ -188,7 +188,7 @@ export function HowToGuide({ compact = false }: { compact?: boolean }) {
             <button
               key={step.id}
               type="button"
-              className="group rounded-full border border-solid border-line bg-surface px-[11px] py-[5px] text-left text-[0.82rem] text-ink aria-[current=step]:border-accent aria-[current=step]:bg-accent aria-[current=step]:text-white"
+              className="group rounded-full border border-solid border-line bg-surface px-[11px] py-[5px] text-left text-[0.82rem] text-ink aria-[current=step]:border-accent aria-[current=step]:bg-accent aria-[current=step]:text-on-accent"
               aria-current={isCurrent ? "step" : undefined}
               onClick={() => {
                 if (activeStep === "all") {
@@ -200,7 +200,7 @@ export function HowToGuide({ compact = false }: { compact?: boolean }) {
                 }
               }}
             >
-              <span className="font-bold text-accent group-aria-[current=step]:text-white">
+              <span className="font-bold text-accent group-aria-[current=step]:text-on-accent">
                 {step.number}.
               </span>{" "}
               {step.title}

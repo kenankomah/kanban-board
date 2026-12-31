@@ -58,6 +58,8 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     await expect(trigger).toContainText("Alex Morgan");
     await trigger.press("Enter");
     await expect(panel).toBeVisible();
+    await panel.getByLabel("Appearance").selectOption("dark");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(33, 30, 27)");
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
     await expect(trigger).toBeFocused();
@@ -1027,6 +1029,11 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
   test("Pre-login guide: step-by-step how-to guide is available before signing in via both modal and /guide page", async ({
     page,
   }) => {
+    // Keep the visual baseline independent of local OAuth credentials.
+    await page.route("**/auth/providers", (route) =>
+      route.fulfill({ json: { google: { enabled: false, startPath: "/auth/google/start" } } }),
+    );
+    await page.emulateMedia({ colorScheme: "light" });
     // 1. Open unauthenticated sign-in screen and open the inline step-by-step guide modal
     await page.goto("/");
     await expect(
@@ -1036,6 +1043,10 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     // Match the existing Windows Chromium baselines and system fonts.
     if (process.platform === "win32")
       await expect(page).toHaveScreenshot("sign-in.png");
+
+    await page.getByLabel("Appearance").selectOption("dark");
+    if (process.platform === "win32")
+      await expect(page).toHaveScreenshot("sign-in-dark.png");
 
     await button(page, "How to use AgentLane").click();
     const dialog = page.getByRole("dialog");
@@ -1063,6 +1074,10 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     ).toBeVisible();
     await expect(page.locator(".guide-step-card")).toHaveCount(10);
 
+    await expect(page.getByLabel("Appearance")).toHaveValue("dark");
+    if (process.platform === "win32")
+      await expect(page).toHaveScreenshot("guide-dark.png");
+    await page.getByLabel("Appearance").selectOption("system");
     if (process.platform === "win32")
       await expect(page).toHaveScreenshot("guide.png");
 

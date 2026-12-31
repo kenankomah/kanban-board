@@ -9,6 +9,7 @@ import {
   type BoardFilter,
 } from "./boardFilter";
 import { BoardFilterBar } from "./BoardFilterBar";
+import { ThemeButton } from "./ThemePicker";
 import { WorkspaceSwitcher, WorkspaceTrigger } from "./WorkspaceSwitcher";
 import { BoardList } from "./BoardList";
 import { BoardDialog } from "./BoardDialog";
@@ -257,10 +258,8 @@ function BoardView() {
 
   return (
     <>
-      <header className="relative flex items-center justify-between gap-1 border-0 border-b border-solid border-line max-md:flex-wrap md:gap-6">
-        <div
-          className={`flex flex-none items-center gap-2 md:min-w-sidebar md:pr-3 md:pl-6 ${auth?.status === "authenticated" ? "max-md:w-full" : ""}`}
-        >
+      <header className="relative flex flex-wrap items-center gap-1 border-0 border-b border-solid border-line">
+        <div className="flex flex-1 items-center gap-2 max-[360px]:gap-1 md:min-w-sidebar md:pr-3 md:pl-6">
           <button
             type="button"
             className="navigation-toggle"
@@ -294,14 +293,14 @@ function BoardView() {
               </svg>
             </span>
           </button>
-          <span className="brand">AgentLane</span>
+          <span className="brand max-[360px]:text-[19px]">AgentLane</span>
           {auth?.status === "authenticated" && (
-            <div className={compact ? "ml-auto" : "ml-auto md:hidden"}>
+            <div className={compact ? "max-md:ml-auto" : "ml-auto md:hidden"}>
               <WorkspaceTrigger header />
             </div>
           )}
         </div>
-        <div className="tools flex max-w-full flex-none items-center gap-1 md:gap-1.5">
+        <div className="tools flex max-w-full flex-none items-center gap-1 max-[560px]:order-last max-[560px]:basis-full md:gap-1.5">
           {board && board.columns.length > 0 && canWrite && (
             <button
               className="secondary add"
@@ -350,7 +349,7 @@ function BoardView() {
           )}
           {board && (
             <button
-              className="icon text-[17px] tracking-[2px] max-md:-mr-2"
+              className="icon text-[17px] tracking-[2px]"
               aria-label="Board actions"
               onClick={() => open({ type: "board-actions" })}
             >
@@ -358,6 +357,7 @@ function BoardView() {
             </button>
           )}
         </div>
+        <ThemeButton />
       </header>
       <div className="flex min-h-0 flex-1 max-md:flex-col">
         <div

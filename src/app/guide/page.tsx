@@ -26,7 +26,7 @@ export default function GuidePage() {
           >
             ← Back to sign in &amp; boards
           </Link>
-          <ThemePicker compact />
+          <ThemePicker />
         </div>
       </header>
       <main className="mx-auto my-0 w-[min(860px,100%)]">

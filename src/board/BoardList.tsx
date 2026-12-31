@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { useWorkspace } from "./WorkspaceProvider";
 import { WorkspaceTrigger } from "./WorkspaceSwitcher";
-import { ThemePicker } from "./ThemePicker";
 import type { Open } from "./useBoardDialog";
 
 export function BoardList({ open }: { open: Open }) {
@@ -15,7 +14,7 @@ export function BoardList({ open }: { open: Open }) {
     <div className="sidebar flex min-h-0 max-h-[36vh] min-w-0 flex-col border-0 border-solid border-line bg-sidebar md:max-h-none md:w-sidebar md:border-r">
       <nav
         aria-label="Project boards"
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto border-0 border-solid border-line px-3.5 py-4 max-md:border-b md:pt-9 [&>*]:shrink-0"
+        className="min-h-0 flex-1 overflow-y-auto border-0 border-solid border-line px-3.5 py-4 max-md:border-b md:py-9"
       >
         <h2 className="mx-2.5 mb-4.5 font-mono text-[12px] leading-[normal] font-bold tracking-[1.4px] text-muted uppercase">
           All boards ({boards.length})
@@ -54,11 +53,6 @@ export function BoardList({ open }: { open: Open }) {
                 + From brief
               </button>
             )}
-          </div>
-        )}
-        {!auth && (
-          <div className="mt-auto border-0 border-t border-solid border-line pt-3">
-            <ThemePicker />
           </div>
         )}
       </nav>

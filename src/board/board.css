@@ -105,10 +105,10 @@
   }
   @media (max-width: 960px) {
     header:has(.tools-secondary) {
-      @apply flex-wrap py-2;
+      @apply py-2;
     }
     header:has(.tools-secondary) .tools {
-      @apply flex-wrap justify-end;
+      @apply order-last basis-full flex-wrap justify-end;
     }
   }
 

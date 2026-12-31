@@ -58,8 +58,7 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     await expect(trigger).toContainText("Alex Morgan");
     await trigger.press("Enter");
     await expect(panel).toBeVisible();
-    await panel.getByLabel("Appearance").selectOption("dark");
-    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(33, 30, 27)");
+    await expect(panel.getByLabel("Appearance")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
     await expect(trigger).toBeFocused();
@@ -98,6 +97,12 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     await button(page, "Show navigation").click();
     await page.setViewportSize({ width: 320, height: 568 });
     await expect(button(page, "Board actions")).toBeInViewport({ ratio: 1 });
+    const theme = page.locator("header").getByRole("button", { name: /^Appearance:/ });
+    await expect(theme).toBeInViewport({ ratio: 1 });
+    await theme.click();
+    await button(page, "Dark").click();
+    await expect(theme).toHaveAccessibleName("Appearance: Dark");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(33, 30, 27)");
     await expect(
       page
         .locator("header")

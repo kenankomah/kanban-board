@@ -123,9 +123,10 @@ model Workspace {
   sprintProposals  SprintProposal[]
   boardSummaries   BoardSummary[]
   summarySchedules SummarySchedule[]
-  githubRepoLinks  GitHubRepoLink[]
-  githubTaskLinks  GitHubTaskLink[]
-  githubDiffJobs   GitHubDiffJob[]
+  githubRepoLinks         GitHubRepoLink[]
+  githubWebhookDeliveries GitHubWebhookDelivery[]
+  githubTaskLinks         GitHubTaskLink[]
+  githubDiffJobs          GitHubDiffJob[]
 }
 
 model Membership {
@@ -204,9 +205,10 @@ model Board {
   sprintProposals  SprintProposal[]
   boardSummaries   BoardSummary[]
   summarySchedule  SummarySchedule?
-  githubRepoLink   GitHubRepoLink?
-  githubTaskLinks  GitHubTaskLink[]
-  githubDiffJobs   GitHubDiffJob[]
+  githubRepoLink          GitHubRepoLink?
+  githubWebhookDeliveries GitHubWebhookDelivery[]
+  githubTaskLinks         GitHubTaskLink[]
+  githubDiffJobs          GitHubDiffJob[]
 
   @@index([workspaceId, position])
 }
@@ -522,17 +524,21 @@ model GitHubRepoLink {
 }
 
 model GitHubWebhookDelivery {
-  id             String    @id @default(cuid())
-  deliveryId     String    @unique
+  id             String     @id @default(cuid())
+  deliveryId     String     @unique
   eventName      String
   repositoryId   String?
   installationId String?
+  workspaceId    String?
+  workspace      Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   boardId        String?
+  board          Board?     @relation(fields: [boardId], references: [id], onDelete: SetNull)
   status         String
   resultSummary  Json
-  receivedAt     DateTime  @default(now())
+  receivedAt     DateTime   @default(now())
   processedAt    DateTime?
 
+  @@index([workspaceId, receivedAt])
   @@index([boardId, receivedAt])
   @@index([repositoryId, receivedAt])
 }

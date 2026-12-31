@@ -397,6 +397,7 @@ export class GitHubService {
           eventName,
           repositoryId,
           installationId: installationId ?? repoLink.installationId,
+          workspaceId: repoLink.workspaceId,
           boardId: repoLink.boardId,
           status: "processing",
           resultSummary: {},

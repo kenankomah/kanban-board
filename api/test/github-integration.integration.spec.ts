@@ -5,6 +5,7 @@ import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../src/app.module";
+import { parseApiPort } from "../src/common/port.util";
 import { createRawBodyJsonMiddleware } from "../src/common/raw-body.middleware";
 import { PrismaService } from "../src/prisma/prisma.service";
 
@@ -546,5 +547,33 @@ describe("Phase 9 — GitHub App Integration (PostgreSQL integration)", () => {
         /human/i.test(c.body) && /done/i.test(c.body),
       ),
     ).toBe(true);
+
+    // Bug 7 regression check: recorded deliveries store workspaceId FK cleanly
+    const deliveryRow = await prisma.gitHubWebhookDelivery.findUnique({
+      where: { deliveryId: prDeliveryId },
+    });
+    expect(deliveryRow?.workspaceId).toBe(workspaceId);
+    expect(deliveryRow?.boardId).toBe(boardId);
+  });
+
+  it("validates API_PORT range strictly (Bug 2) and blocks self-dependencies at PostgreSQL level (Bug 8)", async () => {
+    expect(parseApiPort(undefined)).toBe(4000);
+    expect(parseApiPort("4001")).toBe(4001);
+    expect(parseApiPort("65535")).toBe(65535);
+    expect(() => parseApiPort("0")).toThrow(/Invalid API_PORT/);
+    expect(() => parseApiPort("-1")).toThrow(/Invalid API_PORT/);
+    expect(() => parseApiPort("999999")).toThrow(/Invalid API_PORT/);
+    expect(() => parseApiPort("not-a-port")).toThrow(/Invalid API_PORT/);
+    expect(() => parseApiPort("3000.5")).toThrow(/Invalid API_PORT/);
+
+    await expect(
+      prisma.taskDependency.create({
+        data: {
+          boardId,
+          taskId,
+          dependsOnTaskId: taskId,
+        },
+      }),
+    ).rejects.toThrow(/TaskDependency_no_self_dependency_check|check constraint/i);
   });
 });

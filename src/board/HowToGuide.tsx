@@ -14,13 +14,12 @@ export const GUIDE_STEPS: GuideStep[] = [
   {
     number: 1,
     id: "step-1-access",
-    title: "Sign in, create a workspace, or use Local Mode",
+    title: "Sign in or create a workspace",
     summary:
-      "Start with an account on the collaborative server, or run offline in your browser with zero backend setup.",
+      "Start with an account on the collaborative server and organize your team in an isolated workspace.",
     actions: [
       "On the sign-in screen, choose Create account to register your own email, password, and optional workspace name.",
       "If you are testing the seeded local demo, sign in with alice@folio.local (workspace owner) or bob@folio.local using password demo-password-123.",
-      "When running without NEXT_PUBLIC_API_URL, Folio launches directly in Local Mode and saves boards privately in your browser.",
     ],
     tip: "Every new workspace starts isolated — members from other workspaces cannot see or guess your board IDs.",
   },
@@ -130,12 +129,11 @@ export const GUIDE_STEPS: GuideStep[] = [
   {
     number: 10,
     id: "step-10-backups",
-    title: "Export backups, import local boards, or reset the demo",
+    title: "Export JSON backups, import files, or reset the demo",
     summary:
       "Keep portable JSON snapshots of your boards or restore the local demo sandbox to its clean starting state.",
     actions: [
-      "Open Board actions → Backups to download a JSON backup or import an existing backup file as new copies.",
-      "If you previously used Folio in Local Mode, use Import saved browser boards inside Backups to copy those boards into your workspace non-destructively.",
+      "Open Board actions → Backups to download a JSON backup or import an existing JSON backup file as new copies.",
       "Demo owners signed into the isolated demo-local workspace can restore starter boards anytime via Workspace & access → Workspaces → Reset demo workspace.",
     ],
   },

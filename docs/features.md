@@ -34,7 +34,8 @@ This document provides a complete inventory of implemented features across **Fol
 - **Full-Stack PostgreSQL + NestJS API Mode (`NEXT_PUBLIC_API_URL`)**
   - Pluggable `BoardStore` adapter with optimistic UI updates, sequential per-board mutation dispatch, temporary-to-server ID reconciliation, and rollback/recovery banners (**Reload latest** / **Retry saving**).
   - Atomic optimistic-concurrency locking via `Board.revision` on `POST /tasks/:taskId/move` and write routes, returning `409 Conflict` with the latest board snapshot on stale revisions so concurrent edits never silently overwrite each other.
-  - Explicit, non-destructive **Import saved browser boards** workflow (`POST /boards/import`) with preview counts, optional JSON backup download, and idempotency keys (`ImportBatch`) so repeated imports never duplicate boards.
+  - Idempotent JSON backup export/import (`POST /boards/import`) with duplicate-column validation and idempotency keys (`ImportBatch`) so repeated imports never duplicate boards.
+  - Browser `localStorage` mode is strictly opt-in for dev/testing via `KANBAN_ALLOW_LOCAL_MODE=true` and hidden from end users in normal deployments.
 
 ---
 

@@ -20,5 +20,11 @@ export default defineConfig({
       "node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3187",
     url: baseURL,
     timeout: 120000,
+    env: {
+      ...process.env,
+      KANBAN_ALLOW_LOCAL_MODE: "true",
+      KANBAN_API_URL: "",
+      NEXT_PUBLIC_API_URL: "",
+    },
   },
 });

@@ -194,71 +194,6 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     await expect(page.locator(".card", { hasText: cardTitle })).toBeVisible();
   });
 
-  test("explicit localStorage import previews saved boards, avoids duplicates on repeat, and leaves localStorage untouched", async ({
-    page,
-  }) => {
-    const tag = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-    const localPayload = JSON.stringify({
-      version: 1,
-      boards: [
-        {
-          id: `local-b1-${tag}`,
-          name: `Legacy Browser Board ${tag}`,
-          columns: [
-            {
-              id: `local-c1-${tag}`,
-              name: "Todo",
-              tasks: [
-                {
-                  id: `local-t1-${tag}`,
-                  title: "Keep local data safe",
-                  description: "Migrated from localStorage",
-                  subtasks: [
-                    {
-                      id: `local-s1-${tag}`,
-                      title: "Preview first",
-                      isCompleted: true,
-                    },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    });
-
-    await page.addInitScript((raw) => {
-      localStorage.setItem("kanban.workspace.v1", raw);
-    }, localPayload);
-
-    await registerUser(page, {
-      name: "Import Tester",
-      email: `import-${tag}@e2e.local`,
-      password: "password-1234",
-    });
-
-    await button(page, "Backups").click();
-
-    await expect(page.getByText("Saved browser boards")).toBeVisible();
-    await expect(
-      page.getByText("Found 1 board(s), 1 column(s), and 1 task(s)"),
-    ).toBeVisible();
-
-    await button(page, "Import browser boards").click();
-    await expect(
-      page.getByText("Imported 1 board(s) to the server."),
-    ).toBeVisible();
-
-    await button(page, "Import browser boards").click();
-    await expect(page.getByText(/already imported earlier/i)).toBeVisible();
-
-    const stillLocal = await page.evaluate(() =>
-      localStorage.getItem("kanban.workspace.v1"),
-    );
-    expect(stillLocal).toBe(localPayload);
-  });
-
   test("Phase 3: refines a task with field-level accept/reject and creates a validated board from the CompanyLens Markdown brief", async ({
     page,
   }) => {
@@ -1019,7 +954,7 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     await expect(dialog.getByText("Step 1 of 10")).toBeVisible();
     await expect(
       dialog.getByRole("heading", {
-        name: /Sign in, create a workspace, or use Local Mode/i,
+        name: /Sign in or create a workspace/i,
       }),
     ).toBeVisible();
 

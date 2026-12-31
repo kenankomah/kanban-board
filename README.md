@@ -1,9 +1,8 @@
 # Folio — Full-Stack AI Kanban Platform
 
-A resilient, accessible **Next.js 16 + NestJS 11 + PostgreSQL (`pgvector`)** Kanban platform that operates seamlessly in two modes:
+A resilient, accessible **Next.js 16 + NestJS 11 + PostgreSQL (`pgvector`)** collaborative AI Kanban platform featuring multi-workspace RBAC, optimistic-concurrency persistence, real-time Socket.IO sync, AI task refinement & Markdown brief import, standalone stdio **MCP server** for coding agents, hybrid **pgvector + full-text RAG** project memory, progressive **WebMCP** browser tools, revisioned **AI Sprint Planner** with dashed preview cards & SQL-verified summaries, **GitHub App** raw-body HMAC webhooks with async PR diff summaries, and a **30-case evaluation suite** with operational guardrails.
 
-- **Local / Offline Mode** (zero backend required): browser `localStorage` persistence (`kanban.workspace.v1`), Web Locks conflict recovery, JSON backup/export, 1,000-task column pagination, full keyboard drag-and-drop, and mobile reflow.
-- **Full-Stack Collaborative AI Platform** (`NEXT_PUBLIC_API_URL`): multi-workspace RBAC, optimistic-concurrency persistence, real-time Socket.IO sync, AI task refinement & Markdown brief import, standalone stdio **MCP server** for coding agents, hybrid **pgvector + full-text RAG** project memory, progressive **WebMCP** browser tools, revisioned **AI Sprint Planner** with dashed preview cards & SQL-verified summaries, **GitHub App** raw-body HMAC webhooks with async PR diff summaries, and a **30-case evaluation suite** with operational guardrails.
+> **Dev & test harness:** A browser `localStorage` fallback (`WorkspaceStore`) is retained strictly for backend-free frontend development and UI/visual/accessibility tests, and is disabled unless explicitly enabled with `KANBAN_ALLOW_LOCAL_MODE=true`.
 
 ---
 
@@ -31,7 +30,7 @@ flowchart TD
 
 ## Capabilities Built Across Phases 1–10
 
-1. **Persistence & Optimistic Concurrency** (`api/src/boards/`, `api/src/tasks/`, `src/board/apiStorage.ts`): PostgreSQL + Prisma schema with persistent board-scoped task keys (`PL-1`), workflow categories (`backlog`, `todo`, `in_progress`, `review`, `done`, `custom`), atomic `Board.revision` locking (`409 Conflict` recovery), and non-destructive `localStorage` import preview.
+1. **Persistence & Optimistic Concurrency** (`api/src/boards/`, `api/src/tasks/`, `src/board/apiStorage.ts`): PostgreSQL + Prisma schema with persistent board-scoped task keys (`PL-1`), workflow categories (`backlog`, `todo`, `in_progress`, `review`, `done`, `custom`), atomic `Board.revision` locking (`409 Conflict` recovery), and idempotent JSON backup export/import.
 2. **Identity, Workspaces & RBAC** (`api/src/auth/`, `api/src/workspaces/`): `scrypt` password hashing, HTTP-only session cookies, centralized `AccessPolicyService` (`OWNER`/`EDITOR`/`VIEWER` with `404` cross-workspace isolation), expiring single-use invitations, and persisted `ActivityEvent` audit logs.
 3. **AI Task Refinement & Brief Import** (`api/src/ai/`, `shared/brief-validation.ts`): Zod-validated structured outputs, field-level diff accept/reject in `TaskDetails`, Markdown brief parsing with stable `sourceIds`, duplicate/cycle/unknown-dependency checks, and `AiRun` telemetry.
 4. **Standard Stdio MCP Server for Coding Agents** (`mcp/`): Official TypeScript MCP SDK (`stdio` transport, `stderr`-only logs) exposing 12 tools (`list_boards`, `get_board`, `get_task`, `get_task_dependencies`, `get_next_task`, `claim_task`, `add_comment`, `submit_for_review`, `create_task`, `update_task`, `move_task`, `search_project_knowledge`) backed by revocable scoped `AgentToken` credentials and a strict **human-controlled `DONE` boundary**.
@@ -48,16 +47,7 @@ flowchart TD
 
 Use **Node 22.13+** and **npm**.
 
-### Option A — Local / Offline Mode (No Database)
-
-```sh
-npm ci
-npm run dev
-```
-
-Open `http://localhost:3000`. Starter boards from `src/board/data.json` persist locally under `kanban.workspace.v1` with Web Locks conflict recovery and JSON import/export in **Board actions → Backups**.
-
-### Option B — Full-Stack Mode (PostgreSQL 16 + pgvector + NestJS API)
+### Option A — Full-Stack Mode (PostgreSQL 16 + pgvector + NestJS API)
 
 ```sh
 # 1. Start PostgreSQL 16 with pgvector (add `--profile queue` for optional Redis)
@@ -81,6 +71,14 @@ npm run dev:api
 ```
 
 Open `http://127.0.0.1:3000` and sign in with the seeded local demo owner (`alice@folio.local` / `demo-password-123`) or collaborator (`bob@folio.local` / `demo-password-123`). To reset the isolated demo sandbox back to starter boards, open **Workspace & access → Workspaces → Reset demo workspace** (or `POST /demo/reset`).
+
+### Option B — Dev / Test Local Mode (Opt-In, No Database)
+
+For backend-free frontend styling or running the local UI/accessibility/visual Playwright suite (`playwright.config.ts` sets this automatically):
+
+```sh
+KANBAN_ALLOW_LOCAL_MODE=true npm run dev
+```
 
 ### Option C — Connect a Coding Agent via Stdio MCP
 

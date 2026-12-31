@@ -12,8 +12,8 @@ A resilient, accessible **Next.js 16 + NestJS 11 + PostgreSQL (`pgvector`)** col
 flowchart TD
     User[Developer] --> UI["Folio UI (Next.js 16 / React 19)"]
     UI --> Store["BoardStore Adapter"]
-    Store -->|"Local mode (offline)"| Local["LocalWorkspaceStore (localStorage + Web Locks)"]
-    Store -->|"API mode (NEXT_PUBLIC_API_URL)"| API["NestJS 11 API (api/)"]
+    Store -->|"Dev/test only (KANBAN_ALLOW_LOCAL_MODE=true)"| Local["WorkspaceStore (localStorage + Web Locks)"]
+    Store -->|"Default API mode (KANBAN_API_URL / NEXT_PUBLIC_API_URL)"| API["NestJS 11 API (api/)"]
     Agent["Coding Agent (Cursor / Codex)"] --> MCP["Stdio MCP Server (mcp/)"]
     MCP -->|"Scoped AgentToken"| API
     BrowserAgent["Browser Assistant"] --> WebMCP["WebMCP Adapter (document.modelContext)"]
@@ -49,6 +49,8 @@ Use **Node 22.13+** and **npm**.
 
 ### Option A — Full-Stack Mode (PostgreSQL 16 + pgvector + NestJS API)
 
+#### First-time setup
+
 ```sh
 # 1. Start PostgreSQL 16 with pgvector (add `--profile queue` for optional Redis)
 npm run db:up
@@ -64,20 +66,33 @@ npm run api:generate
 npm run api:migrate
 npm run api:seed
 npm run api:build
-
-# 4. Run Postgres, NestJS API, and Next.js UI together in one terminal
-npm run dev:all
-# (Or run them separately: `npm run api:dev` in Terminal 1 and `npm run dev:api` in Terminal 2)
 ```
 
-Open `http://127.0.0.1:3000` and sign in with the seeded local demo owner (`alice@folio.local` / `demo-password-123`) or collaborator (`bob@folio.local` / `demo-password-123`). To reset the isolated demo sandbox back to starter boards, open **Workspace & access → Workspaces → Reset demo workspace** (or `POST /demo/reset`).
+#### Daily run (one command)
+
+Make sure Docker Desktop is running, then launch PostgreSQL, the NestJS API (`127.0.0.1:4000`), and the Next.js UI (`127.0.0.1:3000`) together in one terminal:
+
+```sh
+npm run dev:all
+```
+
+- Pass `npm run dev:all -- --no-db` if you are connecting to an external PostgreSQL instance instead of Docker Compose.
+- To run the servers in separate terminals instead, run `npm run api:dev` in Terminal 1 and `npm run dev:api` in Terminal 2.
+
+Open `http://127.0.0.1:3000` (a built-in 10-step walkthrough is available before signing in via **How to use Folio** or `http://127.0.0.1:3000/guide`). Sign in with the seeded demo owner (`alice@folio.local` / `demo-password-123`), collaborator (`bob@folio.local` / `demo-password-123`), or click **Create account**. To reset the isolated demo sandbox back to starter boards, open **Workspace & access → Workspaces → Reset demo workspace** (or `POST /demo/reset`).
 
 ### Option B — Dev / Test Local Mode (Opt-In, No Database)
 
-For backend-free frontend styling or running the local UI/accessibility/visual Playwright suite (`playwright.config.ts` sets this automatically):
+Browser `localStorage` mode is disabled by default so deployments never silently drop users out of the backend. For backend-free frontend styling or running the local UI/accessibility/visual Playwright suite (`playwright.config.ts` sets this automatically):
 
 ```sh
+# macOS / Linux / Git Bash
 KANBAN_ALLOW_LOCAL_MODE=true npm run dev
+```
+
+```powershell
+# Windows PowerShell
+$env:KANBAN_ALLOW_LOCAL_MODE="true"; npm run dev
 ```
 
 ### Option C — Connect a Coding Agent via Stdio MCP
@@ -116,7 +131,7 @@ npm run eval:ci
 # Optional explicit live-model run (spend-capped):
 # OPENAI_API_KEY=sk-... EVAL_MAX_SPEND_USD=1.00 npm run eval:live
 
-# Playwright E2E suites (local offline mode + full-stack API mode)
+# Playwright E2E suites (opt-in local dev/test mode + full-stack API mode)
 npx playwright install chromium firefox webkit
 npm run test:e2e -- --project=chromium
 npm run test:e2e:api
@@ -126,10 +141,12 @@ npm run test:e2e:api
 
 ## Documentation & Project Layout
 
-- `src/app/`, `src/board/` — Next.js 16 App Router UI, `BoardStore` adapters, keyboard DnD, WebMCP, Sprint Planner, Ask this board, and GitHub integration panels.
+- `src/app/`, `src/board/` — Next.js 16 App Router UI (`/` and `/guide`), `BoardStore` adapters, keyboard DnD, WebMCP, Sprint Planner, Ask this board, and GitHub integration panels.
 - `api/` — Standalone NestJS 11 API, Prisma schema & SQL migrations (`api/prisma/`), Socket.IO gateway, hybrid RAG, sprint planner, GitHub webhooks, and PostgreSQL integration tests (`api/test/`).
 - `mcp/` — Standalone TypeScript stdio MCP server for coding agents.
 - `shared/` — Shared Zod 4 contracts, brief/sprint graph validators, heading-aligned chunker, GitHub diff summarizer, and secret redaction utilities.
-- `evals/cases.json` & `scripts/run-evals.mjs` — 30-case labelled evaluation dataset and deterministic/live runner.
+- `scripts/` — Dev launchers (`dev-all.mjs`, `dev-api.mjs`) and the evaluation runner (`run-evals.mjs`).
+- `evals/cases.json` — 30-case labelled evaluation dataset for deterministic and live-model runs.
+- `docs/features.md` — Complete feature inventory across the frontend, API, AI, RAG, MCP, and GitHub workflows.
 - `docs/operations-and-deployment.md` — Production configuration, rate limits, quotas, health checks, PostgreSQL backup/restore, and security boundaries.
 - `docs/implementation-progress.md` — Chronological stage-by-stage engineering handoff log across Phases 0–10.

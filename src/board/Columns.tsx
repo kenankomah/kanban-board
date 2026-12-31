@@ -18,7 +18,10 @@ import {
   useMouseSensor,
   useTouchSensor,
 } from "@hello-pangea/dnd";
-import type { SprintProposalItemDto } from "../../shared/contracts";
+import {
+  deriveKeyPrefix,
+  type SprintProposalItemDto,
+} from "../../shared/contracts";
 import type { Task, Board } from "./model";
 import { useWorkspace, useWorkspaceActions } from "./WorkspaceProvider";
 import { type Open, taskElementId } from "./useBoardDialog";
@@ -148,12 +151,7 @@ export const Columns = memo(function Columns({
     }
   }, [pages, keyboardDrag]);
 
-  const prefix = board.name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0])
-    .join("")
-    .toUpperCase();
+  const prefix = board.keyPrefix ?? deriveKeyPrefix(board.name);
   const isFiltered = visibleTaskIds !== null;
   const previewCreatesByColumn = useMemo(() => {
     const map = new Map<string, SprintProposalItemDto[]>();

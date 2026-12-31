@@ -427,6 +427,14 @@ export class GitHubService {
         return { status: "processed", deliveryId, boardId: repoLink.boardId };
       }
 
+      // Include the board's current keyPrefix plus any distinct historical
+      // prefixes still present on non-archived tasks so deduplicated boards
+      // continue resolving legacy GitHub references cleanly.
+      const matchablePrefixes = await this.getBoardMatchablePrefixes(
+        repoLink.boardId,
+        repoLink.board.keyPrefix,
+      );
+
       if (eventName === "pull_request") {
         const action = String(params.payload.action ?? "");
         const pr = params.payload.pull_request as
@@ -453,7 +461,7 @@ export class GitHubService {
 
         const keys = extractTaskKeys(
           [pr.title, pr.head?.ref, pr.body],
-          repoLink.board.keyPrefix,
+          matchablePrefixes,
         );
         const tasks = await this.findTasksByKeys(repoLink.boardId, keys);
 
@@ -579,7 +587,7 @@ export class GitHubService {
           if (!commit.id) continue;
           const keys = extractTaskKeys(
             [commit.message, branch],
-            repoLink.board.keyPrefix,
+            matchablePrefixes,
           );
           if (keys.length === 0) continue;
           const tasks = await this.findTasksByKeys(repoLink.boardId, keys);
@@ -643,7 +651,7 @@ export class GitHubService {
           const prRefs = (check.pull_requests ?? []).map((p) => p.head?.ref);
           const keys = extractTaskKeys(
             [check.head_branch, check.output?.title, check.name, ...prRefs],
-            repoLink.board.keyPrefix,
+            matchablePrefixes,
           );
           const tasksByKey = await this.findTasksByKeys(repoLink.boardId, keys);
 
@@ -778,6 +786,28 @@ export class GitHubService {
         processedAt: new Date(),
       },
     });
+  }
+
+  private async getBoardMatchablePrefixes(
+    boardId: string,
+    currentKeyPrefix: string,
+  ): Promise<string[]> {
+    const prefixes = new Set<string>();
+    const normalizedCurrent = currentKeyPrefix.trim().toUpperCase();
+    if (normalizedCurrent) prefixes.add(normalizedCurrent);
+
+    const rows = await this.prisma.$queryRaw<Array<{ prefix: string | null }>>`
+      SELECT DISTINCT
+        UPPER(LEFT("taskKey", LENGTH("taskKey") - POSITION('-' IN REVERSE("taskKey")))) AS prefix
+      FROM "Task"
+      WHERE "boardId" = ${boardId}
+        AND "archivedAt" IS NULL
+        AND POSITION('-' IN "taskKey") > 1
+    `;
+    for (const row of rows) {
+      if (row.prefix) prefixes.add(row.prefix);
+    }
+    return Array.from(prefixes);
   }
 
   private async findTasksByKeys(

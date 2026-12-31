@@ -1,4 +1,32 @@
 import { z } from "zod";
+import {
+  BOARD_KEY_PREFIX_REGEX,
+  MAX_BOARD_KEY_PREFIX_LENGTH,
+} from "./board-prefix";
+
+export {
+  BOARD_KEY_PREFIX_REGEX,
+  MAX_BOARD_KEY_PREFIX_LENGTH,
+  deriveKeyPrefix,
+  extractPrefixFromTaskKey,
+  isValidKeyPrefix,
+  normalizeKeyPrefix,
+  resolveUniqueKeyPrefix,
+} from "./board-prefix";
+
+export const boardKeyPrefixSchema = z
+  .string()
+  .trim()
+  .min(1, "Board prefix is required.")
+  .max(
+    MAX_BOARD_KEY_PREFIX_LENGTH,
+    `Board prefix must be at most ${MAX_BOARD_KEY_PREFIX_LENGTH} characters.`,
+  )
+  .transform((value) => value.toUpperCase())
+  .refine(
+    (value) => BOARD_KEY_PREFIX_REGEX.test(value),
+    "Board prefix must contain only letters and numbers (A-Z, 0-9).",
+  );
 
 export const workflowCategorySchema = z.enum([
   "backlog",
@@ -222,6 +250,7 @@ export type ActivityListResponse = z.infer<typeof activityListResponseSchema>;
 export const createBoardInputSchema = z.object({
   workspaceId: z.string().min(1).optional(),
   name: trimmedNameSchema,
+  keyPrefix: boardKeyPrefixSchema.optional(),
   columns: z
     .array(
       z.object({
@@ -297,6 +326,7 @@ export type ToggleSubtaskInput = z.infer<typeof toggleSubtaskInputSchema>;
 
 export const importBoardPayloadSchema = z.object({
   name: trimmedNameSchema,
+  keyPrefix: boardKeyPrefixSchema.optional(),
   columns: z
     .array(
       z.object({
@@ -526,6 +556,7 @@ export const commitBriefBoardInputSchema = z.object({
   workspaceId: z.string().min(1).optional(),
   idempotencyKey: z.string().trim().min(1).max(128),
   boardName: trimmedNameSchema.max(120),
+  keyPrefix: boardKeyPrefixSchema.optional(),
   columns: z
     .array(
       z.object({

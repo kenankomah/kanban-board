@@ -1,3 +1,10 @@
+import {
+  deriveKeyPrefix,
+  isValidKeyPrefix,
+  MAX_BOARD_KEY_PREFIX_LENGTH,
+  normalizeKeyPrefix,
+  resolveUniqueKeyPrefix,
+} from "../../shared/contracts";
 import { columnKey, duplicateColumnIndex } from "./model";
 import { useDraftGuard } from "./Dialog";
 import type { Complete } from "./useBoardDialog";
@@ -9,7 +16,7 @@ import {
   type FormEvent,
 } from "react";
 import { type Board, type Task, type Subtask, type Column } from "./model";
-import { useWorkspaceActions } from "./WorkspaceProvider";
+import { useWorkspace, useWorkspaceActions } from "./WorkspaceProvider";
 
 type Row = { id: string; title: string };
 function Rows({
@@ -93,7 +100,9 @@ export function BoardForm({
   close: () => void;
 }) {
   const { dispatch } = useWorkspaceActions();
+  const { boards } = useWorkspace();
   const [name, setName] = useState(board?.name ?? "");
+  const [customPrefix, setCustomPrefix] = useState("");
   const [initialColumns] = useState<Row[]>(() => {
     const rows =
       board?.columns.map(({ id, name }) => ({ id, title: name })) ?? [];
@@ -101,8 +110,29 @@ export function BoardForm({
     return rows;
   });
   const [columns, setColumns] = useState(initialColumns);
+  const existingPrefixes = new Set(
+    boards
+      .filter((b) => b.id !== board?.id)
+      .map((b) => normalizeKeyPrefix(b.keyPrefix ?? deriveKeyPrefix(b.name))),
+  );
+  const normalizedCustomPrefix = customPrefix.trim()
+    ? normalizeKeyPrefix(customPrefix)
+    : "";
+  const suggestedPrefix =
+    !board && name.trim()
+      ? resolveUniqueKeyPrefix(deriveKeyPrefix(name), existingPrefixes)
+      : "";
+  let prefixError = "";
+  if (!board && normalizedCustomPrefix) {
+    if (!isValidKeyPrefix(normalizedCustomPrefix)) {
+      prefixError = `Use 1–${MAX_BOARD_KEY_PREFIX_LENGTH} letters or numbers (A–Z, 0–9).`;
+    } else if (existingPrefixes.has(normalizedCustomPrefix)) {
+      prefixError = `Prefix "${normalizedCustomPrefix}" is already used in this workspace.`;
+    }
+  }
   useDraftGuard(
     name !== (board?.name ?? "") ||
+      (!board && customPrefix !== "") ||
       columns.length !== initialColumns.length ||
       columns.some(
         (row, i) =>
@@ -128,7 +158,7 @@ export function BoardForm({
       .reduce((sum, c) => sum + c.tasks.length, 0) ?? 0;
   function save(e: FormEvent) {
     e.preventDefault();
-    if (duplicate !== -1) return;
+    if (duplicate !== -1 || prefixError) return;
     if (removed && !confirm) {
       setConfirm(true);
       return;
@@ -138,6 +168,9 @@ export function BoardForm({
       board: {
         id: board?.id ?? crypto.randomUUID(),
         name: name.trim(),
+        ...(!board && normalizedCustomPrefix
+          ? { keyPrefix: normalizedCustomPrefix }
+          : {}),
         columns: columns.map(({ id, title }) => ({ id, name: title.trim() })),
       },
     });
@@ -164,6 +197,10 @@ export function BoardForm({
         <button className="danger">Delete tasks and save</button>
       </form>
     );
+  const activePrefixPreview = normalizedCustomPrefix || suggestedPrefix;
+  const currentBoardPrefix = board
+    ? (board.keyPrefix ?? deriveKeyPrefix(board.name))
+    : "";
   return (
     <form onSubmit={save}>
       <label>
@@ -176,6 +213,37 @@ export function BoardForm({
           placeholder="e.g. Web design"
         />
       </label>
+      {!board ? (
+        <label>
+          Task key prefix (optional)
+          <input
+            maxLength={MAX_BOARD_KEY_PREFIX_LENGTH}
+            aria-invalid={prefixError ? true : undefined}
+            aria-describedby={prefixError ? "prefix-error" : "prefix-hint"}
+            value={customPrefix}
+            onChange={(e) => setCustomPrefix(e.target.value.toUpperCase())}
+            placeholder={suggestedPrefix || "e.g. PL"}
+          />
+          {prefixError ? (
+            <p id="prefix-error" className="text-field-error" role="alert">
+              {prefixError}
+            </p>
+          ) : (
+            <small id="prefix-hint" className="block text-[0.8rem] text-muted">
+              {activePrefixPreview
+                ? normalizedCustomPrefix
+                  ? `Tasks will be keyed as ${normalizedCustomPrefix}-1, ${normalizedCustomPrefix}-2, …`
+                  : `Leave blank to auto-assign ${suggestedPrefix} (tasks: ${suggestedPrefix}-1, …)`
+                : "Unique per workspace (letters and numbers, max 12 chars)."}
+            </small>
+          )}
+        </label>
+      ) : (
+        <p className="m-0 text-[0.82rem] text-muted">
+          Task key prefix: <code>{currentBoardPrefix}</code> — existing task
+          keys are preserved when renaming this board.
+        </p>
+      )}
       <Rows
         label="Column"
         focusId={addColumn ? initialColumns.at(-1)?.id : editColumnId}
@@ -189,7 +257,11 @@ export function BoardForm({
         }
         remove={(id) => setColumns(columns.filter((c) => c.id !== id))}
       />
-      <button className="primary" ref={saveButton} disabled={duplicate !== -1}>
+      <button
+        className="primary"
+        ref={saveButton}
+        disabled={duplicate !== -1 || Boolean(prefixError)}
+      >
         {board ? "Save changes" : "Create board"}
       </button>
     </form>

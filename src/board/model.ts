@@ -1,6 +1,10 @@
 import { z } from "zod";
 import {
   actorTypeSchema,
+  deriveKeyPrefix,
+  isValidKeyPrefix,
+  normalizeKeyPrefix,
+  resolveUniqueKeyPrefix,
   taskPrioritySchema,
   workflowCategorySchema,
 } from "../../shared/contracts";
@@ -87,6 +91,7 @@ export function duplicateColumnIndex(names: string[]) {
 }
 
 export type BoardDraft = Pick<Board, "id" | "name"> & {
+  keyPrefix?: string;
   columns: Pick<Column, "id" | "name">[];
 };
 
@@ -132,16 +137,32 @@ export function locate(board: Board, id: string) {
 export function saveBoardPreserveMeta(
   previous: Board | undefined,
   draft: BoardDraft,
+  existingBoards: readonly Board[] = [],
 ): Board {
   const columnsById = new Map(previous?.columns.map((c) => [c.id, c]));
+  const { keyPrefix: draftKeyPrefix, ...restDraft } = draft;
+  let resolvedKeyPrefix: string | undefined;
+  if (previous) {
+    // Preserve existing prefix (and therefore existing task keys) when renaming a board.
+    resolvedKeyPrefix = previous.keyPrefix;
+  } else {
+    const usedPrefixes = existingBoards.map(
+      (b) => b.keyPrefix ?? deriveKeyPrefix(b.name),
+    );
+    const basePrefix =
+      draftKeyPrefix && isValidKeyPrefix(draftKeyPrefix)
+        ? normalizeKeyPrefix(draftKeyPrefix)
+        : deriveKeyPrefix(draft.name);
+    resolvedKeyPrefix = resolveUniqueKeyPrefix(basePrefix, usedPrefixes);
+  }
   return {
     ...(previous?.revision !== undefined
       ? { revision: previous.revision }
       : {}),
-    ...(previous?.keyPrefix !== undefined
-      ? { keyPrefix: previous.keyPrefix }
+    ...(resolvedKeyPrefix !== undefined
+      ? { keyPrefix: resolvedKeyPrefix }
       : {}),
-    ...draft,
+    ...restDraft,
     columns: draft.columns.map((c) => {
       const existing = columnsById.get(c.id);
       return {
@@ -157,7 +178,7 @@ export function saveBoardPreserveMeta(
 
 function saveBoard(state: Workspace, draft: BoardDraft): Workspace {
   const previous = state.boards.find((b) => b.id === draft.id);
-  const board = saveBoardPreserveMeta(previous, draft);
+  const board = saveBoardPreserveMeta(previous, draft, state.boards);
   return {
     activeId: board.id,
     boards: previous

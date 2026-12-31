@@ -5,10 +5,15 @@ import {
   MAX_BRIEF_MARKDOWN_CHARS,
   validateBriefDraft,
 } from "../../shared/brief-validation";
-import type {
-  BriefProposalResponse,
-  DraftTaskProposal,
-  WorkflowCategory,
+import {
+  deriveKeyPrefix,
+  isValidKeyPrefix,
+  MAX_BOARD_KEY_PREFIX_LENGTH,
+  normalizeKeyPrefix,
+  resolveUniqueKeyPrefix,
+  type BriefProposalResponse,
+  type DraftTaskProposal,
+  type WorkflowCategory,
 } from "../../shared/contracts";
 import { useWorkspace, useWorkspaceActions } from "./WorkspaceProvider";
 
@@ -28,7 +33,7 @@ export function BriefImportPanel({
   close: () => void;
 }) {
   const store = useWorkspaceActions();
-  const { auth } = useWorkspace();
+  const { auth, boards } = useWorkspace();
 
   const [markdown, setMarkdown] = useState("");
   const [boardNameOverride, setBoardNameOverride] = useState("");
@@ -39,8 +44,33 @@ export function BriefImportPanel({
 
   const [proposal, setProposal] = useState<BriefProposalResponse | null>(null);
   const [draftBoardName, setDraftBoardName] = useState("");
+  const [draftCustomPrefix, setDraftCustomPrefix] = useState("");
   const [draftTasks, setDraftTasks] = useState<DraftTaskProposal[]>([]);
   const [idempotencyKey, setIdempotencyKey] = useState("");
+
+  const existingPrefixes = useMemo(
+    () =>
+      new Set(
+        boards.map((b) =>
+          normalizeKeyPrefix(b.keyPrefix ?? deriveKeyPrefix(b.name)),
+        ),
+      ),
+    [boards],
+  );
+  const normalizedDraftPrefix = draftCustomPrefix.trim()
+    ? normalizeKeyPrefix(draftCustomPrefix)
+    : "";
+  const suggestedDraftPrefix = draftBoardName.trim()
+    ? resolveUniqueKeyPrefix(deriveKeyPrefix(draftBoardName), existingPrefixes)
+    : "";
+  let draftPrefixError = "";
+  if (normalizedDraftPrefix) {
+    if (!isValidKeyPrefix(normalizedDraftPrefix)) {
+      draftPrefixError = `Use 1–${MAX_BOARD_KEY_PREFIX_LENGTH} letters or numbers (A–Z, 0–9).`;
+    } else if (existingPrefixes.has(normalizedDraftPrefix)) {
+      draftPrefixError = `Prefix "${normalizedDraftPrefix}" is already used in this workspace.`;
+    }
+  }
 
   const liveValidation = useMemo(() => {
     if (!proposal) return null;
@@ -102,6 +132,7 @@ export function BriefImportPanel({
       });
       setProposal(result);
       setDraftBoardName(result.boardName);
+      setDraftCustomPrefix("");
       setDraftTasks(result.tasks);
       setIdempotencyKey(
         typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -150,7 +181,7 @@ export function BriefImportPanel({
   }
 
   async function commitBoard() {
-    if (!store.apiClient || !proposal || !liveValidation?.valid) return;
+    if (!store.apiClient || !proposal || !liveValidation?.valid || draftPrefixError) return;
     if (draftTasks.length === 0) {
       setError("Keep at least one draft card to create a board.");
       return;
@@ -162,6 +193,7 @@ export function BriefImportPanel({
         workspaceId: auth?.activeWorkspaceId ?? undefined,
         idempotencyKey,
         boardName: draftBoardName.trim() || proposal.boardName,
+        ...(normalizedDraftPrefix ? { keyPrefix: normalizedDraftPrefix } : {}),
         columns: proposal.columns,
         sections: proposal.sections,
         tasks: draftTasks,
@@ -261,6 +293,34 @@ export function BriefImportPanel({
           value={draftBoardName}
           onChange={(e) => setDraftBoardName(e.target.value)}
         />
+      </label>
+
+      <label>
+        Task key prefix (optional)
+        <input
+          type="text"
+          maxLength={MAX_BOARD_KEY_PREFIX_LENGTH}
+          aria-invalid={draftPrefixError ? true : undefined}
+          aria-describedby={
+            draftPrefixError ? "brief-prefix-error" : "brief-prefix-hint"
+          }
+          value={draftCustomPrefix}
+          onChange={(e) => setDraftCustomPrefix(e.target.value.toUpperCase())}
+          placeholder={suggestedDraftPrefix || "e.g. CL"}
+        />
+        {draftPrefixError ? (
+          <p id="brief-prefix-error" className="text-field-error" role="alert">
+            {draftPrefixError}
+          </p>
+        ) : (
+          <small id="brief-prefix-hint" className="block text-[0.8rem] text-muted">
+            {normalizedDraftPrefix
+              ? `Tasks will be keyed as ${normalizedDraftPrefix}-1, ${normalizedDraftPrefix}-2, …`
+              : suggestedDraftPrefix
+                ? `Leave blank to auto-assign ${suggestedDraftPrefix} (tasks: ${suggestedDraftPrefix}-1, …)`
+                : "Unique per workspace (letters and numbers, max 12 chars)."}
+          </small>
+        )}
       </label>
 
       {liveCoverage && (
@@ -480,7 +540,8 @@ export function BriefImportPanel({
             committing ||
             draftTasks.length === 0 ||
             !liveValidation?.valid ||
-            !draftBoardName.trim()
+            !draftBoardName.trim() ||
+            Boolean(draftPrefixError)
           }
           onClick={() => void commitBoard()}
         >

@@ -40,24 +40,40 @@ function escapeRegex(value: string): string {
 }
 
 /**
- * Extracts explicit board-scoped task keys (e.g. PL-1, CL-42) from PR titles,
+ * Extracts explicit board-scoped task keys (e.g. PL-1, PL2-4, CL-42) from PR titles,
  * branch names, PR bodies, commit messages, or check titles.
+ * Accepts either a single prefix or multiple prefixes (e.g. current + historical prefixes).
  */
 export function extractTaskKeys(
   texts: Array<string | null | undefined>,
-  keyPrefix: string,
+  keyPrefix: string | readonly string[],
 ): string[] {
-  const prefix = keyPrefix.trim().toUpperCase();
-  if (!prefix) return [];
-  const pattern = new RegExp(`(?<![A-Z0-9])${escapeRegex(prefix)}-(\\d+)\\b`, "gi");
+  const rawPrefixes = Array.isArray(keyPrefix) ? keyPrefix : [keyPrefix];
+  const prefixes = Array.from(
+    new Set(
+      rawPrefixes
+        .map((p) => p.trim().toUpperCase())
+        .filter((p) => p.length > 0),
+    ),
+  );
+  if (prefixes.length === 0) return [];
+
+  prefixes.sort((a, b) => b.length - a.length);
+
   const found = new Set<string>();
   for (const text of texts) {
     if (!text) continue;
-    let match: RegExpExecArray | null;
-    while ((match = pattern.exec(text)) !== null) {
-      const num = Number.parseInt(match[1], 10);
-      if (Number.isFinite(num) && num > 0) {
-        found.add(`${prefix}-${num}`);
+    for (const prefix of prefixes) {
+      const pattern = new RegExp(
+        `(?<![A-Z0-9])${escapeRegex(prefix)}-(\\d+)\\b`,
+        "gi",
+      );
+      let match: RegExpExecArray | null;
+      while ((match = pattern.exec(text)) !== null) {
+        const num = Number.parseInt(match[1], 10);
+        if (Number.isFinite(num) && num > 0) {
+          found.add(`${prefix}-${num}`);
+        }
       }
     }
   }

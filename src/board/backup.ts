@@ -1,4 +1,10 @@
 import {
+  deriveKeyPrefix,
+  isValidKeyPrefix,
+  MAX_BOARD_KEY_PREFIX_LENGTH,
+  normalizeKeyPrefix,
+} from "../../shared/contracts";
+import {
   duplicateColumnIndex,
   workspaceSchema,
   type Workspace,
@@ -48,7 +54,13 @@ export function downloadCopy(workspace: Workspace) {
 // Import into new boards so references in the existing workspace stay intact.
 export function appendCopies(current: Workspace, boards: Board[]): Workspace {
   const names = new Set(current.boards.map((b) => b.name));
+  const usedPrefixes = new Set(
+    current.boards.map((b) =>
+      normalizeKeyPrefix(b.keyPrefix ?? deriveKeyPrefix(b.name)),
+    ),
+  );
   const nextCopy = new Map<string, number>();
+  const nextPrefixSuffix = new Map<string, number>();
   const copies = boards.map((board) => {
     let name = board.name;
     if (names.has(name)) {
@@ -59,9 +71,35 @@ export function appendCopies(current: Workspace, boards: Board[]): Workspace {
       nextCopy.set(board.name, n);
     }
     names.add(name);
+
+    const basePrefix =
+      board.keyPrefix && isValidKeyPrefix(board.keyPrefix)
+        ? normalizeKeyPrefix(board.keyPrefix)
+        : deriveKeyPrefix(name);
+    let keyPrefix = basePrefix;
+    if (usedPrefixes.has(keyPrefix)) {
+      let suffix = nextPrefixSuffix.get(basePrefix) ?? 2;
+      while (true) {
+        const suffixText = String(suffix);
+        const maxBaseLen = Math.max(
+          1,
+          MAX_BOARD_KEY_PREFIX_LENGTH - suffixText.length,
+        );
+        const candidate = `${basePrefix.slice(0, maxBaseLen)}${suffixText}`;
+        suffix += 1;
+        if (!usedPrefixes.has(candidate)) {
+          keyPrefix = candidate;
+          nextPrefixSuffix.set(basePrefix, suffix);
+          break;
+        }
+      }
+    }
+    usedPrefixes.add(keyPrefix);
+
     return {
       id: crypto.randomUUID(),
       name,
+      keyPrefix,
       columns: board.columns.map((column) => ({
         ...column,
         id: crypto.randomUUID(),

@@ -1,17 +1,39 @@
 import { ConflictException, NotFoundException } from "@nestjs/common";
 import {
   ActorType as PrismaActorType,
-  type Prisma,
+  Prisma,
   type PrismaClient,
   TaskPriority as PrismaTaskPriority,
   WorkflowCategory as PrismaWorkflowCategory,
 } from "@prisma/client";
-import type {
-  ActorTypeDto,
-  BoardDto,
-  TaskPriorityDto,
-  WorkflowCategory,
+import {
+  deriveKeyPrefix,
+  normalizeKeyPrefix,
+  resolveUniqueKeyPrefix,
+  type ActorTypeDto,
+  type BoardDto,
+  type TaskPriorityDto,
+  type WorkflowCategory,
 } from "../../../shared/contracts";
+
+export { deriveKeyPrefix, normalizeKeyPrefix, resolveUniqueKeyPrefix };
+
+export function isBoardKeyPrefixUniqueError(error: unknown): boolean {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== "P2002"
+  ) {
+    return false;
+  }
+  const target = error.meta?.target;
+  if (Array.isArray(target)) {
+    return target.includes("workspaceId") && target.includes("keyPrefix");
+  }
+  if (typeof target === "string") {
+    return target.includes("keyPrefix");
+  }
+  return false;
+}
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -118,23 +140,6 @@ export function fromPrismaActorType(
     default:
       return "user";
   }
-}
-
-export function deriveKeyPrefix(boardName: string): string {
-  const letters = boardName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 3)
-    .map((word) => word.replace(/[^a-zA-Z0-9]/g, "")[0])
-    .filter(Boolean)
-    .join("")
-    .toUpperCase();
-  if (letters.length >= 2) return letters;
-  const fallback = boardName
-    .replace(/[^a-zA-Z0-9]/g, "")
-    .slice(0, 3)
-    .toUpperCase();
-  return fallback || "KAN";
 }
 
 export function serializeBoard(board: BoardWithRelations): BoardDto {

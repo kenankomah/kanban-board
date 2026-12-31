@@ -1,6 +1,7 @@
 import {
   BadGatewayException,
   BadRequestException,
+  ConflictException,
   GatewayTimeoutException,
   HttpException,
   HttpStatus,
@@ -44,7 +45,10 @@ import {
 import {
   boardInclude,
   deriveKeyPrefix,
+  isBoardKeyPrefixUniqueError,
   loadBoardOrThrow,
+  normalizeKeyPrefix,
+  resolveUniqueKeyPrefix,
   serializeBoard,
   toPrismaCategory,
 } from "../boards/board-mapper";
@@ -530,186 +534,247 @@ export class AiService {
       });
     }
 
-    const committed = await this.prisma.$transaction(async (tx) => {
-      const existingBatch = await tx.importBatch.findUnique({
-        where: {
-          workspaceId_idempotencyKey: {
-            workspaceId,
-            idempotencyKey: input.idempotencyKey,
-          },
-        },
-      });
+    const requestedPrefix = input.keyPrefix
+      ? normalizeKeyPrefix(input.keyPrefix)
+      : undefined;
+    const maxAttempts = requestedPrefix ? 1 : 5;
 
-      if (existingBatch && existingBatch.createdBoardIds.length > 0) {
-        const boardId = existingBatch.createdBoardIds[0];
-        const board = await loadBoardOrThrow(tx, workspaceId, boardId);
-        const createdTaskCount = board.columns.reduce(
-          (sum, col) => sum + col.tasks.length,
-          0,
-        );
-        const dependencyCount = await tx.taskDependency.count({
-          where: { boardId },
-        });
-        return {
-          duplicate: true,
-          board,
-          createdTaskCount,
-          dependencyCount,
-          activityEvent: undefined,
-        };
-      }
-
-      const existingBoards = await tx.board.findMany({
-        where: { workspaceId },
-        select: { name: true, position: true },
-      });
-      const existingNames = new Set(existingBoards.map((b) => b.name));
-      const baseName = input.boardName.trim();
-      let name = baseName;
-      if (existingNames.has(name)) {
-        let copyNum = 1;
-        do {
-          name = `${baseName} (copy ${copyNum++})`;
-        } while (existingNames.has(name));
-      }
-      const nextPosition =
-        existingBoards.reduce((max, b) => Math.max(max, b.position), -1) + 1;
-      const keyPrefix = deriveKeyPrefix(name);
-
-      const createdBoard = await tx.board.create({
-        data: {
-          workspaceId,
-          name,
-          keyPrefix,
-          position: nextPosition,
-          revision: 1,
-          nextTaskNumber: 1,
-        },
-      });
-
-      const columnByCategory = new Map<WorkflowCategory, string>();
-      let firstColumnId = "";
-      for (let idx = 0; idx < input.columns.length; idx++) {
-        const col = input.columns[idx];
-        const createdCol = await tx.column.create({
-          data: {
-            boardId: createdBoard.id,
-            name: col.name.trim(),
-            normalizedName: normalizeColumnKey(col.name),
-            category: toPrismaCategory(col.category),
-            position: idx,
-          },
-        });
-        if (!firstColumnId) firstColumnId = createdCol.id;
-        if (!columnByCategory.has(col.category)) {
-          columnByCategory.set(col.category, createdCol.id);
+    let committed:
+      | {
+          duplicate: boolean;
+          board: ReturnType<typeof serializeBoard>;
+          createdTaskCount: number;
+          dependencyCount: number;
+          activityEvent:
+            | Awaited<ReturnType<ActivityService["record"]>>
+            | undefined;
         }
-      }
+      | undefined;
 
-      const taskByDraftId = new Map(input.tasks.map((t) => [t.draftId, t]));
-      const orderedDrafts = validation.topologicalOrder
-        .map((id) => taskByDraftId.get(id))
-        .filter((t): t is NonNullable<typeof t> => Boolean(t));
-
-      const nextPosByColumn = new Map<string, number>();
-      const draftToDbId = new Map<string, string>();
-      let taskCounter = 1;
-
-      for (const draft of orderedDrafts) {
-        const columnId =
-          columnByCategory.get(draft.columnCategory) ?? firstColumnId;
-        const pos = nextPosByColumn.get(columnId) ?? 0;
-        nextPosByColumn.set(columnId, pos + 1);
-        const taskKey = `${keyPrefix}-${taskCounter++}`;
-
-        const createdTask = await tx.task.create({
-          data: {
-            boardId: createdBoard.id,
-            columnId,
-            taskKey,
-            title: draft.title.trim(),
-            description: draft.description ?? "",
-            acceptanceCriteria: draft.acceptanceCriteria.map((c) => c.trim()),
-            position: pos,
-            subtasks: {
-              create: draft.subtasks.map((sub, sIdx) => ({
-                title: sub.title.trim(),
-                isCompleted: false,
-                position: sIdx,
-              })),
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        committed = await this.prisma.$transaction(async (tx) => {
+          const existingBatch = await tx.importBatch.findUnique({
+            where: {
+              workspaceId_idempotencyKey: {
+                workspaceId,
+                idempotencyKey: input.idempotencyKey,
+              },
             },
-          },
-          select: { id: true },
-        });
-        draftToDbId.set(draft.draftId, createdTask.id);
-      }
+          });
 
-      const dependencyRows: Array<{
-        boardId: string;
-        taskId: string;
-        dependsOnTaskId: string;
-      }> = [];
-      for (const draft of orderedDrafts) {
-        const taskId = draftToDbId.get(draft.draftId);
-        if (!taskId) continue;
-        const uniqueDeps = Array.from(new Set(draft.dependsOn));
-        for (const depDraftId of uniqueDeps) {
-          const dependsOnTaskId = draftToDbId.get(depDraftId);
-          if (dependsOnTaskId && dependsOnTaskId !== taskId) {
-            dependencyRows.push({
-              boardId: createdBoard.id,
-              taskId,
-              dependsOnTaskId,
+          if (existingBatch && existingBatch.createdBoardIds.length > 0) {
+            const boardId = existingBatch.createdBoardIds[0];
+            const board = await loadBoardOrThrow(tx, workspaceId, boardId);
+            const createdTaskCount = board.columns.reduce(
+              (sum, col) => sum + col.tasks.length,
+              0,
+            );
+            const dependencyCount = await tx.taskDependency.count({
+              where: { boardId },
             });
+            return {
+              duplicate: true,
+              board,
+              createdTaskCount,
+              dependencyCount,
+              activityEvent: undefined,
+            };
+          }
+
+          const existingBoards = await tx.board.findMany({
+            where: { workspaceId },
+            select: { name: true, keyPrefix: true, position: true },
+          });
+          const existingNames = new Set(existingBoards.map((b) => b.name));
+          const existingPrefixes = new Set(
+            existingBoards.map((b) => normalizeKeyPrefix(b.keyPrefix)),
+          );
+          const baseName = input.boardName.trim();
+          let name = baseName;
+          if (existingNames.has(name)) {
+            let copyNum = 1;
+            do {
+              name = `${baseName} (copy ${copyNum++})`;
+            } while (existingNames.has(name));
+          }
+          const nextPosition =
+            existingBoards.reduce((max, b) => Math.max(max, b.position), -1) +
+            1;
+
+          let keyPrefix: string;
+          if (requestedPrefix) {
+            if (existingPrefixes.has(requestedPrefix)) {
+              throw new ConflictException(
+                `Board prefix "${requestedPrefix}" is already in use in this workspace. Choose another prefix or leave it blank to auto-assign.`,
+              );
+            }
+            keyPrefix = requestedPrefix;
+          } else {
+            keyPrefix = resolveUniqueKeyPrefix(
+              deriveKeyPrefix(name),
+              existingPrefixes,
+            );
+          }
+
+          const createdBoard = await tx.board.create({
+            data: {
+              workspaceId,
+              name,
+              keyPrefix,
+              position: nextPosition,
+              revision: 1,
+              nextTaskNumber: 1,
+            },
+          });
+
+          const columnByCategory = new Map<WorkflowCategory, string>();
+          let firstColumnId = "";
+          for (let idx = 0; idx < input.columns.length; idx++) {
+            const col = input.columns[idx];
+            const createdCol = await tx.column.create({
+              data: {
+                boardId: createdBoard.id,
+                name: col.name.trim(),
+                normalizedName: normalizeColumnKey(col.name),
+                category: toPrismaCategory(col.category),
+                position: idx,
+              },
+            });
+            if (!firstColumnId) firstColumnId = createdCol.id;
+            if (!columnByCategory.has(col.category)) {
+              columnByCategory.set(col.category, createdCol.id);
+            }
+          }
+
+          const taskByDraftId = new Map(input.tasks.map((t) => [t.draftId, t]));
+          const orderedDrafts = validation.topologicalOrder
+            .map((id) => taskByDraftId.get(id))
+            .filter((t): t is NonNullable<typeof t> => Boolean(t));
+
+          const nextPosByColumn = new Map<string, number>();
+          const draftToDbId = new Map<string, string>();
+          let taskCounter = 1;
+
+          for (const draft of orderedDrafts) {
+            const columnId =
+              columnByCategory.get(draft.columnCategory) ?? firstColumnId;
+            const pos = nextPosByColumn.get(columnId) ?? 0;
+            nextPosByColumn.set(columnId, pos + 1);
+            const taskKey = `${keyPrefix}-${taskCounter++}`;
+
+            const createdTask = await tx.task.create({
+              data: {
+                boardId: createdBoard.id,
+                columnId,
+                taskKey,
+                title: draft.title.trim(),
+                description: draft.description ?? "",
+                acceptanceCriteria: draft.acceptanceCriteria.map((c) =>
+                  c.trim(),
+                ),
+                position: pos,
+                subtasks: {
+                  create: draft.subtasks.map((sub, sIdx) => ({
+                    title: sub.title.trim(),
+                    isCompleted: false,
+                    position: sIdx,
+                  })),
+                },
+              },
+              select: { id: true },
+            });
+            draftToDbId.set(draft.draftId, createdTask.id);
+          }
+
+          const dependencyRows: Array<{
+            boardId: string;
+            taskId: string;
+            dependsOnTaskId: string;
+          }> = [];
+          for (const draft of orderedDrafts) {
+            const taskId = draftToDbId.get(draft.draftId);
+            if (!taskId) continue;
+            const uniqueDeps = Array.from(new Set(draft.dependsOn));
+            for (const depDraftId of uniqueDeps) {
+              const dependsOnTaskId = draftToDbId.get(depDraftId);
+              if (dependsOnTaskId && dependsOnTaskId !== taskId) {
+                dependencyRows.push({
+                  boardId: createdBoard.id,
+                  taskId,
+                  dependsOnTaskId,
+                });
+              }
+            }
+          }
+
+          if (dependencyRows.length > 0) {
+            await tx.taskDependency.createMany({ data: dependencyRows });
+          }
+
+          await tx.board.update({
+            where: { id: createdBoard.id },
+            data: { nextTaskNumber: taskCounter },
+          });
+
+          await tx.importBatch.create({
+            data: {
+              workspaceId,
+              idempotencyKey: input.idempotencyKey,
+              createdBoardIds: [createdBoard.id],
+            },
+          });
+
+          const activityEvent = await this.activity.record(tx, {
+            workspaceId,
+            boardId: createdBoard.id,
+            actor,
+            entityType: "board",
+            entityId: createdBoard.id,
+            action: "board.created_from_brief",
+            changes: {
+              name,
+              keyPrefix,
+              taskCount: orderedDrafts.length,
+              dependencyCount: dependencyRows.length,
+              sectionCount: input.sections.length,
+            },
+          });
+
+          const fullBoard = await tx.board.findUniqueOrThrow({
+            where: { id: createdBoard.id },
+            include: boardInclude,
+          });
+
+          return {
+            duplicate: false,
+            board: serializeBoard(fullBoard),
+            createdTaskCount: orderedDrafts.length,
+            dependencyCount: dependencyRows.length,
+            activityEvent,
+          };
+        });
+        break;
+      } catch (error) {
+        if (isBoardKeyPrefixUniqueError(error)) {
+          if (requestedPrefix) {
+            throw new ConflictException(
+              `Board prefix "${requestedPrefix}" is already in use in this workspace. Choose another prefix or leave it blank to auto-assign.`,
+            );
+          }
+          if (attempt < maxAttempts) {
+            continue;
           }
         }
+        throw error;
       }
+    }
 
-      if (dependencyRows.length > 0) {
-        await tx.taskDependency.createMany({ data: dependencyRows });
-      }
-
-      await tx.board.update({
-        where: { id: createdBoard.id },
-        data: { nextTaskNumber: taskCounter },
-      });
-
-      await tx.importBatch.create({
-        data: {
-          workspaceId,
-          idempotencyKey: input.idempotencyKey,
-          createdBoardIds: [createdBoard.id],
-        },
-      });
-
-      const activityEvent = await this.activity.record(tx, {
-        workspaceId,
-        boardId: createdBoard.id,
-        actor,
-        entityType: "board",
-        entityId: createdBoard.id,
-        action: "board.created_from_brief",
-        changes: {
-          name,
-          taskCount: orderedDrafts.length,
-          dependencyCount: dependencyRows.length,
-          sectionCount: input.sections.length,
-        },
-      });
-
-      const fullBoard = await tx.board.findUniqueOrThrow({
-        where: { id: createdBoard.id },
-        include: boardInclude,
-      });
-
-      return {
-        duplicate: false,
-        board: serializeBoard(fullBoard),
-        createdTaskCount: orderedDrafts.length,
-        dependencyCount: dependencyRows.length,
-        activityEvent,
-      };
-    });
+    if (!committed) {
+      throw new ConflictException(
+        "Could not allocate a unique board prefix. Please try again.",
+      );
+    }
 
     if (!committed.duplicate && committed.activityEvent) {
       this.realtime.emitBoardEvent({

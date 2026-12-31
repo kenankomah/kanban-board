@@ -7,11 +7,15 @@ import {
   WorkspaceRole,
 } from "@prisma/client";
 import {
+  deriveKeyPrefix,
   inferColumnCategory,
   normalizeColumnKey,
+  resolveUniqueKeyPrefix,
   type WorkflowCategory as SharedWorkflowCategory,
 } from "../../shared/contracts";
 import { hashPassword, normalizeEmail } from "../src/auth/crypto.util";
+
+export { deriveKeyPrefix };
 
 type SeedFile = {
   boards: Array<{
@@ -42,23 +46,6 @@ function toPrismaCategory(category: SharedWorkflowCategory): WorkflowCategory {
     default:
       return WorkflowCategory.CUSTOM;
   }
-}
-
-export function deriveKeyPrefix(boardName: string): string {
-  const letters = boardName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 3)
-    .map((word) => word.replace(/[^a-zA-Z0-9]/g, "")[0])
-    .filter(Boolean)
-    .join("")
-    .toUpperCase();
-  if (letters.length >= 2) return letters;
-  const fallback = boardName
-    .replace(/[^a-zA-Z0-9]/g, "")
-    .slice(0, 3)
-    .toUpperCase();
-  return fallback || "KAN";
 }
 
 export async function seedDemoWorkspace(
@@ -150,9 +137,14 @@ export async function seedDemoWorkspace(
     return { workspace, seededBoards: 0, skipped: true };
   }
 
+  const usedPrefixes = new Set<string>();
   for (let bIdx = 0; bIdx < seedData.boards.length; bIdx++) {
     const boardDef = seedData.boards[bIdx];
-    const keyPrefix = deriveKeyPrefix(boardDef.name);
+    const keyPrefix = resolveUniqueKeyPrefix(
+      deriveKeyPrefix(boardDef.name),
+      usedPrefixes,
+    );
+    usedPrefixes.add(keyPrefix);
     let taskCounter = 1;
 
     await prisma.$transaction(async (tx) => {

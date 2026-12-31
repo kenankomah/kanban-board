@@ -1,5 +1,7 @@
 import { io, type Socket } from "socket.io-client";
 import {
+  isValidKeyPrefix,
+  normalizeKeyPrefix,
   REALTIME_EVENTS,
   realtimeAccessRevokedSchema,
   realtimeBoardEventSchema,
@@ -1054,6 +1056,7 @@ export class ApiWorkspaceStore implements BoardStore {
         const createdDto = await this.apiClient.createBoard({
           workspaceId: op.workspaceId,
           name: op.draft.name,
+          ...(op.draft.keyPrefix ? { keyPrefix: op.draft.keyPrefix } : {}),
           columns: op.draft.columns.map((c) => ({ name: c.name })),
         });
         const created = dtoToBoard(createdDto);
@@ -1223,6 +1226,9 @@ export class ApiWorkspaceStore implements BoardStore {
         idempotencyKey,
         boards: boards.map((board) => ({
           name: board.name,
+          ...(board.keyPrefix && isValidKeyPrefix(board.keyPrefix)
+            ? { keyPrefix: normalizeKeyPrefix(board.keyPrefix) }
+            : {}),
           columns: board.columns.map((column) => ({
             name: column.name,
             category: column.category,

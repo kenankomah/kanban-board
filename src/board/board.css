@@ -39,6 +39,40 @@
   }
 
   /* Board navigation */
+  .navigation-toggle {
+    @apply grid size-11 flex-none place-items-center rounded-lg max-md:-ml-1 md:absolute md:top-full md:left-sidebar md:z-10 md:mt-3 md:-translate-x-1/2 md:rounded-full md:short:mt-1;
+  }
+  .navigation-toggle > span {
+    @apply grid size-9 place-items-center rounded-lg bg-sidebar md:rounded-full md:border md:border-solid md:border-line md:bg-surface md:shadow-sm;
+  }
+  .navigation-toggle:hover > span {
+    @apply bg-selected text-selected-ink;
+  }
+  .navigation-toggle[aria-expanded="false"] {
+    @apply md:left-7;
+    svg {
+      @apply md:rotate-180;
+    }
+  }
+  .navigation-panel {
+    @apply grid min-h-0 flex-none grid-rows-[1fr] overflow-clip md:w-sidebar;
+  }
+  .navigation-panel[inert] {
+    @apply max-md:grid-rows-[0fr] md:w-0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .navigation-toggle {
+      transition: left 180ms ease-out;
+    }
+    .navigation-toggle svg {
+      transition: rotate 180ms ease-out;
+    }
+    .navigation-panel {
+      transition:
+        width 180ms ease-out,
+        grid-template-rows 180ms ease-out;
+    }
+  }
   .board-link {
     @apply mb-1 flex w-full items-baseline gap-3 rounded-control px-2.5 py-[13px] text-left hover:bg-sidebar-hover;
   }
@@ -46,12 +80,12 @@
     @apply w-full rounded-control px-3 py-2 text-left text-sm hover:bg-account-hover;
   }
   .project {
-    @apply min-h-[114px] pr-[32%] md:min-h-[clamp(152px,15vw,200px)] md:pr-[34%];
+    @apply mx-gutter min-h-[114px] pr-[32%] md:min-h-[clamp(152px,15vw,200px)] md:pr-[34%];
     background: url(/landscape.svg) right bottom / 32% auto no-repeat;
   }
   @media (min-width: 768px) {
     .compact .project {
-      @apply min-h-17.5 bg-none p-0;
+      @apply ml-14 min-h-17.5 bg-none p-0;
     }
     .compact h1 {
       @apply text-[32px];

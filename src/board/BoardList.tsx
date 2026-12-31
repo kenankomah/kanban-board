@@ -11,10 +11,10 @@ export function BoardList({ open }: { open: Open }) {
   }, [board?.id]);
 
   return (
-    <div className="sidebar flex min-w-0 max-h-[36vh] flex-none flex-col border-0 border-b border-solid border-line bg-sidebar md:max-h-none md:basis-sidebar md:border-r md:border-b-0">
+    <div className="sidebar flex min-h-0 max-h-[36vh] min-w-0 flex-col border-0 border-solid border-line bg-sidebar md:max-h-none md:w-sidebar md:border-r">
       <nav
         aria-label="Project boards"
-        className="min-h-0 flex-1 overflow-y-auto px-3.5 py-4 md:py-9"
+        className="min-h-0 flex-1 overflow-y-auto border-0 border-solid border-line px-3.5 py-4 max-md:border-b md:py-9"
       >
         <h2 className="mx-2.5 mb-4.5 font-mono text-[12px] leading-[normal] font-bold tracking-[1.4px] text-muted uppercase">
           All boards ({boards.length})

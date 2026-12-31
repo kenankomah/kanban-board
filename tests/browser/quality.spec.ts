@@ -51,6 +51,40 @@ test("the sidebar switches and creates boards on desktop and phone layouts", asy
   await expect(page.locator("h1")).toHaveText("Marketing Plan");
 });
 
+test("navigation follows the divider on desktop and precedes the mobile logo", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 480 });
+  const toggle = page.getByRole("button", { name: /^(Hide|Show) navigation$/ });
+  const panel = page.locator("#board-navigation");
+  await expect(toggle).toHaveAttribute("aria-controls", "board-navigation");
+  await expect.poll(async () => {
+    const divider = (await panel.boundingBox())!;
+    const desktop = (await toggle.boundingBox())!;
+    return desktop.x + desktop.width / 2 - (divider.x + divider.width);
+  }).toBeCloseTo(0, 0);
+
+  await toggle.click();
+  await expect(panel).toHaveCSS("width", "0px");
+  await expect(toggle).toBeInViewport({ ratio: 1 });
+  const collapsed = (await toggle.boundingBox())!;
+  expect(collapsed.x + collapsed.width).toBeLessThanOrEqual(
+    (await page.locator("h1").boundingBox())!.x,
+  );
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(panel).toHaveCSS("transition-duration", "0s");
+  await expect(panel).toHaveCSS("height", "0px");
+  const mobile = (await toggle.boundingBox())!;
+  expect(mobile.x + mobile.width).toBeLessThanOrEqual(
+    (await page.locator(".brand").boundingBox())!.x,
+  );
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("navigation")).toBeInViewport();
+});
+
 test("desktop compact mode leaves the mobile header and sidebar available", async ({
   page,
 }) => {

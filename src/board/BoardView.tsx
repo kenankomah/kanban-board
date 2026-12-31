@@ -257,33 +257,44 @@ function BoardView() {
 
   return (
     <>
-      <header className="flex items-center justify-between gap-1 border-0 border-b border-solid border-line max-md:flex-wrap md:gap-6">
+      <header className="relative flex items-center justify-between gap-1 border-0 border-b border-solid border-line max-md:flex-wrap md:gap-6">
         <div
-          className={`flex flex-none items-center justify-between gap-2 md:min-w-sidebar md:gap-0 md:pr-3 md:pl-6 ${auth?.status === "authenticated" ? "max-md:w-full" : ""}`}
+          className={`flex flex-none items-center gap-2 md:min-w-sidebar md:pr-3 md:pl-6 ${auth?.status === "authenticated" ? "max-md:w-full" : ""}`}
         >
-          <span className="brand">AgentLane</span>
-
           <button
-            className="icon toggle"
+            type="button"
+            className="navigation-toggle"
+            aria-controls="board-navigation"
             aria-label={compact ? "Show navigation" : "Hide navigation"}
             aria-expanded={!compact}
             title={compact ? "Show navigation" : "Hide navigation"}
             onClick={() => setCompact(!compact)}
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              aria-hidden="true"
-            >
-              <rect x="2" y="3" width="16" height="14" rx="2" />
-              <path d="M8 3v14" />
-              {compact && <path d="M12 7l3 3-3 3" />}
-            </svg>
+            <span>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  className="md:hidden"
+                  d={
+                    compact
+                      ? "M3 5h18M3 12h18M3 19h18"
+                      : "M3 5h18M3 12h13M3 19h18"
+                  }
+                />
+                <path className="max-md:hidden" d="m15 5-7 7 7 7" />
+              </svg>
+            </span>
           </button>
+          <span className="brand">AgentLane</span>
           {auth?.status === "authenticated" && (
             <div className={compact ? "ml-auto" : "ml-auto md:hidden"}>
               <WorkspaceTrigger header />
@@ -349,9 +360,16 @@ function BoardView() {
         </div>
       </header>
       <div className="flex min-h-0 flex-1 max-md:flex-col">
-        {!compact && <BoardList open={open} />}
+        <div
+          id="board-navigation"
+          className="navigation-panel"
+          inert={compact}
+          aria-hidden={compact}
+        >
+          <BoardList open={open} />
+        </div>
         <main className={compact ? "compact" : undefined}>
-          <div className="project mx-gutter flex flex-none flex-col justify-center">
+          <div className="project flex flex-none flex-col justify-center">
             {board && (
               <p className="eyebrow font-mono text-[11px] leading-[normal] font-bold tracking-[1.4px] text-accent uppercase md:text-[12px] short:hidden">
                 Project &nbsp; / &nbsp;{" "}

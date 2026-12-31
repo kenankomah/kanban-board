@@ -45,6 +45,7 @@ import {
   toPrismaCategory,
 } from "../boards/board-mapper";
 import { PrismaService } from "../prisma/prisma.service";
+import { RealtimeService } from "../realtime/realtime.service";
 import {
   AI_MODEL_PROVIDER,
   AiProviderError,
@@ -66,6 +67,7 @@ export class AiService {
     private readonly prisma: PrismaService,
     private readonly policy: AccessPolicyService,
     private readonly activity: ActivityService,
+    private readonly realtime: RealtimeService,
     @Inject(AI_MODEL_PROVIDER)
     private readonly provider: AiModelProvider,
   ) {}
@@ -458,7 +460,7 @@ export class AiService {
       });
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const committed = await this.prisma.$transaction(async (tx) => {
       const existingBatch = await tx.importBatch.findUnique({
         where: {
           workspaceId_idempotencyKey: {
@@ -483,6 +485,7 @@ export class AiService {
           board,
           createdTaskCount,
           dependencyCount,
+          activityEvent: undefined,
         };
       }
 
@@ -609,7 +612,7 @@ export class AiService {
         },
       });
 
-      await this.activity.record(tx, {
+      const activityEvent = await this.activity.record(tx, {
         workspaceId,
         boardId: createdBoard.id,
         actor,
@@ -634,8 +637,27 @@ export class AiService {
         board: serializeBoard(fullBoard),
         createdTaskCount: orderedDrafts.length,
         dependencyCount: dependencyRows.length,
+        activityEvent,
       };
     });
+
+    if (!committed.duplicate && committed.activityEvent) {
+      this.realtime.emitBoardEvent({
+        activityEvent: committed.activityEvent,
+        workspaceId,
+        boardId: committed.board.id,
+        boardRevision: committed.board.revision,
+        board: committed.board,
+        notifyWorkspace: true,
+      });
+    }
+
+    return {
+      duplicate: committed.duplicate,
+      board: committed.board,
+      createdTaskCount: committed.createdTaskCount,
+      dependencyCount: committed.dependencyCount,
+    };
   }
 
   async listAiRuns(

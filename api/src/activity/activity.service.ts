@@ -43,8 +43,11 @@ export interface RecordActivityParams {
 export class ActivityService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async record(db: DbClient, params: RecordActivityParams): Promise<void> {
-    await db.activityEvent.create({
+  async record(
+    db: DbClient,
+    params: RecordActivityParams,
+  ): Promise<ActivityEventDto> {
+    const created = await db.activityEvent.create({
       data: {
         workspaceId: params.workspaceId,
         boardId: params.boardId ?? null,
@@ -58,6 +61,7 @@ export class ActivityService {
         changes: (params.changes ?? {}) as Prisma.InputJsonValue,
       },
     });
+    return this.serialize(created);
   }
 
   async listWorkspaceEvents(
@@ -69,7 +73,7 @@ export class ActivityService {
       orderBy: { createdAt: "desc" },
       take: Math.min(Math.max(limit, 1), 100),
     });
-    return events.map(this.serialize);
+    return events.map((event) => this.serialize(event));
   }
 
   async listBoardEvents(
@@ -82,7 +86,7 @@ export class ActivityService {
       orderBy: { createdAt: "desc" },
       take: Math.min(Math.max(limit, 1), 100),
     });
-    return events.map(this.serialize);
+    return events.map((event) => this.serialize(event));
   }
 
   private serialize(event: {

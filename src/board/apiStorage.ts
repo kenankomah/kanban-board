@@ -1,9 +1,16 @@
-import type {
-  AuthSessionResponse,
-  BoardDto,
-  LoginInput,
-  RegisterInput,
-  WorkspaceSummaryDto,
+import { io, type Socket } from "socket.io-client";
+import {
+  REALTIME_EVENTS,
+  realtimeAccessRevokedSchema,
+  realtimeBoardEventSchema,
+  type AuthSessionResponse,
+  type BoardDto,
+  type LoginInput,
+  type RealtimeAccessRevokedDto,
+  type RealtimeBoardEventDto,
+  type RealtimeSubscribeAckDto,
+  type RegisterInput,
+  type WorkspaceSummaryDto,
 } from "../../shared/contracts";
 import {
   initialWorkspace,
@@ -25,6 +32,7 @@ import type {
   AuthState,
   BoardStore,
   ImportBoardsResult,
+  RealtimeStatus,
   StoreSnapshot,
   StoreStatus,
 } from "./storeTypes";
@@ -52,6 +60,7 @@ const initialSnapshot: StoreSnapshot = {
   workspace: initialWorkspace,
   status: "loading",
   auth: checkingAuth,
+  realtimeStatus: "disconnected",
 };
 
 function readSessionValue(key: string): string | null {
@@ -107,16 +116,33 @@ export class ApiWorkspaceStore implements BoardStore {
   readonly mode = "api" as const;
   readonly apiClient: KanbanApiClient;
 
+  private readonly baseUrl: string;
+  private readonly enableRealtime: boolean;
   private snapshot: StoreSnapshot = initialSnapshot;
   private listeners = new Set<() => void>();
+  private realtimeListeners = new Set<(event: RealtimeBoardEventDto) => void>();
   private serverBoards: Board[] = [];
   private loaded = false;
   private pendingOps: QueuedOp[] = [];
   private flushing = false;
   private idMap = new Map<string, string>();
   private conflictServerBoard: Board | null = null;
+  private socket: Socket | null = null;
+  private realtimeStatus: RealtimeStatus = "disconnected";
+  private hasConnectedOnce = false;
+  private subscribedWorkspaceId: string | null = null;
+  private subscribedBoardId: string | null = null;
+  private seenEventIds = new Set<string>();
+  private refetchingBoards = new Set<string>();
 
-  constructor(baseUrl: string) {
+  constructor(
+    baseUrl: string,
+    options?: { enableRealtime?: boolean },
+  ) {
+    this.baseUrl = baseUrl.replace(/\/+$/, "");
+    this.enableRealtime =
+      options?.enableRealtime ??
+      (typeof window !== "undefined" && typeof document !== "undefined");
     this.apiClient = new KanbanApiClient(baseUrl);
   }
 
@@ -132,6 +158,15 @@ export class ApiWorkspaceStore implements BoardStore {
     };
   };
 
+  subscribeRealtimeEvents = (
+    listener: (event: RealtimeBoardEventDto) => void,
+  ) => {
+    this.realtimeListeners.add(listener);
+    return () => {
+      this.realtimeListeners.delete(listener);
+    };
+  };
+
   private publish(
     status: StoreStatus,
     workspace = this.snapshot.workspace,
@@ -144,9 +179,342 @@ export class ApiWorkspaceStore implements BoardStore {
     if (auth.activeWorkspaceId) {
       writeSessionValue(workspaceSelectionKey, auth.activeWorkspaceId);
     }
-    this.snapshot = { workspace, status, errorMessage, auth };
+    this.snapshot = {
+      workspace,
+      status,
+      errorMessage,
+      auth,
+      realtimeStatus: this.realtimeStatus,
+    };
+    this.listeners.forEach((listener) => listener());
+    this.syncRealtimeConnection();
+  }
+
+  private setRealtimeStatus(next: RealtimeStatus) {
+    if (this.realtimeStatus === next) return;
+    this.realtimeStatus = next;
+    this.snapshot = { ...this.snapshot, realtimeStatus: next };
     this.listeners.forEach((listener) => listener());
   }
+
+  private syncRealtimeConnection() {
+    if (!this.enableRealtime) return;
+    const auth = this.snapshot.auth;
+    if (!auth || auth.status !== "authenticated" || !auth.activeWorkspaceId) {
+      this.disconnectRealtime();
+      return;
+    }
+    if (!this.socket) {
+      this.connectRealtime();
+    } else if (this.socket.connected) {
+      this.syncRealtimeSubscriptions();
+    }
+  }
+
+  private connectRealtime() {
+    if (!this.enableRealtime || this.socket) return;
+    this.setRealtimeStatus("connecting");
+
+    const socket = io(this.baseUrl, {
+      withCredentials: true,
+      transports: ["websocket", "polling"],
+      reconnection: true,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 10_000,
+    });
+    this.socket = socket;
+
+    socket.on("connect", () => {
+      const isReconnect = this.hasConnectedOnce;
+      this.hasConnectedOnce = true;
+      this.subscribedWorkspaceId = null;
+      this.subscribedBoardId = null;
+      this.setRealtimeStatus("connected");
+      this.syncRealtimeSubscriptions();
+
+      // Reconcile any missed mutations after a socket drop/reconnect
+      if (isReconnect && this.pendingOps.length === 0) {
+        void this.loadFromServer();
+      }
+    });
+
+    socket.on("disconnect", () => {
+      this.subscribedWorkspaceId = null;
+      this.subscribedBoardId = null;
+      this.setRealtimeStatus("disconnected");
+    });
+
+    socket.on("connect_error", () => {
+      // REST-only fallback continues working transparently when sockets cannot connect.
+      this.setRealtimeStatus("disconnected");
+    });
+
+    socket.on(REALTIME_EVENTS.BOARD_EVENT, (raw: unknown) => {
+      const parsed = realtimeBoardEventSchema.safeParse(raw);
+      if (parsed.success) {
+        this.applyRealtimeEvent(parsed.data);
+      }
+    });
+
+    socket.on(REALTIME_EVENTS.WORKSPACE_EVENT, (raw: unknown) => {
+      const parsed = realtimeBoardEventSchema.safeParse(raw);
+      if (parsed.success) {
+        this.applyRealtimeEvent(parsed.data);
+      }
+    });
+
+    socket.on(REALTIME_EVENTS.ACCESS_REVOKED, (raw: unknown) => {
+      const parsed = realtimeAccessRevokedSchema.safeParse(raw);
+      if (parsed.success) {
+        this.handleAccessRevoked(parsed.data);
+      }
+    });
+  }
+
+  private disconnectRealtime() {
+    if (!this.socket) return;
+    this.socket.removeAllListeners();
+    this.socket.disconnect();
+    this.socket = null;
+    this.hasConnectedOnce = false;
+    this.subscribedWorkspaceId = null;
+    this.subscribedBoardId = null;
+    this.setRealtimeStatus("disconnected");
+  }
+
+  private syncRealtimeSubscriptions() {
+    if (!this.socket || !this.socket.connected) return;
+    const workspaceId = this.snapshot.auth?.activeWorkspaceId ?? null;
+    const rawBoardId = this.snapshot.workspace.activeId;
+    const boardId = rawBoardId ? this.resolveId(rawBoardId) : null;
+    const isServerBoard =
+      boardId !== null && this.serverBoards.some((b) => b.id === boardId);
+
+    if (workspaceId && workspaceId !== this.subscribedWorkspaceId) {
+      this.subscribedWorkspaceId = workspaceId;
+      this.socket.emit(
+        REALTIME_EVENTS.WORKSPACE_SUBSCRIBE,
+        { workspaceId },
+        (ack?: RealtimeSubscribeAckDto) => {
+          if (ack && !ack.ok) {
+            this.subscribedWorkspaceId = null;
+          }
+        },
+      );
+    }
+
+    const desiredBoardId = isServerBoard ? boardId : null;
+    if (desiredBoardId !== this.subscribedBoardId) {
+      const previousBoardId = this.subscribedBoardId;
+      if (previousBoardId) {
+        this.socket.emit(REALTIME_EVENTS.BOARD_UNSUBSCRIBE, {
+          boardId: previousBoardId,
+        });
+      }
+      this.subscribedBoardId = desiredBoardId;
+      if (desiredBoardId) {
+        this.socket.emit(
+          REALTIME_EVENTS.BOARD_SUBSCRIBE,
+          { boardId: desiredBoardId },
+          (ack?: RealtimeSubscribeAckDto) => {
+            if (!ack) return;
+            if (!ack.ok) {
+              if (this.subscribedBoardId === desiredBoardId) {
+                this.subscribedBoardId = null;
+              }
+              return;
+            }
+            const localRev = this.serverBoards.find(
+              (b) => b.id === desiredBoardId,
+            )?.revision;
+            if (
+              ack.boardRevision !== undefined &&
+              localRev !== undefined &&
+              ack.boardRevision > localRev &&
+              this.pendingOps.length === 0
+            ) {
+              void this.refetchBoard(desiredBoardId);
+            }
+          },
+        );
+      }
+    }
+  }
+
+  private rememberEventId(eventId: string): boolean {
+    if (this.seenEventIds.has(eventId)) return false;
+    this.seenEventIds.add(eventId);
+    if (this.seenEventIds.size > 500) {
+      const oldest = this.seenEventIds.values().next().value;
+      if (oldest) this.seenEventIds.delete(oldest);
+    }
+    return true;
+  }
+
+  private async refetchBoard(boardId: string): Promise<void> {
+    if (this.refetchingBoards.has(boardId)) return;
+    this.refetchingBoards.add(boardId);
+    try {
+      const freshDto = await this.apiClient.getBoard(boardId);
+      const freshBoard = dtoToBoard(freshDto);
+      const currentRev = this.serverBoards.find((b) => b.id === boardId)?.revision;
+      if (
+        currentRev === undefined ||
+        (freshBoard.revision ?? 0) >= currentRev
+      ) {
+        this.applyServerBoard(freshBoard);
+      }
+    } catch {
+      // Ignore transient refetch failures; next reconnect or user action recovers.
+    } finally {
+      this.refetchingBoards.delete(boardId);
+    }
+  }
+
+  /**
+   * Reconciles a validated real-time event from Socket.IO:
+   * - ignores duplicate eventIds
+   * - ignores older/stale boardRevisions
+   * - refetches authoritative board snapshot on revision gaps
+   * - merges live changes without breaking in-flight optimistic ops
+   */
+  applyRealtimeEvent = (event: RealtimeBoardEventDto): void => {
+    const activeWorkspaceId = this.snapshot.auth?.activeWorkspaceId;
+    if (activeWorkspaceId && event.workspaceId !== activeWorkspaceId) {
+      return;
+    }
+
+    if (!this.rememberEventId(event.eventId)) {
+      return;
+    }
+
+    if (event.action === "board.deleted" || event.payload.deletedBoardId) {
+      const deletedId = event.payload.deletedBoardId ?? event.boardId;
+      this.serverBoards = this.serverBoards.filter((b) => b.id !== deletedId);
+      if (this.pendingOps.length === 0) {
+        const currentActive = this.snapshot.workspace.activeId;
+        const nextActive =
+          currentActive && currentActive !== deletedId
+            ? currentActive
+            : (this.serverBoards[0]?.id ?? null);
+        this.publish("ready", { boards: this.serverBoards, activeId: nextActive });
+      }
+      this.realtimeListeners.forEach((listener) => listener(event));
+      return;
+    }
+
+    // Comment-only events do not increment boardRevision; always forward them.
+    if (event.action === "task.commented") {
+      this.realtimeListeners.forEach((listener) => listener(event));
+      return;
+    }
+
+    const existingBoard = this.serverBoards.find((b) => b.id === event.boardId);
+    const localRev = existingBoard?.revision;
+
+    if (
+      event.boardRevision !== null &&
+      localRev !== undefined &&
+      event.boardRevision <= localRev
+    ) {
+      if (
+        event.boardRevision === localRev &&
+        (event.payload.activityEvent || event.payload.comment)
+      ) {
+        this.realtimeListeners.forEach((listener) => listener(event));
+      }
+      return;
+    }
+
+    if (
+      event.boardRevision !== null &&
+      localRev !== undefined &&
+      event.boardRevision > localRev + 1
+    ) {
+      void this.refetchBoard(event.boardId);
+      this.realtimeListeners.forEach((listener) => listener(event));
+      return;
+    }
+
+    if (event.payload.board) {
+      const updated = dtoToBoard(event.payload.board);
+      this.applyServerBoard(updated);
+    } else {
+      void this.refetchBoard(event.boardId);
+    }
+
+    this.realtimeListeners.forEach((listener) => listener(event));
+  };
+
+  handleAccessRevoked = (notice: RealtimeAccessRevokedDto): void => {
+    const auth = this.snapshot.auth;
+    if (!auth || auth.status !== "authenticated") return;
+    if (auth.user && notice.userId !== auth.user.id) return;
+
+    if (notice.reason === "role_changed" && notice.role) {
+      const updatedWorkspaces = auth.workspaces.map((w) =>
+        w.id === notice.workspaceId ? { ...w, role: notice.role! } : w,
+      );
+      const nextAuth: AuthState = {
+        ...auth,
+        workspaces: updatedWorkspaces,
+        activeRole:
+          auth.activeWorkspaceId === notice.workspaceId
+            ? notice.role
+            : auth.activeRole,
+      };
+      this.publish(
+        this.snapshot.status,
+        this.snapshot.workspace,
+        this.snapshot.errorMessage,
+        nextAuth,
+      );
+      return;
+    }
+
+    if (notice.reason === "membership_removed") {
+      const remaining = auth.workspaces.filter(
+        (w) => w.id !== notice.workspaceId,
+      );
+      if (auth.activeWorkspaceId === notice.workspaceId) {
+        this.pendingOps = [];
+        this.conflictServerBoard = null;
+        this.subscribedWorkspaceId = null;
+        this.subscribedBoardId = null;
+        const nextWs = remaining[0] ?? null;
+        const nextAuth: AuthState = {
+          ...auth,
+          workspaces: remaining,
+          activeWorkspaceId: nextWs?.id ?? null,
+          activeRole: nextWs?.role ?? null,
+        };
+        if (nextWs) {
+          this.publish(
+            "loading",
+            { boards: [], activeId: null },
+            undefined,
+            nextAuth,
+          );
+          void this.loadFromServer(nextWs.id, nextAuth);
+        } else {
+          this.serverBoards = [];
+          this.publish(
+            "ready",
+            { boards: [], activeId: null },
+            undefined,
+            nextAuth,
+          );
+        }
+      } else {
+        this.publish(
+          this.snapshot.status,
+          this.snapshot.workspace,
+          this.snapshot.errorMessage,
+          { ...auth, workspaces: remaining },
+        );
+      }
+    }
+  };
 
   private guard = (event: BeforeUnloadEvent) => {
     if (this.pendingOps.length > 0 || this.flushing) {
@@ -160,6 +528,7 @@ export class ApiWorkspaceStore implements BoardStore {
     void this.restoreSession();
     return () => {
       window.removeEventListener("beforeunload", this.guard);
+      this.disconnectRealtime();
     };
   };
 

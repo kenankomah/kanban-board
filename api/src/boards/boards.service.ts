@@ -21,6 +21,7 @@ import {
   type AuthenticatedActor,
 } from "../auth/policies";
 import { PrismaService } from "../prisma/prisma.service";
+import { RealtimeService } from "../realtime/realtime.service";
 import {
   boardInclude,
   deriveKeyPrefix,
@@ -36,6 +37,7 @@ export class BoardsService {
     private readonly prisma: PrismaService,
     private readonly policy: AccessPolicyService,
     private readonly activity: ActivityService,
+    private readonly realtime: RealtimeService,
   ) {}
 
   async listBoards(
@@ -147,7 +149,7 @@ export class BoardsService {
         include: boardInclude,
       });
 
-      await this.activity.record(tx, {
+      const activityEvent = await this.activity.record(tx, {
         workspaceId,
         boardId: board.id,
         actor,
@@ -160,10 +162,19 @@ export class BoardsService {
         },
       });
 
-      return board;
+      return { board: serializeBoard(board), activityEvent };
     });
 
-    return serializeBoard(created);
+    this.realtime.emitBoardEvent({
+      activityEvent: created.activityEvent,
+      workspaceId,
+      boardId: created.board.id,
+      boardRevision: created.board.revision,
+      board: created.board,
+      notifyWorkspace: true,
+    });
+
+    return created.board;
   }
 
   async updateBoard(
@@ -257,7 +268,7 @@ export class BoardsService {
 
       const updatedBoard = await loadBoardOrThrow(tx, workspaceId, boardId);
 
-      await this.activity.record(tx, {
+      const activityEvent = await this.activity.record(tx, {
         workspaceId,
         boardId,
         actor,
@@ -271,7 +282,7 @@ export class BoardsService {
         },
       });
 
-      return updatedBoard;
+      return { board: updatedBoard, activityEvent };
     });
 
     if (!result) {
@@ -283,7 +294,16 @@ export class BoardsService {
       );
     }
 
-    return result!;
+    this.realtime.emitBoardEvent({
+      activityEvent: result!.activityEvent,
+      workspaceId,
+      boardId: result!.board.id,
+      boardRevision: result!.board.revision,
+      board: result!.board,
+      notifyWorkspace: true,
+    });
+
+    return result!.board;
   }
 
   async deleteBoard(
@@ -296,7 +316,7 @@ export class BoardsService {
       "board:delete",
     );
 
-    await this.prisma.$transaction(async (tx) => {
+    const activityEvent = await this.prisma.$transaction(async (tx) => {
       const board = await tx.board.findFirst({
         where: { id: boardId, workspaceId },
         select: { id: true, name: true },
@@ -307,7 +327,7 @@ export class BoardsService {
 
       await tx.board.delete({ where: { id: board.id } });
 
-      await this.activity.record(tx, {
+      return this.activity.record(tx, {
         workspaceId,
         boardId: null,
         actor,
@@ -316,6 +336,15 @@ export class BoardsService {
         action: "board.deleted",
         changes: { name: board.name },
       });
+    });
+
+    this.realtime.emitBoardEvent({
+      activityEvent,
+      workspaceId,
+      boardId,
+      boardRevision: null,
+      deletedBoardId: boardId,
+      notifyWorkspace: true,
     });
 
     return { deletedId: boardId };
@@ -338,7 +367,7 @@ export class BoardsService {
       "board:import",
     );
 
-    return this.prisma.$transaction(async (tx) => {
+    const imported = await this.prisma.$transaction(async (tx) => {
       const existingBatch = await tx.importBatch.findUnique({
         where: {
           workspaceId_idempotencyKey: {
@@ -360,6 +389,7 @@ export class BoardsService {
         return {
           duplicate: true,
           boards: existingBoards.map(serializeBoard),
+          activityEvent: undefined,
         };
       }
 
@@ -460,7 +490,7 @@ export class BoardsService {
         include: boardInclude,
       });
 
-      await this.activity.record(tx, {
+      const activityEvent = await this.activity.record(tx, {
         workspaceId,
         actor,
         entityType: "board",
@@ -475,7 +505,26 @@ export class BoardsService {
       return {
         duplicate: false,
         boards: createdBoards.map(serializeBoard),
+        activityEvent,
       };
     });
+
+    if (!imported.duplicate && imported.activityEvent) {
+      for (const board of imported.boards) {
+        this.realtime.emitBoardEvent({
+          activityEvent: imported.activityEvent,
+          workspaceId,
+          boardId: board.id,
+          boardRevision: board.revision,
+          board,
+          notifyWorkspace: true,
+        });
+      }
+    }
+
+    return {
+      duplicate: imported.duplicate,
+      boards: imported.boards,
+    };
   }
 }

@@ -298,3 +298,127 @@ test("ApiWorkspaceStore transitions to unauthenticated on 401 and blocks viewer 
   expect(store.getSnapshot().status).toBe("failed");
   expect(store.getSnapshot().errorMessage).toContain("read-only");
 });
+
+test("ApiWorkspaceStore reconciles live Socket.IO events, ignores duplicates/older revisions, refetches on gaps, and handles revocation", async () => {
+  setupWindow();
+  const rev1 = makeBoardDto(1, ["t1"]);
+  const rev2 = makeBoardDto(2, ["t1", "t2"]);
+  const rev5 = makeBoardDto(5, ["t1", "t2", "t3"]);
+  let getBoardCalls = 0;
+
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/auth/me") && init?.method === "GET") {
+      return jsonResponse(makeAuthSession("editor"));
+    }
+    if (url.includes("/boards/b1") && init?.method === "GET") {
+      getBoardCalls += 1;
+      return jsonResponse(rev5);
+    }
+    if (url.includes("/boards") && init?.method === "GET") {
+      return jsonResponse({
+        workspace: {
+          id: "w1",
+          slug: "demo-local",
+          name: "Demo",
+          role: "editor",
+        },
+        boards: [rev1],
+      });
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  const store = new ApiWorkspaceStore("http://127.0.0.1:4000", {
+    enableRealtime: false,
+  });
+  store.connect();
+  await vi.waitFor(() => expect(store.getSnapshot().status).toBe("ready"));
+  expect(store.getWorkspace().boards[0].revision).toBe(1);
+
+  const receivedRealtime: string[] = [];
+  const unsub = store.subscribeRealtimeEvents((ev) => {
+    receivedRealtime.push(ev.eventId);
+  });
+
+  // 1. Sequential live update (rev 1 -> rev 2) applies immediately
+  store.applyRealtimeEvent({
+    eventId: "ev-2",
+    workspaceId: "w1",
+    boardId: "b1",
+    boardRevision: 2,
+    action: "task.created",
+    actorType: "agent",
+    actorLabel: "Cursor Agent",
+    createdAt: "2026-12-30T00:01:00.000Z",
+    payload: { board: rev2 },
+  });
+  expect(store.getWorkspace().boards[0].revision).toBe(2);
+  expect(store.getWorkspace().boards[0].columns[0].tasks).toHaveLength(2);
+
+  // 2. Duplicate eventId is ignored
+  store.applyRealtimeEvent({
+    eventId: "ev-2",
+    workspaceId: "w1",
+    boardId: "b1",
+    boardRevision: 2,
+    action: "task.created",
+    actorType: "agent",
+    actorLabel: "Cursor Agent",
+    createdAt: "2026-12-30T00:01:00.000Z",
+    payload: { board: rev1 },
+  });
+  expect(store.getWorkspace().boards[0].revision).toBe(2);
+  expect(receivedRealtime).toEqual(["ev-2"]);
+
+  // 3. Stale/older revision (rev 1) with new eventId is ignored
+  store.applyRealtimeEvent({
+    eventId: "ev-stale",
+    workspaceId: "w1",
+    boardId: "b1",
+    boardRevision: 1,
+    action: "task.updated",
+    actorType: "user",
+    actorLabel: "Alice",
+    createdAt: "2026-12-30T00:00:30.000Z",
+    payload: { board: rev1 },
+  });
+  expect(store.getWorkspace().boards[0].revision).toBe(2);
+
+  // 4. Revision gap (rev 2 -> rev 5) triggers authoritative REST getBoard refetch
+  store.applyRealtimeEvent({
+    eventId: "ev-5",
+    workspaceId: "w1",
+    boardId: "b1",
+    boardRevision: 5,
+    action: "task.created",
+    actorType: "user",
+    actorLabel: "Alice",
+    createdAt: "2026-12-30T00:02:00.000Z",
+    payload: {},
+  });
+  await vi.waitFor(() =>
+    expect(store.getWorkspace().boards[0].revision).toBe(5),
+  );
+  expect(getBoardCalls).toBe(1);
+  expect(store.getWorkspace().boards[0].columns[0].tasks).toHaveLength(3);
+
+  // 5. Role downgrade and membership revocation take effect immediately
+  store.handleAccessRevoked({
+    workspaceId: "w1",
+    userId: "u1",
+    reason: "role_changed",
+    role: "viewer",
+  });
+  expect(store.getSnapshot().auth?.activeRole).toBe("viewer");
+
+  store.handleAccessRevoked({
+    workspaceId: "w1",
+    userId: "u1",
+    reason: "membership_removed",
+  });
+  expect(store.getSnapshot().auth?.activeWorkspaceId).toBeNull();
+  expect(store.getWorkspace().boards).toHaveLength(0);
+
+  unsub();
+});

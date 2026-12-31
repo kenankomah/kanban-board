@@ -64,6 +64,19 @@ export function TaskDetails({
     };
   }, [isApiMode, store.apiClient, task.id]);
 
+  // Append incoming real-time comments (e.g. from another user or MCP agent)
+  useEffect(() => {
+    if (!isApiMode || !store.subscribeRealtimeEvents) return;
+    return store.subscribeRealtimeEvents((event) => {
+      const incoming = event.payload.comment;
+      if (!incoming || incoming.taskId !== task.id) return;
+      setComments((prev) => {
+        if (prev.some((c) => c.id === incoming.id)) return prev;
+        return [...prev, incoming];
+      });
+    });
+  }, [isApiMode, store, task.id]);
+
   const dependencies = useMemo(() => {
     const depIds = task.dependsOnTaskIds ?? [];
     if (depIds.length === 0) return [];

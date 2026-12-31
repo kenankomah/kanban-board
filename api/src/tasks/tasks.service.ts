@@ -38,6 +38,7 @@ import {
   toPrismaPriority,
 } from "../boards/board-mapper";
 import { PrismaService } from "../prisma/prisma.service";
+import { RealtimeService } from "../realtime/realtime.service";
 
 type DbClient = PrismaService | Prisma.TransactionClient;
 
@@ -47,6 +48,7 @@ export class TasksService {
     private readonly prisma: PrismaService,
     private readonly policy: AccessPolicyService,
     private readonly activity: ActivityService,
+    private readonly realtime: RealtimeService,
   ) {}
 
   private serializeComment(row: {
@@ -465,7 +467,7 @@ export class TasksService {
         await this.compactColumn(tx, task.columnId);
       }
 
-      await this.activity.record(tx, {
+      const activityEvent = await this.activity.record(tx, {
         workspaceId,
         boardId,
         taskId: task.id,
@@ -486,7 +488,7 @@ export class TasksService {
         this.loadTaskDetail(tx, task.id),
         loadBoardOrThrow(tx, workspaceId, boardId),
       ]);
-      return { task: detail, board };
+      return { task: detail, board, activityEvent };
     });
 
     if (!result) {
@@ -498,7 +500,15 @@ export class TasksService {
       );
     }
 
-    return result!;
+    this.realtime.emitBoardEvent({
+      activityEvent: result!.activityEvent,
+      workspaceId,
+      boardId,
+      boardRevision: result!.board.revision,
+      board: result!.board,
+    });
+
+    return { task: result!.task, board: result!.board };
   }
 
   async listComments(
@@ -547,7 +557,7 @@ export class TasksService {
         },
       });
 
-      await this.activity.record(tx, {
+      const activityEvent = await this.activity.record(tx, {
         workspaceId,
         boardId,
         taskId: task.id,
@@ -561,10 +571,27 @@ export class TasksService {
         },
       });
 
-      return comment;
+      const boardMeta = await tx.board.findUnique({
+        where: { id: boardId },
+        select: { revision: true },
+      });
+
+      return {
+        comment: this.serializeComment(comment),
+        activityEvent,
+        boardRevision: boardMeta?.revision ?? null,
+      };
     });
 
-    return this.serializeComment(created);
+    this.realtime.emitBoardEvent({
+      activityEvent: created.activityEvent,
+      workspaceId,
+      boardId,
+      boardRevision: created.boardRevision,
+      comment: created.comment,
+    });
+
+    return created.comment;
   }
 
   async submitForReview(
@@ -663,7 +690,7 @@ export class TasksService {
         },
       });
 
-      await this.activity.record(tx, {
+      const activityEvent = await this.activity.record(tx, {
         workspaceId,
         boardId,
         taskId: task.id,
@@ -690,6 +717,7 @@ export class TasksService {
         task: detail,
         comment: this.serializeComment(comment),
         board,
+        activityEvent,
       };
     });
 
@@ -702,7 +730,20 @@ export class TasksService {
       );
     }
 
-    return result!;
+    this.realtime.emitBoardEvent({
+      activityEvent: result!.activityEvent,
+      workspaceId,
+      boardId,
+      boardRevision: result!.board.revision,
+      board: result!.board,
+      comment: result!.comment,
+    });
+
+    return {
+      task: result!.task,
+      comment: result!.comment,
+      board: result!.board,
+    };
   }
 
   async createTask(
@@ -786,7 +827,7 @@ export class TasksService {
         select: { id: true, taskKey: true, title: true },
       });
 
-      await this.activity.record(tx, {
+      const activityEvent = await this.activity.record(tx, {
         workspaceId,
         boardId,
         taskId: created.id,
@@ -804,6 +845,7 @@ export class TasksService {
       return {
         createdTaskId: created.id,
         board: await loadBoardOrThrow(tx, workspaceId, boardId),
+        activityEvent,
       };
     });
 
@@ -816,7 +858,18 @@ export class TasksService {
       );
     }
 
-    return result!;
+    this.realtime.emitBoardEvent({
+      activityEvent: result!.activityEvent,
+      workspaceId,
+      boardId,
+      boardRevision: result!.board.revision,
+      board: result!.board,
+    });
+
+    return {
+      createdTaskId: result!.createdTaskId,
+      board: result!.board,
+    };
   }
 
   async updateTask(
@@ -979,7 +1032,7 @@ export class TasksService {
         changes.acceptanceCriteriaCount = input.acceptanceCriteria.length;
       }
 
-      await this.activity.record(tx, {
+      const activityEvent = await this.activity.record(tx, {
         workspaceId,
         boardId,
         taskId: task.id,
@@ -990,7 +1043,10 @@ export class TasksService {
         changes,
       });
 
-      return loadBoardOrThrow(tx, workspaceId, boardId);
+      return {
+        board: await loadBoardOrThrow(tx, workspaceId, boardId),
+        activityEvent,
+      };
     });
 
     if (!result) {
@@ -1002,7 +1058,15 @@ export class TasksService {
       );
     }
 
-    return result!;
+    this.realtime.emitBoardEvent({
+      activityEvent: result!.activityEvent,
+      workspaceId,
+      boardId,
+      boardRevision: result!.board.revision,
+      board: result!.board,
+    });
+
+    return result!.board;
   }
 
   async moveTask(
@@ -1116,7 +1180,7 @@ export class TasksService {
         await this.compactColumn(tx, sourceColumnId);
       }
 
-      await this.activity.record(tx, {
+      const activityEvent = await this.activity.record(tx, {
         workspaceId,
         boardId,
         taskId: task.id,
@@ -1132,7 +1196,10 @@ export class TasksService {
         },
       });
 
-      return loadBoardOrThrow(tx, workspaceId, boardId);
+      return {
+        board: await loadBoardOrThrow(tx, workspaceId, boardId),
+        activityEvent,
+      };
     });
 
     if (!result) {
@@ -1144,7 +1211,15 @@ export class TasksService {
       );
     }
 
-    return result!;
+    this.realtime.emitBoardEvent({
+      activityEvent: result!.activityEvent,
+      workspaceId,
+      boardId,
+      boardRevision: result!.board.revision,
+      board: result!.board,
+    });
+
+    return result!.board;
   }
 
   async toggleSubtask(
@@ -1185,7 +1260,7 @@ export class TasksService {
         data: { isCompleted: input.isCompleted },
       });
 
-      await this.activity.record(tx, {
+      const activityEvent = await this.activity.record(tx, {
         workspaceId,
         boardId,
         taskId,
@@ -1200,7 +1275,10 @@ export class TasksService {
         },
       });
 
-      return loadBoardOrThrow(tx, workspaceId, boardId);
+      return {
+        board: await loadBoardOrThrow(tx, workspaceId, boardId),
+        activityEvent,
+      };
     });
 
     if (!result) {
@@ -1212,7 +1290,15 @@ export class TasksService {
       );
     }
 
-    return result!;
+    this.realtime.emitBoardEvent({
+      activityEvent: result!.activityEvent,
+      workspaceId,
+      boardId,
+      boardRevision: result!.board.revision,
+      board: result!.board,
+    });
+
+    return result!.board;
   }
 
   async deleteTask(
@@ -1252,7 +1338,7 @@ export class TasksService {
       await tx.task.delete({ where: { id: task.id } });
       await this.compactColumn(tx, task.columnId);
 
-      await this.activity.record(tx, {
+      const activityEvent = await this.activity.record(tx, {
         workspaceId,
         boardId,
         taskId: null,
@@ -1266,7 +1352,10 @@ export class TasksService {
         },
       });
 
-      return loadBoardOrThrow(tx, workspaceId, boardId);
+      return {
+        board: await loadBoardOrThrow(tx, workspaceId, boardId),
+        activityEvent,
+      };
     });
 
     if (!result) {
@@ -1278,7 +1367,15 @@ export class TasksService {
       );
     }
 
-    return result!;
+    this.realtime.emitBoardEvent({
+      activityEvent: result!.activityEvent,
+      workspaceId,
+      boardId,
+      boardRevision: result!.board.revision,
+      board: result!.board,
+    });
+
+    return result!.board;
   }
 
   private async compactColumn(

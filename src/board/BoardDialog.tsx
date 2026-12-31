@@ -1,3 +1,4 @@
+import { ActivityPanel } from "./ActivityPanel";
 import { BackupPanel } from "./BackupPanel";
 import { BriefImportPanel } from "./BriefImportPanel";
 import { Dialog } from "./Dialog";
@@ -11,6 +12,7 @@ import type { Complete, Open, View } from "./useBoardDialog";
 const titles = {
   backups: "Backups",
   "board-actions": "Board actions",
+  "board-activity": "Board activity",
   "create-board": "Add new board",
   "create-from-brief": "Create board from brief",
   "edit-board": "Edit board",
@@ -80,6 +82,8 @@ export function BoardDialog({
     switch (view.type) {
       case "workspace-access":
         return <WorkspacePanel close={close} />;
+      case "board-activity":
+        return board && <ActivityPanel board={board} />;
       case "backups":
         return <BackupPanel done={() => complete("Boards imported")} />;
       case "create-board":
@@ -135,6 +139,14 @@ export function BoardDialog({
                 onClick={() => open({ type: "delete-board" })}
               >
                 Delete board
+              </button>
+            )}
+            {auth?.status === "authenticated" && board && (
+              <button
+                className="secondary"
+                onClick={() => open({ type: "board-activity" })}
+              >
+                Board activity
               </button>
             )}
             <button

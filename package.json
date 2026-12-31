@@ -36,9 +36,12 @@
     "next": "^16.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "socket.io-client": "^4.8.4",
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.10.0",
+    "@playwright/test": "^1.55.0",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -46,8 +49,6 @@
     "eslint-config-next": "^16.0.0",
     "prettier": "^3",
     "typescript": "^5.9.0",
-    "vitest": "^4",
-    "@playwright/test": "^1.55.0",
-    "@axe-core/playwright": "^4.10.0"
+    "vitest": "^4"
   }
 }

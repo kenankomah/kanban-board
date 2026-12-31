@@ -6,6 +6,7 @@ export type View =
       type:
         | "backups"
         | "board-actions"
+        | "board-activity"
         | "create-board"
         | "create-from-brief"
         | "delete-board"

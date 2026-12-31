@@ -10,7 +10,7 @@ import { columnKey } from "./model";
 
 function BoardView() {
   const { pages, showPage, reveal } = useColumnPages();
-  const { board, boards, auth, canWrite } = useWorkspace();
+  const { board, boards, auth, realtimeStatus, canWrite } = useWorkspace();
   const [compact, setCompact] = useState(false);
   const total = board?.columns.reduce((sum, c) => sum + c.tasks.length, 0) ?? 0;
   const done =
@@ -63,6 +63,15 @@ function BoardView() {
           >
             + <span>New </span>task
           </button>
+          {board && auth?.status === "authenticated" && (
+            <button
+              className="secondary"
+              aria-label="Board activity"
+              onClick={() => open({ type: "board-activity" })}
+            >
+              Activity
+            </button>
+          )}
           {board && (
             <button
               className="icon actions"
@@ -95,6 +104,22 @@ function BoardView() {
                   : `${board.columns.length} ${board.columns.length === 1 ? "column" : "columns"}`}
                 {auth?.activeRole === "viewer" && (
                   <> &nbsp;·&nbsp; Read-only viewer</>
+                )}
+                {auth?.status === "authenticated" && realtimeStatus && (
+                  <>
+                    {" "}
+                    &nbsp;·&nbsp;{" "}
+                    <span
+                      className={`live-indicator live-${realtimeStatus}`}
+                      aria-live="polite"
+                    >
+                      {realtimeStatus === "connected"
+                        ? "Live"
+                        : realtimeStatus === "connecting"
+                          ? "Connecting…"
+                          : "REST mode"}
+                    </span>
+                  </>
                 )}
               </p>
             )}

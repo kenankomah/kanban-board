@@ -714,3 +714,63 @@ export const submitForReviewResponseSchema = z.object({
 export type SubmitForReviewResponse = z.infer<
   typeof submitForReviewResponseSchema
 >;
+
+// ============================================================================
+// Phase 5: Real-Time Collaboration & Project History (Socket.IO)
+// ============================================================================
+
+export const REALTIME_EVENTS = {
+  BOARD_SUBSCRIBE: "board:subscribe",
+  BOARD_UNSUBSCRIBE: "board:unsubscribe",
+  WORKSPACE_SUBSCRIBE: "workspace:subscribe",
+  BOARD_EVENT: "board:event",
+  WORKSPACE_EVENT: "workspace:event",
+  ACCESS_REVOKED: "access:revoked",
+} as const;
+
+export const realtimeBoardEventPayloadSchema = z.object({
+  board: boardDtoSchema.optional(),
+  deletedBoardId: z.string().min(1).optional(),
+  comment: taskCommentDtoSchema.optional(),
+  activityEvent: activityEventDtoSchema.optional(),
+});
+
+export const realtimeBoardEventSchema = z.object({
+  eventId: z.string().min(1),
+  workspaceId: z.string().min(1),
+  boardId: z.string().min(1),
+  boardRevision: z.number().int().min(1).nullable(),
+  action: z.string().min(1),
+  actorType: actorTypeSchema,
+  actorLabel: z.string().min(1),
+  createdAt: z.string(),
+  payload: realtimeBoardEventPayloadSchema,
+});
+export type RealtimeBoardEventDto = z.infer<typeof realtimeBoardEventSchema>;
+
+export const realtimeAccessRevokedSchema = z.object({
+  workspaceId: z.string().min(1),
+  userId: z.string().min(1),
+  reason: z.enum(["membership_removed", "role_changed"]),
+  role: workspaceRoleSchema.optional(),
+});
+export type RealtimeAccessRevokedDto = z.infer<
+  typeof realtimeAccessRevokedSchema
+>;
+
+export const realtimeSubscribeAckSchema = z.discriminatedUnion("ok", [
+  z.object({
+    ok: z.literal(true),
+    boardId: z.string().min(1).optional(),
+    workspaceId: z.string().min(1).optional(),
+    boardRevision: z.number().int().min(1).optional(),
+  }),
+  z.object({
+    ok: z.literal(false),
+    status: z.number().int(),
+    error: z.string().min(1),
+  }),
+]);
+export type RealtimeSubscribeAckDto = z.infer<
+  typeof realtimeSubscribeAckSchema
+>;

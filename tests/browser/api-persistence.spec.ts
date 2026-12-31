@@ -356,4 +356,141 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
       page.locator(".card", { hasText: "Deliver Filing timeline" }),
     ).toBeVisible();
   });
+
+  test("Phase 5: synchronizes human and agent mutations live across browsers without reload and drops access immediately on revocation", async ({
+    browser,
+    page,
+    request,
+  }) => {
+    const tag = Date.now().toString(36);
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:4001";
+    const ownerEmail = `p5-owner-${tag}@test.local`;
+    const editorEmail = `p5-editor-${tag}@test.local`;
+
+    await registerUser(page, {
+      name: "Realtime Owner",
+      email: ownerEmail,
+      password: "strong-password-123",
+    });
+
+    // Create shared board
+    await button(page, "+ Create New Board").click();
+    await page.getByLabel("Board name", { exact: true }).fill(`Live Sync ${tag}`);
+    await page.getByLabel("Column 1", { exact: true }).fill("Todo");
+    await button(page, "Create board").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      `Live Sync ${tag}`,
+    );
+    await expect(page.locator(".live-indicator")).toHaveText("Live");
+
+    // Invite editor & mint an agent token from the Owner's Workspace & access panel
+    await button(page, "Workspace & access").click();
+    await page.getByLabel("Collaborator email").fill(editorEmail);
+    await button(page, "Create invitation").click();
+    const inviteToken = await page
+      .getByLabel("One-time invitation token")
+      .inputValue();
+
+    await page.getByRole("tab", { name: /Agent tokens/i }).click();
+    await button(page, "Create agent token").click();
+    const agentToken = await page
+      .getByLabel("One-time agent token")
+      .inputValue();
+    await page.keyboard.press("Escape");
+
+    // Open second independent browser context as Editor and accept invitation
+    const editorCtx = await browser.newContext();
+    const editorPage = await editorCtx.newPage();
+    try {
+      await registerUser(editorPage, {
+        name: "Realtime Editor",
+        email: editorEmail,
+        password: "strong-password-123",
+      });
+      await button(editorPage, "Workspace & access").click();
+      await editorPage.getByRole("tab", { name: "Join / Create" }).click();
+      await editorPage.getByLabel("Invitation token").fill(inviteToken);
+      await button(editorPage, "Accept invitation").click();
+
+      await expect(editorPage.getByRole("heading", { level: 1 })).toHaveText(
+        `Live Sync ${tag}`,
+      );
+      await expect(editorPage.locator(".live-indicator")).toHaveText("Live");
+
+      // 1. Owner creates a task -> Editor sees it LIVE without reload
+      await button(page, "Add new task").click();
+      await page.getByLabel("Title").fill(`Socket Task ${tag}`);
+      await button(page, "Create task").click();
+
+      await expect(
+        editorPage.locator(".card", { hasText: `Socket Task ${tag}` }),
+      ).toBeVisible();
+
+      // 2. Agent claims & submits the task for review via API -> BOTH browsers update LIVE without reload
+      const boardsRes = await request.get(`${apiUrl}/boards`, {
+        headers: { Authorization: `Bearer ${agentToken}` },
+      });
+      expect(boardsRes.ok()).toBe(true);
+      const boardsJson = (await boardsRes.json()) as {
+        boards: Array<{
+          id: string;
+          name: string;
+          columns: Array<{ tasks: Array<{ id: string; title: string }> }>;
+        }>;
+      };
+      const sharedBoard = boardsJson.boards.find(
+        (b) => b.name === `Live Sync ${tag}`,
+      )!;
+      const taskId = sharedBoard.columns
+        .flatMap((c) => c.tasks)
+        .find((t) => t.title === `Socket Task ${tag}`)!.id;
+
+      const claimRes = await request.post(`${apiUrl}/tasks/${taskId}/claim`, {
+        headers: { Authorization: `Bearer ${agentToken}` },
+        data: { agentName: "Playwright MCP Agent" },
+      });
+      expect(claimRes.status()).toBe(200);
+
+      const reviewRes = await request.post(
+        `${apiUrl}/tasks/${taskId}/submit-for-review`,
+        {
+          headers: { Authorization: `Bearer ${agentToken}` },
+          data: {
+            summary: "Completed live-sync verification.",
+            testsRun: ["playwright"],
+            evidence: ["Live Socket.IO update verified"],
+          },
+        },
+      );
+      expect(reviewRes.status()).toBe(200);
+
+      // Without reloading, Editor sees the card moved into the Review column
+      const reviewLane = editorPage.locator(".lane", { hasText: "Review" });
+      await expect(
+        reviewLane.locator(".card", { hasText: `Socket Task ${tag}` }),
+      ).toBeVisible();
+
+      // Open Board Activity panel on Owner's page and verify human + agent attribution
+      await page.getByRole("button", { name: "Board activity" }).click();
+      await expect(page.getByRole("dialog", { name: "Board activity" })).toBeVisible();
+      await expect(page.locator(".activity-item", { hasText: "task.submitted_for_review" })).toContainText("agent");
+      await page.getByRole("button", { name: /^Agents \(/ }).click();
+      await expect(page.locator(".activity-item", { hasText: "task.claimed" })).toBeVisible();
+      await page.keyboard.press("Escape");
+
+      // 3. Owner revokes Editor's membership -> Editor's browser drops the workspace LIVE without reload
+      await button(page, "Workspace & access").click();
+      const editorRow = page.locator(".member-row", { hasText: editorEmail });
+      await editorRow.getByRole("button", { name: "Revoke" }).click();
+      await page.keyboard.press("Escape");
+
+      await expect(
+        editorPage
+          .getByRole("navigation", { name: "Project boards" })
+          .getByRole("button", { name: new RegExp(`Live Sync ${tag}`) }),
+      ).toHaveCount(0);
+    } finally {
+      await editorCtx.close();
+    }
+  });
 });

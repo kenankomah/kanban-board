@@ -1,6 +1,7 @@
 import type {
   BoardDto,
   LoginInput,
+  RealtimeBoardEventDto,
   RegisterInput,
   UserDto,
   WorkspaceRoleDto,
@@ -19,6 +20,8 @@ export type StoreStatus =
   | "failed"
   | "invalid";
 
+export type RealtimeStatus = "disconnected" | "connecting" | "connected";
+
 export type AuthState = {
   status: "checking" | "authenticated" | "unauthenticated";
   user: UserDto | null;
@@ -32,6 +35,7 @@ export type StoreSnapshot = {
   status: StoreStatus;
   errorMessage?: string;
   auth?: AuthState;
+  realtimeStatus?: RealtimeStatus;
 };
 
 export type ImportBoardsResult = {
@@ -69,4 +73,7 @@ export interface BoardStore {
     board: BoardDto,
     options?: { select?: boolean },
   ) => void;
+  subscribeRealtimeEvents?: (
+    listener: (event: RealtimeBoardEventDto) => void,
+  ) => () => void;
 }

@@ -5,6 +5,7 @@ import { AuthModule } from "./auth/auth.module";
 import { BoardsModule } from "./boards/boards.module";
 import { HealthController } from "./health/health.controller";
 import { PrismaModule } from "./prisma/prisma.module";
+import { RealtimeModule } from "./realtime/realtime.module";
 import { TasksModule } from "./tasks/tasks.module";
 import { WorkspacesModule } from "./workspaces/workspaces.module";
 
@@ -13,6 +14,7 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
     PrismaModule,
     ActivityModule,
     AuthModule,
+    RealtimeModule,
     WorkspacesModule,
     BoardsModule,
     TasksModule,

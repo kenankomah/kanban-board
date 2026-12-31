@@ -596,6 +596,15 @@ export function WorkspacePanel({ close }: { close: () => void }) {
             <ul className="activity-list">
               {events.map((ev) => (
                 <li key={ev.id}>
+                  <span
+                    className={
+                      ev.actorType === "agent"
+                        ? "badge badge-inferred"
+                        : "badge"
+                    }
+                  >
+                    {ev.actorType === "agent" ? "agent" : "human"}
+                  </span>{" "}
                   <strong>{ev.action}</strong> — {ev.actorLabel}
                   <small>{new Date(ev.createdAt).toLocaleString()}</small>
                 </li>

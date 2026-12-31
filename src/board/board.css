@@ -965,3 +965,71 @@
   white-space: pre-wrap;
   font-size: 0.9rem;
 }
+
+.kanban .live-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.82rem;
+}
+
+.kanban .live-indicator::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+
+.kanban .live-connected::before {
+  background: #2f7d4c;
+}
+
+.kanban .live-connecting::before {
+  background: #b4690e;
+}
+
+.kanban .activity-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.kanban .activity-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kanban .activity-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kanban .activity-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.kanban .activity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.kanban .activity-actor {
+  font-size: 0.85rem;
+}
+
+.kanban .activity-detail {
+  color: var(--muted);
+}

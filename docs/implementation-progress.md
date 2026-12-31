@@ -200,3 +200,45 @@
 - **Remaining issues and next phase**:
   - Firefox and WebKit Playwright suites not run locally.
   - **Release 1 (Phases 1–4) is now complete.** Next phase: **Phase 5 — Real-time collaboration with Socket.IO** (instant multi-tab/multi-user/agent-to-browser board synchronization, authenticated workspace/board rooms, and live reconnect recovery).
+
+### Phase 5 — Real-time collaboration with Socket.IO
+- **Outcome and user-visible changes**:
+  - Added a NestJS Socket.IO gateway (`api/src/realtime/realtime.gateway.ts`, `realtime.service.ts`, `realtime.module.ts`) sharing the exact same credential verifier (`authenticateCredentials` in `api/src/auth/session-auth.guard.ts`) and CORS policy (`api/src/realtime/cors.util.ts`) as the REST API.
+  - Every Socket.IO handshake is authenticated against live PostgreSQL `Session` cookies (`kanban_session`) or `Authorization: Bearer folio_pat_...` agent tokens before connecting; `board:subscribe` and `workspace:subscribe` enforce per-board/per-workspace `AccessPolicyService` checks (`404` on non-member IDs).
+  - Wired **persist-before-emit** across `BoardsService`, `TasksService`, and `AiService`: `ActivityService.record` persists and returns the `ActivityEvent` inside each PostgreSQL transaction, and `RealtimeService.emitBoardEvent` emits `{ eventId, workspaceId, boardId, boardRevision, action, actorType, actorLabel, createdAt, payload }` ONLY after the transaction commits.
+  - Added **immediate subscription revocation** in `WorkspacesService`: removing a member immediately evicts all of that user's open sockets from `workspace:${id}` and every `board:${id}` room in that workspace and emits `access:revoked` (`membership_removed`); role changes emit `access:revoked` (`role_changed`) so downgraded viewers switch to read-only immediately; revoking an `AgentToken` disconnects any sockets bound to that token.
+  - Integrated `socket.io-client` into `ApiWorkspaceStore` (`src/board/apiStorage.ts`) with duplicate `eventId` filtering, stale/older `boardRevision` rejection, automatic REST `getBoard` refetch on revision gaps, full workspace resync on Socket.IO reconnect, and seamless **REST-only fallback** when sockets are unavailable.
+  - Added a live **Board activity** panel (`src/board/ActivityPanel.tsx`, opened from the API-mode header **Activity** button or **Board actions**) with All / Humans / Agents filters and explicit `human` vs `agent` badges, live incoming comments inside `TaskDetails`, and a subtle `Live` / `Connecting…` / `REST mode` status indicator in API mode while keeping local browser-storage mode 100% untouched.
+- **Files or modules to review**:
+  - Shared real-time contracts: `shared/contracts.ts`
+  - Backend Socket.IO & persist-before-emit: `api/src/auth/session-auth.guard.ts`, `api/src/activity/activity.service.ts`, `api/src/realtime/cors.util.ts`, `api/src/realtime/realtime.service.ts`, `api/src/realtime/realtime.gateway.ts`, `api/src/realtime/realtime.module.ts`, `api/src/app.module.ts`, `api/src/main.ts`, `api/src/boards/boards.service.ts`, `api/src/tasks/tasks.service.ts`, `api/src/ai/ai.service.ts`, `api/src/workspaces/workspaces.service.ts`
+  - Frontend real-time store & live UI: `src/board/storeTypes.ts`, `src/board/apiStorage.ts`, `src/board/WorkspaceProvider.tsx`, `src/board/ActivityPanel.tsx`, `src/board/TaskDetails.tsx`, `src/board/WorkspacePanel.tsx`, `src/board/BoardView.tsx`, `src/board/BoardDialog.tsx`, `src/board/useBoardDialog.ts`, `src/board/board.css`
+  - Tests: `api/test/realtime-collaboration.integration.spec.ts`, `tests/unit/apiStorage.test.ts`, `tests/browser/api-persistence.spec.ts`
+- **Setup, migration and run commands**:
+  - No new database migration required (reuses persisted `ActivityEvent` and `TaskComment` tables).
+  - `npm install` and `npm run api:install` (installs `socket.io-client`, `socket.io`, `@nestjs/websockets`, `@nestjs/platform-socket.io`)
+  - `npm run api:dev` (Terminal 1: NestJS HTTP + Socket.IO server on `http://127.0.0.1:4000`)
+  - `npm run dev:api` (Terminal 2: Next.js on `http://127.0.0.1:3000`)
+- **Automated checks and results**:
+  - `npm run lint` — PASS (0 warnings)
+  - `npm run typecheck` — PASS
+  - `npm test` — PASS (5 files, 25 unit tests including Socket.IO reconciliation, duplicate `eventId` dedup, stale revision rejection, gap-triggered REST refetch, and immediate revocation)
+  - `npm run api:typecheck` & `npm run api:build` — PASS
+  - `npm run api:test` — PASS (5 files, 17 PostgreSQL integration tests including `api/test/realtime-collaboration.integration.spec.ts`: unauthenticated handshake rejection, cross-workspace `404` subscription block, persist-before-emit verification against `ActivityEvent`, human vs agent attribution, role-downgrade notice, and immediate room eviction on membership removal)
+  - `npm run mcp:test` — PASS (1 file, 2 live stdio integration tests)
+  - `npm run build` — PASS
+  - `npm run test:e2e:api` — PASS (5/5 Playwright tests including two-browser live Socket.IO sync, agent claim/review live updates without reload, live Board Activity human/agent filter, and immediate membership revocation across contexts)
+  - `npm run test:e2e -- --project=chromium` — PASS (40/40 local-mode tests, 5 API tests skipped)
+- **Live integrations verified, simulated or unavailable**:
+  - Verified live: NestJS + Socket.IO WebSocket server, cookie & Bearer handshake auth, PostgreSQL persist-before-emit `ActivityEvent` rows, multi-browser live Chromium sync, and agent-to-browser live sync.
+  - Not run in this session: Firefox and WebKit Playwright projects.
+- **One design decision and its trade-off**:
+  - **Single-process in-memory Socket.IO rooms with PostgreSQL persist-before-emit and authoritative REST snapshot reconciliation**: emitting strictly after `prisma.$transaction` commits guarantees zero phantom real-time events and lets every client verify ordering against `Board.revision`, refetching via REST on any gap or reconnect (and degrading cleanly to REST-only if WebSockets are blocked). Trade-off: horizontal scaling across multiple API processes later will require plugging in the Socket.IO Redis adapter (which fits cleanly into `RealtimeGateway` without changing any client contract or room authorization logic).
+- **Manual demo steps**:
+  1. Start `npm run api:dev` and `npm run dev:api`, open `http://127.0.0.1:3000` in two browser windows signed in as `alice@folio.local` and `bob@folio.local` on the same shared board; verify both show the green `Live` indicator.
+  2. Create, edit, or drag a card in Window 1 and watch Window 2 update instantaneously without reloading.
+  3. Run an MCP coding agent (or `POST /tasks/:id/claim` + `/submit-for-review` with an agent token) and watch the card move to **Review** live in both browsers; click **Activity** in the header and toggle **All / Humans / Agents** to inspect live attribution.
+  4. Revoke Bob's membership in Alice's **Workspace & access** panel and watch Bob's window drop the workspace immediately without a refresh.
+- **Remaining issues and next phase**:
+  - Firefox and WebKit Playwright suites not run locally.
+  - Next phase: **Phase 6 — Project memory with RAG** (`Document`, `DocumentSection`, `DocumentChunk` with `tsvector` + `pgvector`, workspace/board-scoped hybrid retrieval, **Ask this board** with server-constructed citations and abstention, and `search_project_knowledge` in `mcp/`).

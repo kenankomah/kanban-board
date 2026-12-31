@@ -38,6 +38,7 @@ export function useWorkspace() {
     dispatch: store.dispatch,
     setEditing: store.setEditing,
     auth,
+    realtimeStatus: snapshot.realtimeStatus,
     canWrite,
     canDeleteBoard,
   };

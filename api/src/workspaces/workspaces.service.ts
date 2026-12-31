@@ -24,6 +24,7 @@ import type {
 } from "../../../shared/contracts";
 import { ActivityService } from "../activity/activity.service";
 import { AuthService } from "../auth/auth.service";
+import { RealtimeService } from "../realtime/realtime.service";
 import {
   generateOpaqueToken,
   hashOpaqueToken,
@@ -88,6 +89,7 @@ export class WorkspacesService {
     private readonly authService: AuthService,
     private readonly policy: AccessPolicyService,
     private readonly activity: ActivityService,
+    private readonly realtime: RealtimeService,
   ) {}
 
   listWorkspaces(actor: AuthenticatedActor): Promise<WorkspaceSummaryDto[]> {
@@ -175,7 +177,7 @@ export class WorkspacesService {
 
     const nextRole = toPrismaRole(input.role);
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const membership = await tx.membership.findUnique({
         where: { workspaceId_userId: { workspaceId, userId: targetUserId } },
         include: { user: { select: { id: true, email: true, name: true } } },
@@ -225,6 +227,13 @@ export class WorkspacesService {
         joinedAt: updated.createdAt.toISOString(),
       };
     });
+
+    this.realtime.notifyUserRoleChanged(
+      workspaceId,
+      targetUserId,
+      result.role,
+    );
+    return result;
   }
 
   async removeMember(
@@ -275,6 +284,7 @@ export class WorkspacesService {
       });
     });
 
+    await this.realtime.revokeUserWorkspaceAccess(workspaceId, targetUserId);
     return { removedUserId: targetUserId };
   }
 
@@ -666,6 +676,7 @@ export class WorkspacesService {
       });
     });
 
+    await this.realtime.revokeAgentTokenSockets(tokenId);
     return { revokedId: tokenId };
   }
 }

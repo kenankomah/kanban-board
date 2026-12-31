@@ -55,7 +55,7 @@ jobs:
       - run: npm run api:install
       - run: npm run mcp:install
       - run: npm run api:generate
-      - run: npm --prefix api exec prisma migrate deploy
+      - run: npm run api:migrate
       - run: npm run api:typecheck
       - run: npm run api:build
       - run: npm run api:test

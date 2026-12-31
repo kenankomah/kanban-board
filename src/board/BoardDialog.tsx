@@ -150,9 +150,10 @@ export function BoardDialog({
         );
       case "board-actions":
         return (
-          <>
+          <div className="action-groups">
             {canWrite && (
-              <>
+              <div className="action-group">
+                <p className="action-group-label">Board</p>
                 <button
                   className="secondary"
                   onClick={() => open({ type: "edit-board" })}
@@ -173,18 +174,11 @@ export function BoardDialog({
                     Create board from brief
                   </button>
                 )}
-              </>
-            )}
-            {canDeleteBoard && (
-              <button
-                className="danger"
-                onClick={() => open({ type: "delete-board" })}
-              >
-                Delete board
-              </button>
+              </div>
             )}
             {auth?.status === "authenticated" && board && (
-              <>
+              <div className="action-group">
+                <p className="action-group-label">AI &amp; integrations</p>
                 <button
                   className="secondary"
                   onClick={() => open({ type: "sprint-planner" })}
@@ -209,31 +203,44 @@ export function BoardDialog({
                 >
                   GitHub integration
                 </button>
-              </>
+              </div>
             )}
-            {board && onToggleFilters && (
+            <div className="action-group">
+              <p className="action-group-label">Tools</p>
+              {board && onToggleFilters && (
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    onToggleFilters();
+                    close();
+                  }}
+                >
+                  Filter &amp; highlight tasks
+                </button>
+              )}
               <button
                 className="secondary"
-                onClick={() => {
-                  onToggleFilters();
-                  close();
-                }}
+                onClick={() => open({ type: "backups" })}
               >
-                Filter &amp; highlight tasks
+                Backups
               </button>
+              <button
+                className="secondary"
+                onClick={() => open({ type: "how-to-guide" })}
+              >
+                How-to guide
+              </button>
+            </div>
+            {canDeleteBoard && (
+              <div className="action-group action-group-danger">
+                <button
+                  className="danger"
+                  onClick={() => open({ type: "delete-board" })}
+                >
+                  Delete board
+                </button>
+              </div>
             )}
-            <button
-              className="secondary"
-              onClick={() => open({ type: "backups" })}
-            >
-              Backups
-            </button>
-            <button
-              className="secondary"
-              onClick={() => open({ type: "how-to-guide" })}
-            >
-              How-to guide
-            </button>
             {webMcpStatus?.available && (
               <p className="webmcp-status">
                 Browser tools active ({webMcpStatus.registeredTools.length} WebMCP{" "}
@@ -241,7 +248,7 @@ export function BoardDialog({
                 <code>{webMcpStatus.hostKind}</code>)
               </p>
             )}
-          </>
+          </div>
         );
       case "delete-board":
         return (
@@ -293,8 +300,18 @@ export function BoardDialog({
         return view satisfies never;
     }
   }
+  const wideViews = new Set<View["type"]>([
+    "ask-board",
+    "board-activity",
+    "create-from-brief",
+    "github-integration",
+    "how-to-guide",
+    "sprint-planner",
+    "workspace-access",
+  ]);
   return (
     <Dialog
+      wide={wideViews.has(view.type)}
       title={
         view.type === "view-task" && found
           ? found.task.title

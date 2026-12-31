@@ -63,20 +63,22 @@ export function BoardList({ open }: { open: Open }) {
       ))}
 
       {canWrite && (
-        <button
-          className="create"
-          onClick={() => open({ type: "create-board" })}
-        >
-          + New board
-        </button>
-      )}
-      {canWrite && auth?.status === "authenticated" && (
-        <button
-          className="create"
-          onClick={() => open({ type: "create-from-brief" })}
-        >
-          + From brief
-        </button>
+        <div className="sidebar-create-actions">
+          <button
+            className="create"
+            onClick={() => open({ type: "create-board" })}
+          >
+            + New board
+          </button>
+          {auth?.status === "authenticated" && (
+            <button
+              className="create"
+              onClick={() => open({ type: "create-from-brief" })}
+            >
+              + From brief
+            </button>
+          )}
+        </div>
       )}
     </nav>
   );

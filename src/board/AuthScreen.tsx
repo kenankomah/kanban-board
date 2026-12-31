@@ -43,11 +43,22 @@ export function AuthScreen() {
   return (
     <main className="auth-shell">
       <section className="auth-card" aria-labelledby="auth-heading">
-        <span className="brand">Folio</span>
-        <h1 id="auth-heading">
-          {mode === "login" ? "Sign in to your workspace" : "Create an account"}
-        </h1>
-        <div className="row" role="tablist" aria-label="Authentication mode">
+        <div className="auth-header">
+          <span className="brand">Folio</span>
+          <h1 id="auth-heading">
+            {mode === "login"
+              ? "Sign in to your workspace"
+              : "Create an account"}
+          </h1>
+          <p className="summary">
+            Organize projects, collaborate live, and plan sprints with AI.
+          </p>
+        </div>
+        <div
+          className="auth-tabs"
+          role="tablist"
+          aria-label="Authentication mode"
+        >
           <button
             type="button"
             role="tab"
@@ -133,7 +144,7 @@ export function AuthScreen() {
           <p className="summary">
             New to Folio? Read the walkthrough before signing in.
           </p>
-          <div className="row">
+          <div className="auth-guide-actions">
             <button
               type="button"
               className="secondary"
@@ -149,6 +160,7 @@ export function AuthScreen() {
       </section>
       {showGuide && (
         <Dialog
+          wide
           title="How to use Folio — step-by-step guide"
           close={() => setShowGuide(false)}
         >

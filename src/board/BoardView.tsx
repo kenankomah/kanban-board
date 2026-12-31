@@ -303,29 +303,29 @@ function BoardView() {
             + <span>New </span>task
           </button>
           {board && auth?.status === "authenticated" && (
-            <>
+            <div className="tools-secondary" role="group" aria-label="Workspace tools">
               <button
-                className="secondary"
+                className="secondary tool-chip"
                 aria-label="Sprint planner and summaries"
                 onClick={() => open({ type: "sprint-planner" })}
               >
                 Plan
               </button>
               <button
-                className="secondary"
+                className="secondary tool-chip"
                 aria-label="Ask this board"
                 onClick={() => open({ type: "ask-board" })}
               >
                 Ask AI
               </button>
               <button
-                className="secondary"
+                className="secondary tool-chip"
                 aria-label="Board activity"
                 onClick={() => open({ type: "board-activity" })}
               >
                 Activity
               </button>
-            </>
+            </div>
           )}
           {board && (
             <button

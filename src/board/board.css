@@ -636,20 +636,55 @@
 
 .kanban .auth-shell {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: 32px 20px;
 }
 
 .kanban .auth-card {
-  width: min(440px, 100%);
+  width: min(460px, 100%);
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 28px;
+  gap: 18px;
+  padding: 30px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--surface, #fff);
+  box-shadow: 0 12px 32px rgba(39, 41, 31, 0.08);
+}
+
+.kanban .auth-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kanban .auth-card h1 {
+  font: 400 clamp(24px, 3vw, 30px)/1.2 var(--serif);
+  letter-spacing: -0.025em;
+  margin: 4px 0 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.kanban .auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.kanban .auth-tabs button {
+  min-height: 38px;
+  padding: 8px 12px;
+  font-size: 14px;
+  text-align: center;
 }
 
 .kanban .auth-card form,
@@ -660,38 +695,187 @@
   gap: 12px;
 }
 
+.kanban .auth-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.kanban .auth-guide-actions button {
+  min-height: 38px;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
 .kanban .workspace-switcher {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   padding: 12px;
-  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
 }
 
 .kanban .workspace-switcher select {
   width: 100%;
   margin-top: 4px;
-  padding: 6px 8px;
+  padding: 7px 10px;
+  font-size: 14px;
   border: 1px solid var(--line);
   border-radius: 6px;
+  background: #fff;
 }
 
 .kanban .workspace-switcher .account-meta {
-  font-size: 0.85rem;
-  opacity: 0.85;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.kanban .workspace-switcher .account-meta span {
+  text-transform: capitalize;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .kanban .workspace-switcher-actions {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .kanban .workspace-switcher-actions button {
-  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
   min-height: 36px;
-  padding: 6px 8px;
+  margin: 0;
+  padding: 7px 10px;
+  font-size: 13px;
   text-align: center;
-  border-bottom: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.kanban .workspace-switcher-actions button:hover {
+  background: #ebe4d4;
+  color: var(--ink);
+}
+
+.kanban .sidebar-create-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 10px;
+}
+
+.kanban .sidebar-create-actions .create {
+  margin-top: 0;
+}
+
+.kanban .tools-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+}
+
+.kanban .tool-chip {
+  min-height: 38px;
+  padding: 8px 13px;
+  font-size: 14px;
+}
+
+@media (max-width: 960px) {
+  .kanban header:has(.tools-secondary) {
+    flex-wrap: wrap;
+    padding-block: 8px;
+  }
+  .kanban header:has(.tools-secondary) .tools {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .kanban .tools-secondary {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+.kanban dialog.dialog-wide {
+  width: min(680px, 94vw);
+  box-shadow: 0 20px 56px rgba(39, 41, 31, 0.2);
+}
+
+.kanban dialog.dialog-wide .panel-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  margin: -24px -24px 0;
+  padding: 18px 24px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.kanban .action-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.kanban .action-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kanban .action-group-label {
+  font: 700 11px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0;
+}
+
+.kanban .action-group button {
+  width: 100%;
+  text-align: left;
+  padding: 10px 14px;
+  min-height: 40px;
+}
+
+.kanban .action-group-danger {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.kanban .action-group-danger button {
+  text-align: center;
+}
+
+.kanban [role="tablist"].row {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.kanban [role="tablist"].row > button {
+  flex: 1 1 110px;
+  min-height: 36px;
+  padding: 7px 10px;
+  font-size: 13.5px;
+  text-align: center;
 }
 
 .kanban .member-row {

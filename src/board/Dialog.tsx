@@ -29,10 +29,12 @@ export function useDraftGuard(changed: boolean) {
 export function Dialog({
   title,
   close,
+  wide = false,
   children,
 }: {
   title: string;
   close: () => void;
+  wide?: boolean;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -69,6 +71,7 @@ export function Dialog({
   return (
     <dialog
       ref={dialog}
+      className={wide ? "dialog-wide" : undefined}
       aria-labelledby="dialog-title"
       onCancel={(e) => {
         e.preventDefault();
@@ -79,7 +82,7 @@ export function Dialog({
       }}
     >
       <section className="panel">
-        <div className="row">
+        <div className={wide ? "row panel-header" : "row"}>
           <h2 id="dialog-title">
             {confirm ? "Discard unsaved changes?" : title}
           </h2>

@@ -1003,4 +1003,48 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     await expect(doneLane.locator(".card")).toHaveCount(0);
     await expect(reviewLane.locator(".card")).toHaveCount(1);
   });
+
+  test("Pre-login guide: step-by-step how-to guide is available before signing in via both modal and /guide page", async ({
+    page,
+  }) => {
+    // 1. Open unauthenticated sign-in screen and open the inline step-by-step guide modal
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { name: "Sign in to your workspace" }),
+    ).toBeVisible();
+
+    await button(page, "How to use Folio").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("Step 1 of 10")).toBeVisible();
+    await expect(
+      dialog.getByRole("heading", {
+        name: /Sign in, create a workspace, or use Local Mode/i,
+      }),
+    ).toBeVisible();
+
+    // Advance to Step 2 in step-by-step mode, then switch to All 10 steps
+    await dialog.getByRole("button", { name: "Next step →" }).click();
+    await expect(dialog.getByText("Step 2 of 10")).toBeVisible();
+    await dialog.getByRole("button", { name: "All 10 steps" }).click();
+    await expect(dialog.locator(".guide-step-card")).toHaveCount(10);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // 2. Navigate directly to the standalone /guide page while still signed out
+    await page.getByRole("link", { name: "Open full guide page" }).click();
+    await expect(page).toHaveURL(/\/guide$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Step-by-step how-to guide" }),
+    ).toBeVisible();
+    await expect(page.locator(".guide-step-card")).toHaveCount(10);
+
+    // Return to sign-in screen cleanly
+    await page
+      .getByRole("link", { name: /Back to sign in & boards/i })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Sign in to your workspace" }),
+    ).toBeVisible();
+  });
 });

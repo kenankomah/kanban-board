@@ -1,5 +1,8 @@
 "use client";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { Dialog } from "./Dialog";
+import { HowToGuide } from "./HowToGuide";
 import { useWorkspaceActions } from "./WorkspaceProvider";
 
 export function AuthScreen() {
@@ -11,6 +14,7 @@ export function AuthScreen() {
   const [workspaceName, setWorkspaceName] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -125,7 +129,32 @@ export function AuthScreen() {
                 : "Create account"}
           </button>
         </form>
+        <div className="auth-guide-bar">
+          <p className="summary">
+            New to Folio? Read the walkthrough before signing in.
+          </p>
+          <div className="row">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setShowGuide(true)}
+            >
+              How to use Folio
+            </button>
+            <Link href="/guide" className="guide-inline-link">
+              Open full guide page
+            </Link>
+          </div>
+        </div>
       </section>
+      {showGuide && (
+        <Dialog
+          title="How to use Folio — step-by-step guide"
+          close={() => setShowGuide(false)}
+        >
+          <HowToGuide compact />
+        </Dialog>
+      )}
     </main>
   );
 }

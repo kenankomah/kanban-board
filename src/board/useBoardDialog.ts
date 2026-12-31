@@ -12,6 +12,7 @@ export type View =
         | "create-from-brief"
         | "delete-board"
         | "github-integration"
+        | "how-to-guide"
         | "sprint-planner"
         | "workspace-access";
     }

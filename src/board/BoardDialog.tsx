@@ -4,6 +4,7 @@ import { BackupPanel } from "./BackupPanel";
 import { BriefImportPanel } from "./BriefImportPanel";
 import { Dialog } from "./Dialog";
 import { GitHubIntegrationPanel } from "./GitHubIntegrationPanel";
+import { HowToGuide } from "./HowToGuide";
 import {
   SprintPlannerPanel,
   type ActiveSprintPreview,
@@ -29,6 +30,7 @@ const titles = {
   "edit-task": "Edit task",
   "delete-task": "Delete task",
   "github-integration": "GitHub integration",
+  "how-to-guide": "How to use Folio — step-by-step guide",
   "sprint-planner": "Sprint planner & summaries",
   "view-task": "View task",
   "workspace-access": "Workspace & access",
@@ -122,6 +124,8 @@ export function BoardDialog({
         return board && <ActivityPanel board={board} />;
       case "github-integration":
         return board && <GitHubIntegrationPanel board={board} />;
+      case "how-to-guide":
+        return <HowToGuide compact />;
       case "backups":
         return <BackupPanel done={() => complete("Boards imported")} />;
       case "create-board":
@@ -223,6 +227,12 @@ export function BoardDialog({
               onClick={() => open({ type: "backups" })}
             >
               Backups
+            </button>
+            <button
+              className="secondary"
+              onClick={() => open({ type: "how-to-guide" })}
+            >
+              How-to guide
             </button>
             {webMcpStatus?.available && (
               <p className="webmcp-status">

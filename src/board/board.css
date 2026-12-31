@@ -1467,3 +1467,182 @@
   font-size: 0.8rem;
   color: var(--muted);
 }
+
+/* Step-by-step How-To Guide (pre-login AuthScreen, /guide page, and Board actions) */
+.kanban .auth-guide-bar {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kanban .auth-guide-bar .row {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.kanban .guide-inline-link,
+.kanban .guide-back-link {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 0.9rem;
+}
+
+.kanban.guide-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--paper);
+  padding: 28px var(--gutter) 56px;
+}
+
+.kanban .guide-page-header,
+.kanban .guide-page-main {
+  width: min(860px, 100%);
+  margin: 0 auto;
+}
+
+.kanban .guide-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 18px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.kanban .guide-page-header h1 {
+  margin: 4px 0 0;
+  font-family: var(--serif);
+  font-size: clamp(1.5rem, 2.8vw, 2.1rem);
+  font-weight: 600;
+}
+
+.kanban .guide-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.kanban .guide-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kanban .guide-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kanban .guide-step-chip {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.82rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.kanban .guide-step-chip span {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.kanban .guide-step-chip.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.kanban .guide-step-chip.active span {
+  color: #fff;
+}
+
+.kanban .guide-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kanban .guide-step-card {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kanban .guide-step-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.kanban .guide-step-header h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.08rem;
+  font-weight: 600;
+}
+
+.kanban .guide-step-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.kanban .guide-step-summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.kanban .guide-action-list {
+  margin: 2px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.kanban .guide-tip {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent);
+  background: var(--paper);
+  border-radius: 0 6px 6px 0;
+  font-size: 0.86rem;
+}
+
+.kanban .guide-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+}

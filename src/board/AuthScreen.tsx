@@ -183,7 +183,7 @@ export function AuthScreen() {
               </p>
             </div>
             <div
-              className="auth-tabs grid grid-cols-2 gap-1.5 rounded-lg border border-solid border-line bg-paper p-1"
+              className="auth-tabs grid grid-cols-2 gap-1.5 rounded-lg p-1"
               role="tablist"
               aria-label="Authentication mode"
             >

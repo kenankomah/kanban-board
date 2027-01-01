@@ -5,7 +5,7 @@ import type { AuthProvidersResponse } from "../../shared/contracts";
 import { Dialog } from "./Dialog";
 import { HowToGuide } from "./HowToGuide";
 import { ProductTour } from "./ProductTour";
-import { ThemePicker } from "./ThemePicker";
+import { ThemeButton } from "./ThemePicker";
 import { useWorkspaceActions } from "./WorkspaceProvider";
 
 function GoogleLogo() {
@@ -167,7 +167,7 @@ export function AuthScreen() {
           >
             How to use AgentLane
           </button>
-          <ThemePicker />
+          <ThemeButton />
         </div>
         <div className="auth-layout">
           <ProductTour suspended={showGuide} />

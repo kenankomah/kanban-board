@@ -1108,7 +1108,8 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     if (process.platform === "win32")
       await expect(page).toHaveScreenshot("sign-in.png");
 
-    await page.getByLabel("Appearance").selectOption("dark");
+    await page.getByRole("button", { name: /^Appearance:/ }).click();
+    await page.getByRole("button", { name: "Dark", exact: true }).click();
     if (process.platform === "win32")
       await expect(page).toHaveScreenshot("sign-in-dark.png");
 

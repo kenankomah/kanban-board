@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 420" preserveAspectRatio="none">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .hill { fill: #819078 }
+      .ridge { fill: #405b50 }
+      .field { fill: #ebb461 }
+      .foreground { fill: #cc7354 }
+    }
+  </style>
+  <path class="hill" fill="#94ae91" d="M0 44Q112 18 250 84T505 52Q680 -42 820 76T1000 50V420H0Z"/>
+  <path class="ridge" fill="#24554c" d="M0 150Q160 9 325 108T664 100Q815 37 1000 100V420H0Z"/>
+  <path class="field" fill="#e6ab50" d="M0 244Q344 375 588 217T1000 167V420H0Z"/>
+  <path class="foreground" fill="#ed6a42" d="M0 268Q267 388 560 313T1000 188V420H0Z"/>
+  <path fill="#b84025" d="M0 305Q400 350 596 392T1000 256V420H0Z"/>
+  <path class="ridge" fill="#24554c" d="M0 327Q173 340 379 403T788 397Q900 339 1000 350V420H0Z"/>
+</svg>

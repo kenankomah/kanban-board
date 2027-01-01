@@ -3,6 +3,7 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @import "../board/board.css" layer(components);
+@import "../board/auth.css" layer(components);
 
 @source "../**/*.tsx";
 

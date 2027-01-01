@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { AuthProvidersResponse } from "../../shared/contracts";
 import { Dialog } from "./Dialog";
 import { HowToGuide } from "./HowToGuide";
+import { ProductTour } from "./ProductTour";
 import { ThemePicker } from "./ThemePicker";
 import { useWorkspaceActions } from "./WorkspaceProvider";
 
@@ -87,7 +88,10 @@ export function AuthScreen() {
       })
       .catch(() => {
         if (active) {
-          setGoogleProvider({ enabled: false, startPath: "/auth/google/start" });
+          setGoogleProvider({
+            enabled: false,
+            startPath: "/auth/google/start",
+          });
         }
       });
     return () => {
@@ -142,154 +146,165 @@ export function AuthScreen() {
     mode === "register" || Boolean(googleProvider?.enabled);
 
   return (
-    <main className="grid min-h-0 flex-1 place-items-center overflow-y-auto px-5 py-8">
-      <section className="auth-card" aria-labelledby="auth-heading">
-        <div className="flex flex-col gap-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="brand">AgentLane</span>
-            <ThemePicker />
-          </div>
-          <h1 id="auth-heading">
-            {mode === "login"
-              ? "Sign in to your workspace"
-              : "Create an account"}
-          </h1>
-          <p className="summary">
-            Organize projects, collaborate live, and plan sprints with AI.
-          </p>
-        </div>
-        <div
-          className="auth-tabs grid grid-cols-2 gap-1.5 rounded-lg border border-solid border-line bg-paper p-1"
-          role="tablist"
-          aria-label="Authentication mode"
+    <main className="overflow-y-auto">
+      <div className="auth-landscape">
+        <svg
+          className="auth-birds"
+          viewBox="0 0 80 46"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
         >
+          <path d="M1 25q9-5 16 3 5-10 16-10M47 9q7-4 12 1 5-8 13-7M55 39q6-3 11 1 5-8 11-8" />
+        </svg>
+        <div className="flex flex-wrap items-center justify-between gap-3 py-3 min-[810px]:py-4">
+          <span className="brand">AgentLane</span>
           <button
             type="button"
-            role="tab"
-            aria-selected={mode === "login"}
-            className={mode === "login" ? "primary" : "secondary"}
-            onClick={() => {
-              setMode("login");
-              setError("");
-            }}
+            className="ml-auto text-sm text-accent underline underline-offset-4 max-sm:order-last max-sm:basis-full max-sm:text-left"
+            onClick={() => setShowGuide(true)}
           >
-            Sign in
+            How to use AgentLane
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "register"}
-            className={mode === "register" ? "primary" : "secondary"}
-            onClick={() => {
-              setMode("register");
-              setError("");
-            }}
-          >
-            Create account
-          </button>
+          <ThemePicker />
         </div>
-        {showGoogleOption && (
-          <div className="flex flex-col gap-3">
-            <button
-              type="button"
-              className="secondary flex w-full items-center justify-center gap-2.5"
-              disabled={submitting}
-              onClick={startGoogleAuth}
-            >
-              <GoogleLogo />
-              <span>
-                {mode === "register"
-                  ? "Sign up with Google"
-                  : "Continue with Google"}
-              </span>
-            </button>
-            <div
-              className="flex items-center gap-3 text-[0.78rem] font-medium text-muted"
-              aria-hidden="true"
-            >
-              <span className="h-px flex-1 bg-line" />
-              <span>or continue with email</span>
-              <span className="h-px flex-1 bg-line" />
+        <div className="auth-layout">
+          <ProductTour suspended={showGuide} />
+          <section className="auth-card" aria-labelledby="auth-heading">
+            <div className="flex flex-col gap-1.5">
+              <h1 id="auth-heading">
+                {mode === "login"
+                  ? "Sign in to your workspace"
+                  : "Create an account"}
+              </h1>
+              <p className="summary">
+                Organize projects, collaborate live, and plan sprints with AI.
+              </p>
             </div>
-          </div>
-        )}
-        <form className="gap-3" onSubmit={submit}>
-          {mode === "register" && (
-            <label>
-              Full name
-              <input
-                type="text"
-                required
-                autoComplete="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-          )}
-          <label>
-            Email
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </label>
-          <label>
-            Password
-            <input
-              type="password"
-              required
-              minLength={mode === "register" ? 8 : 1}
-              autoComplete={
-                mode === "login" ? "current-password" : "new-password"
-              }
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
-          {mode === "register" && (
-            <label>
-              Workspace name (optional)
-              <input
-                type="text"
-                value={workspaceName}
-                onChange={(e) => setWorkspaceName(e.target.value)}
-                placeholder="e.g. CompanyLens"
-              />
-            </label>
-          )}
-          {error && <p role="alert">{error}</p>}
-          <button className="primary" type="submit" disabled={submitting}>
-            {submitting
-              ? "Please wait…"
-              : mode === "login"
-                ? "Sign in"
-                : "Create account"}
-          </button>
-        </form>
-        <div className="mt-1 flex flex-col gap-2.5 border-0 border-t border-solid border-line pt-3.5">
-          <p className="summary">
-            New to AgentLane? Read the walkthrough before signing in.
-          </p>
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <button
-              type="button"
-              className="secondary min-h-9.5 px-3.5 py-2 text-[14px]"
-              onClick={() => setShowGuide(true)}
+            <div
+              className="auth-tabs grid grid-cols-2 gap-1.5 rounded-lg border border-solid border-line bg-paper p-1"
+              role="tablist"
+              aria-label="Authentication mode"
             >
-              How to use AgentLane
-            </button>
-            <Link
-              href="/guide"
-              className="text-[0.9rem] font-semibold text-accent underline underline-offset-[3px]"
-            >
-              Open full guide page
-            </Link>
-          </div>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "login"}
+                className={mode === "login" ? "primary" : "secondary"}
+                onClick={() => {
+                  setMode("login");
+                  setError("");
+                }}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "register"}
+                className={mode === "register" ? "primary" : "secondary"}
+                onClick={() => {
+                  setMode("register");
+                  setError("");
+                }}
+              >
+                Create account
+              </button>
+            </div>
+            {showGoogleOption && (
+              <div className="flex flex-col gap-3">
+                <button
+                  type="button"
+                  className="secondary flex w-full items-center justify-center gap-2.5"
+                  disabled={submitting}
+                  onClick={startGoogleAuth}
+                >
+                  <GoogleLogo />
+                  <span>
+                    {mode === "register"
+                      ? "Sign up with Google"
+                      : "Continue with Google"}
+                  </span>
+                </button>
+                <div
+                  className="flex items-center gap-3 text-[0.78rem] font-medium text-muted"
+                  aria-hidden="true"
+                >
+                  <span className="h-px flex-1 bg-line" />
+                  <span>or continue with email</span>
+                  <span className="h-px flex-1 bg-line" />
+                </div>
+              </div>
+            )}
+            <form className="gap-3" onSubmit={submit}>
+              {mode === "register" && (
+                <label>
+                  Full name
+                  <input
+                    type="text"
+                    required
+                    autoComplete="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </label>
+              )}
+              <label>
+                Email
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </label>
+              <label>
+                Password
+                <input
+                  type="password"
+                  required
+                  minLength={mode === "register" ? 8 : 1}
+                  autoComplete={
+                    mode === "login" ? "current-password" : "new-password"
+                  }
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </label>
+              {mode === "register" && (
+                <label>
+                  Workspace name (optional)
+                  <input
+                    type="text"
+                    value={workspaceName}
+                    onChange={(e) => setWorkspaceName(e.target.value)}
+                    placeholder="e.g. CompanyLens"
+                  />
+                </label>
+              )}
+              {error && <p role="alert">{error}</p>}
+              <button className="primary" type="submit" disabled={submitting}>
+                {submitting
+                  ? "Please wait…"
+                  : mode === "login"
+                    ? "Sign in"
+                    : "Create account"}
+              </button>
+            </form>
+            <p className="text-center text-sm text-muted">
+              New to AgentLane?{" "}
+              <Link
+                href="/guide"
+                className="font-semibold text-accent underline underline-offset-[3px]"
+              >
+                Open full guide page <span aria-hidden="true">↗</span>
+              </Link>
+            </p>
+          </section>
         </div>
-      </section>
+      </div>
       {showGuide && (
         <Dialog
           wide

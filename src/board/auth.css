@@ -1,0 +1,133 @@
+.auth-landscape {
+  @apply relative isolate flex min-h-full shrink-0 flex-col px-[4%] pb-10;
+  --hills: calc(50% + min(3vw, 46px));
+  --sun: min(16vw, 200px);
+
+  &::before,
+  &::after {
+    content: "";
+    @apply pointer-events-none absolute -z-10;
+  }
+  &::before {
+    @apply left-[46%] aspect-square rounded-full;
+    background: light-dark(#ed6a42, #f38c69);
+    width: var(--sun);
+    bottom: calc(var(--hills) - var(--sun) * 0.65);
+  }
+  .auth-birds {
+    @apply pointer-events-none absolute -z-10 w-15 max-[1120px]:hidden;
+    right: calc(50% + 58px);
+    bottom: calc(var(--hills) + 24px);
+  }
+  &::after {
+    @apply inset-x-0 bottom-0;
+    height: var(--hills);
+    background: url(/auth-landscape.svg) center bottom / 100% 100% no-repeat;
+  }
+
+  .auth-layout {
+    @apply mx-auto my-auto grid w-full max-w-[1170px] grid-cols-[minmax(0,1fr)_41%] items-center gap-[5%] pt-3;
+  }
+  .auth-card {
+    @apply w-full min-w-0 gap-4 p-[7%] shadow-dialog;
+  }
+  .auth-card h1 {
+    @apply m-0 text-[clamp(30px,3.6vw,42px)] leading-[1.08] tracking-[-0.045em] text-balance;
+  }
+  .auth-card .summary {
+    @apply block leading-normal text-balance;
+  }
+  .tour-preview {
+    @apply flex min-w-0 flex-col justify-between gap-8 self-stretch pt-3;
+  }
+  @media (width >= 900px) and (height < 810px) {
+    @apply pb-6;
+    .auth-layout {
+      @apply max-w-[1030px] pt-0;
+    }
+    .auth-card {
+      @apply gap-3.5 p-6;
+    }
+    .tour-preview {
+      @apply gap-6 pt-0;
+    }
+  }
+
+  @media (width < 900px) {
+    --hills: 63%;
+    --sun: 32vw;
+    &::before {
+      @apply top-[320px] right-0 bottom-auto left-auto;
+    }
+    .auth-layout {
+      @apply max-w-[500px] grid-cols-1 gap-6 pt-0;
+    }
+    .tour-preview {
+      display: contents;
+    }
+    .tour-frame {
+      order: 1;
+    }
+    .auth-card {
+      @apply p-[6%];
+    }
+  }
+}
+
+.tour-controls {
+  @apply flex flex-wrap items-center;
+  button {
+    @apply grid min-h-10 min-w-8 place-items-center rounded-full text-xl hover:bg-selected hover:text-selected-ink;
+  }
+  button[aria-pressed] {
+    @apply min-w-6 px-2 text-sm;
+  }
+  button[aria-pressed="true"] {
+    @apply text-accent;
+  }
+  .tour-preview & button[aria-pressed] {
+    @apply px-0;
+    span {
+      @apply size-1.5 rounded-full bg-muted/60;
+    }
+    &[aria-pressed="true"] span {
+      @apply w-4 bg-accent;
+    }
+  }
+}
+
+.tour-frame {
+  @apply relative aspect-[1.6] w-full overflow-hidden rounded-panel border-5 border-solid border-surface bg-paper shadow-dialog;
+  container-type: inline-size;
+  line-height: 1.2;
+  > div {
+    font-size: 2.65cqw;
+  }
+  .tour-task {
+    @apply mb-[4%] flex h-[13cqw] flex-col rounded-control border border-solid border-line bg-surface p-[5%] font-medium;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .tour-task[data-moved="true"] {
+      animation: move-task 1.3s ease-in-out both;
+    }
+  }
+  .tour-task[data-moved="true"] {
+    transform: translateX(109.57%);
+  }
+  &[data-running="false"] .tour-task[data-moved="true"] {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes move-task {
+  from {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translate(55%, -15%) rotate(2deg);
+    box-shadow: var(--shadow-dialog);
+  }
+  to {
+    transform: translateX(109.57%);
+  }
+}

@@ -1031,6 +1031,65 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     await expect(reviewLane.locator(".card")).toHaveCount(1);
   });
 
+  test("Feature previews pause during the demo and preserve the sign-in form", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.clock.install();
+    await page.goto("/");
+    const previews = page.getByRole("region", { name: "Feature previews" });
+    await expect(previews.getByText("See work move.")).toBeVisible();
+    await page.clock.runFor(12000);
+    await expect(previews.getByText("Start with a brief.")).toBeVisible();
+    await page.getByLabel("Email").fill("demo@example.com");
+    const watch = button(page, "Watch full demo");
+    await watch.click();
+    const demo = page.getByRole("dialog", { name: "AgentLane demo" });
+    await expect(demo.getByText(/Move “Build signup flow”/)).toBeVisible();
+    await page.clock.runFor(12000);
+    await expect(demo.getByText(/Choose Create board from brief/)).toBeVisible();
+    await demo.getByRole("button", { name: "GitHub" }).click();
+    await page.clock.runFor(12000);
+    await demo.getByRole("button", { name: "Replay" }).click();
+    await expect(demo.getByText(/Move “Build signup flow”/)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(watch).toBeFocused();
+    await expect(previews.getByText("Start with a brief.")).toBeVisible();
+    await expect(page.getByLabel("Email")).toHaveValue("demo@example.com");
+    await button(page, "Pause").click();
+    await page.clock.runFor(13000);
+    await expect(previews.getByText("Start with a brief.")).toBeVisible();
+  });
+
+  test("Reduced motion keeps the mobile tour manual and registration accessible", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await expect(button(page, "Play")).toBeVisible();
+    const email = page.getByLabel("Email");
+    const start = await email.boundingBox();
+    await button(page, "Previous feature").click();
+    await expect(page.getByText("Follow the code.")).toBeVisible();
+    await button(page, "Next feature").click();
+    await button(page, "Sprints").click();
+    await expect(page.getByText("Plan your sprint.")).toBeVisible();
+    expect((await email.boundingBox())?.y).toBe(start?.y);
+    await button(page, "Watch full demo").click();
+    const demo = page.getByRole("dialog");
+    await expect(demo.getByRole("button", { name: "Play" })).toBeVisible();
+    await demo.getByRole("slider").press("End");
+    await expect(demo.getByText(/In a linked repository/)).toBeVisible();
+    await button(page, "Close dialog").click();
+    await page.getByRole("tab", { name: "Create account" }).click();
+    await page.getByLabel("Workspace name (optional)").fill("Test workspace");
+    await expect(button(page, "Create account")).toBeVisible();
+    expect(
+      await page.locator("main").evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+  });
+
   test("Pre-login guide: step-by-step how-to guide is available before signing in via both modal and /guide page", async ({
     page,
   }) => {
@@ -1038,7 +1097,7 @@ test.describe("Phase 1 & 2 PostgreSQL + NestJS API persistence and access", () =
     await page.route("**/auth/providers", (route) =>
       route.fulfill({ json: { google: { enabled: false, startPath: "/auth/google/start" } } }),
     );
-    await page.emulateMedia({ colorScheme: "light" });
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
     // 1. Open unauthenticated sign-in screen and open the inline step-by-step guide modal
     await page.goto("/");
     await expect(
